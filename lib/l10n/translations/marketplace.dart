@@ -277,8 +277,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'منتج محظور',
         'Inappropriate Content': 'محتوى غير لائق',
         'Duplicate Listing': 'إعلان مكرر',
-        'Deal in DM.': 'اتفقا في الرسائل الخاصة.',
-        'Pay only after you get the item.': 'ادفع فقط بعد استلام الغرض.',
+        'Buyer and seller deal directly in chat.': 'يتفق البائع والمشتري مباشرةً في الدردشة.',
+        'Pay only after you receive the item.': 'ادفع فقط بعد استلام الغرض.',
       },
       'fr': <String, String>{
         '{count} available listing': '{count} annonce disponible',
@@ -554,8 +554,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'Article interdit',
         'Inappropriate Content': 'Contenu inapproprié',
         'Duplicate Listing': 'Annonce en double',
-        'Deal in DM.': 'Négociez en DM.',
-        'Pay only after you get the item.': 'Payez seulement après avoir reçu l\'article.',
+        'Buyer and seller deal directly in chat.': 'L\'acheteur et le vendeur traitent directement par discussion.',
+        'Pay only after you receive the item.': 'Ne payez qu\'après avoir reçu l\'article.',
       },
       'ha': <String, String>{
         '{count} available listing': 'Talla {count} da ake da ita',
@@ -831,8 +831,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'Kayan da aka hana',
         'Inappropriate Content': 'Abun da bai dace ba',
         'Duplicate Listing': 'Tallan da aka maimaita',
-        'Deal in DM.': 'Ku yi ciniki a DM.',
-        'Pay only after you get the item.': 'Kada ka biya kuɗi sai ka karɓi kayan.',
+        'Buyer and seller deal directly in chat.': 'Mai saye da mai sayarwa suna ciniki kai tsaye a hira.',
+        'Pay only after you receive the item.': 'Kada ka biya kuɗi sai ka karɓi kayan.',
       },
       'yo': <String, String>{
         '{count} available listing': 'Ìkéde {count} tó wà',
@@ -1108,8 +1108,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'Ọjà tí a kà léèwọ̀',
         'Inappropriate Content': 'Àkóónú tí kò yẹ',
         'Duplicate Listing': 'Ìkéde àtúnṣe',
-        'Deal in DM.': 'Ẹ ṣe àdéhùn nínú DM.',
-        'Pay only after you get the item.': 'Sanwó lẹ́yìn tí o bá gba ọjà náà nìkan.',
+        'Buyer and seller deal directly in chat.': 'Olùrà àti olùtà ń dúnàádúrà tààrà nínú ìjíròrò.',
+        'Pay only after you receive the item.': 'Sanwó lẹ́yìn tí o bá ti gba ọjà náà nìkan.',
       },
       'hi': <String, String>{
         '{count} available listing': '{count} उपलब्ध लिस्टिंग',
@@ -1385,7 +1385,7 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'प्रतिबंधित वस्तु',
         'Inappropriate Content': 'अनुचित सामग्री',
         'Duplicate Listing': 'दोहराई गई लिस्टिंग',
-        'Deal in DM.': 'सौदा DM में करें।',
-        'Pay only after you get the item.': 'सामान मिलने के बाद ही भुगतान करें।',
+        'Buyer and seller deal directly in chat.': 'खरीदार और विक्रेता सीधे चैट में सौदा करते हैं।',
+        'Pay only after you receive the item.': 'सामान मिलने के बाद ही भुगतान करें।',
       },
     };

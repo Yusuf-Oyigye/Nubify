@@ -364,7 +364,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               sliver: SliverToBoxAdapter(child: MarketplaceSafetyWarning()),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               sliver: SliverToBoxAdapter(
                 child: _HeroBanner(onSell: _startSelling),
               ),
@@ -556,7 +556,7 @@ class _HeroBanner extends StatelessWidget {
         ),
       ),
       child: Container(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         decoration: BoxDecoration(
           gradient: MarketplaceTheme.heroGradient,
           borderRadius: BorderRadius.circular(28),
@@ -579,11 +579,11 @@ class _HeroBanner extends StatelessWidget {
                 fontWeight: FontWeight.w900,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(context.tr('Discover products and services, then connect directly with sellers.'),
               style: TextStyle(color: Colors.white70, height: 1.4),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             Row(
               children: <Widget>[
                 Expanded(

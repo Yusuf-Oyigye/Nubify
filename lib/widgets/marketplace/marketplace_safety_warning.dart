@@ -6,11 +6,12 @@ import '../../l10n/nubify_text.dart';
 // MARKETPLACE SAFETY WARNING
 //
 // A slim strip at the top of Marketplace: the deal is
-// between the two people in DM (Nubify only connects
-// them), so pay only after receiving the item.
+// between the buyer and seller in chat (Nubify only
+// connects them), so pay only after receiving the item.
 //
-// One line on most phones, two at most, so the first
-// Fresh Listings card still peeks at the bottom.
+// Two lines on most phones (three in long languages,
+// never cut off), so the first Fresh Listings card
+// still peeks at the bottom.
 //===================================================
 
 class MarketplaceSafetyWarning extends StatelessWidget {
@@ -23,15 +24,15 @@ class MarketplaceSafetyWarning extends StatelessWidget {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final Color ink = dark ? const Color(0xFFFDE68A) : const Color(0xFF7C4A03);
 
-    final String deal = context.tr('Deal in DM.');
-    final String pay = context.tr('Pay only after you get the item.');
+    final String deal = context.tr('Buyer and seller deal directly in chat.');
+    final String pay = context.tr('Pay only after you receive the item.');
 
     return Semantics(
       container: true,
       label: '$deal $pay',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
+        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
         decoration: BoxDecoration(
           color: _amber.withValues(alpha: dark ? 0.16 : 0.12),
           borderRadius: BorderRadius.circular(12),
@@ -52,8 +53,6 @@ class MarketplaceSafetyWarning extends StatelessWidget {
                     TextSpan(text: ' $pay'),
                   ],
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: ink,
                   fontSize: 12.5,

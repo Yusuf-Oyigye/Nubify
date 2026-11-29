@@ -45,6 +45,19 @@ menuTranslations = <String, Map<String, String>>{
     'We\'re here to help you.': 'نحن هنا لمساعدتك.',
     'For a fast response, chat with me on WhatsApp. You can also email me.':
         'للحصول على رد سريع، راسلني على واتساب. ويمكنك أيضًا مراسلتي عبر البريد الإلكتروني.',
+    'Badges show who is official and trusted on Nubify.': 'تُظهر الشارات من هو رسمي وموثوق على Nubify.',
+    'How trust works on Nubify': 'كيف تعمل الثقة على Nubify',
+    'Verification badges help you spot official and trusted accounts quickly and keep fake accounts away.': 'تساعدك شارات التوثيق على التعرّف بسرعة على الحسابات الرسمية والموثوقة وتُبعد الحسابات المزيفة.',
+    'Each colour tells you why an account is verified.': 'كل لون يخبرك لماذا تم توثيق الحساب.',
+    'Gold Verified': 'توثيق ذهبي',
+    'Founder & Admins': 'المؤسس والمشرفون',
+    'Reserved for Nubify\'s founder, developer and super admins. It confirms the account belongs to the people who build and run Nubify.': 'مخصّص لمؤسس Nubify ومطوّره والمشرفين الأعلى. يؤكد أن الحساب يعود للأشخاص الذين يبنون Nubify ويديرونه.',
+    'Green Verified': 'توثيق أخضر',
+    'Officials': 'المسؤولون',
+    'For members of Nubify\'s Honorary Recognition list and the app\'s officials, so everyone knows who is officially recognised.': 'لأعضاء قائمة التكريم الفخري في Nubify ومسؤولي التطبيق، ليعرف الجميع من هو معترف به رسميًا.',
+    'Blue Verified': 'توثيق أزرق',
+    'Top members': 'الأكثر نشاطًا',
+    'For Nubify\'s most active members. Every month, the Nubify admins pick the most active users on the app and give them the blue badge.': 'لأكثر أعضاء Nubify نشاطًا. في كل شهر، يختار مشرفو Nubify أكثر المستخدمين نشاطًا على التطبيق ويمنحونهم الشارة الزرقاء.',
   },
   'fr': <String, String>{
     'Could not save language preference. Please retry.':
@@ -93,6 +106,19 @@ menuTranslations = <String, Map<String, String>>{
     'We\'re here to help you.': 'Nous sommes là pour vous aider.',
     'For a fast response, chat with me on WhatsApp. You can also email me.':
         'Pour une réponse rapide, écrivez-moi sur WhatsApp. Vous pouvez aussi m’envoyer un e-mail.',
+    'Badges show who is official and trusted on Nubify.': 'Les badges montrent qui est officiel et digne de confiance sur Nubify.',
+    'How trust works on Nubify': 'Comment fonctionne la confiance sur Nubify',
+    'Verification badges help you spot official and trusted accounts quickly and keep fake accounts away.': 'Les badges de vérification vous aident à repérer rapidement les comptes officiels et fiables, et à éloigner les faux comptes.',
+    'Each colour tells you why an account is verified.': 'Chaque couleur vous indique pourquoi un compte est vérifié.',
+    'Gold Verified': 'Vérifié Or',
+    'Founder & Admins': 'Fondateur et admins',
+    'Reserved for Nubify\'s founder, developer and super admins. It confirms the account belongs to the people who build and run Nubify.': 'Réservé au fondateur, au développeur et aux super-administrateurs de Nubify. Il confirme que le compte appartient aux personnes qui créent et gèrent Nubify.',
+    'Green Verified': 'Vérifié Vert',
+    'Officials': 'Officiels',
+    'For members of Nubify\'s Honorary Recognition list and the app\'s officials, so everyone knows who is officially recognised.': 'Pour les membres de la liste de Reconnaissance honorifique de Nubify et les officiels de l\'application, afin que chacun sache qui est officiellement reconnu.',
+    'Blue Verified': 'Vérifié Bleu',
+    'Top members': 'Membres les plus actifs',
+    'For Nubify\'s most active members. Every month, the Nubify admins pick the most active users on the app and give them the blue badge.': 'Pour les membres les plus actifs de Nubify. Chaque mois, les admins de Nubify choisissent les utilisateurs les plus actifs de l\'application et leur donnent le badge bleu.',
   },
   'ha': <String, String>{
     'Could not save language preference. Please retry.':
@@ -138,6 +164,19 @@ menuTranslations = <String, Map<String, String>>{
     'We\'re here to help you.': 'Muna nan don taimaka maka.',
     'For a fast response, chat with me on WhatsApp. You can also email me.':
         'Don amsa cikin sauri, yi hira da ni a WhatsApp. Za ka iya kuma aiko min da imel.',
+    'Badges show who is official and trusted on Nubify.': 'Alamomi suna nuna wanda ke na hukuma kuma amintacce a Nubify.',
+    'How trust works on Nubify': 'Yadda amincewa ke aiki a Nubify',
+    'Verification badges help you spot official and trusted accounts quickly and keep fake accounts away.': 'Alamomin tabbatarwa suna taimaka maka gane asusun hukuma da amintattu da sauri, kuma suna nisantar da asusun karya.',
+    'Each colour tells you why an account is verified.': 'Kowane launi yana gaya maka dalilin da yasa aka tabbatar da asusu.',
+    'Gold Verified': 'Tabbatarwar Zinariya',
+    'Founder & Admins': 'Wanda ya kafa da masu gudanarwa',
+    'Reserved for Nubify\'s founder, developer and super admins. It confirms the account belongs to the people who build and run Nubify.': 'An keɓe shi ga wanda ya kafa Nubify, mai haɓaka shi da manyan masu gudanarwa. Yana tabbatar da cewa asusun na mutanen da ke gina Nubify da gudanar da shi ne.',
+    'Green Verified': 'Tabbatarwar Kore',
+    'Officials': 'Jami’ai',
+    'For members of Nubify\'s Honorary Recognition list and the app\'s officials, so everyone knows who is officially recognised.': 'Ga membobin jerin Karramawa ta musamman na Nubify da jami’an manhajar, domin kowa ya san wanda aka amince da shi a hukumance.',
+    'Blue Verified': 'Tabbatarwar Shuɗi',
+    'Top members': 'Manyan membobi',
+    'For Nubify\'s most active members. Every month, the Nubify admins pick the most active users on the app and give them the blue badge.': 'Ga membobin Nubify da suka fi himma. Kowane wata, masu gudanarwar Nubify suna zaɓar masu amfani da suka fi himma a manhajar, su ba su alamar shuɗi.',
   },
   'yo': <String, String>{
     'Could not save language preference. Please retry.':
@@ -181,6 +220,19 @@ menuTranslations = <String, Map<String, String>>{
     'We\'re here to help you.': 'A wà níbí láti ràn ọ́ lọ́wọ́.',
     'For a fast response, chat with me on WhatsApp. You can also email me.':
         'Fún ìdáhùn kíákíá, bá mi sọ̀rọ̀ lórí WhatsApp. O tún lè fi ímeèlì ránṣẹ́ sí mi.',
+    'Badges show who is official and trusted on Nubify.': 'Àwọn àmì ń fi hàn ẹni tó jẹ́ ti òṣìṣẹ́ àti ẹni tí a lè fọkàn tán lórí Nubify.',
+    'How trust works on Nubify': 'Bí ìgbẹ́kẹ̀lé ṣe ń ṣiṣẹ́ lórí Nubify',
+    'Verification badges help you spot official and trusted accounts quickly and keep fake accounts away.': 'Àwọn àmì ìjẹ́rìísí ń ràn ọ́ lọ́wọ́ láti tètè dá àwọn àkáǹtì òṣìṣẹ́ àti èyí tí a lè fọkàn tán mọ̀, wọ́n sì ń lé àwọn àkáǹtì ayédèrú jìnnà.',
+    'Each colour tells you why an account is verified.': 'Àwọ̀ kọ̀ọ̀kan ń sọ fún ọ ìdí tí a fi jẹ́rìísí àkáǹtì kan.',
+    'Gold Verified': 'Ìjẹ́rìísí Wúrà',
+    'Founder & Admins': 'Olùdásílẹ̀ àti alábòójútó',
+    'Reserved for Nubify\'s founder, developer and super admins. It confirms the account belongs to the people who build and run Nubify.': 'A yà á sọ́tọ̀ fún olùdásílẹ̀ Nubify, olùgbéejáde rẹ̀ àti àwọn alábòójútó àgbà. Ó ń jẹ́rìísí pé àkáǹtì náà jẹ́ ti àwọn tó ń kọ́ Nubify tí wọ́n sì ń darí rẹ̀.',
+    'Green Verified': 'Ìjẹ́rìísí Àwọ̀ Ewé',
+    'Officials': 'Àwọn òṣìṣẹ́',
+    'For members of Nubify\'s Honorary Recognition list and the app\'s officials, so everyone knows who is officially recognised.': 'Fún àwọn tó wà lórí àkọsílẹ̀ Ìdánimọ̀ ọlá ti Nubify àti àwọn òṣìṣẹ́ ohun èlò náà, kí gbogbo ènìyàn lè mọ ẹni tí a mọ̀ ní gbangba.',
+    'Blue Verified': 'Ìjẹ́rìísí Búlúù',
+    'Top members': 'Àwọn tó ń kópa jù',
+    'For Nubify\'s most active members. Every month, the Nubify admins pick the most active users on the app and give them the blue badge.': 'Fún àwọn ọmọ ẹgbẹ́ Nubify tó ń kópa jùlọ. Oṣù kọ̀ọ̀kan, àwọn alábòójútó Nubify ń yan àwọn olùmúlò tó ń kópa jùlọ lórí ohun èlò náà, wọ́n sì ń fún wọn ní àmì búlúù.',
   },
   'hi': <String, String>{
     'Could not save language preference. Please retry.':
@@ -226,5 +278,18 @@ menuTranslations = <String, Map<String, String>>{
     'We\'re here to help you.': 'हम आपकी मदद के लिए यहाँ हैं।',
     'For a fast response, chat with me on WhatsApp. You can also email me.':
         'जल्दी जवाब के लिए मुझसे WhatsApp पर बात करें। आप मुझे ईमेल भी कर सकते हैं।',
+    'Badges show who is official and trusted on Nubify.': 'बैज दिखाते हैं कि Nubify पर कौन आधिकारिक और भरोसेमंद है।',
+    'How trust works on Nubify': 'Nubify पर भरोसा कैसे काम करता है',
+    'Verification badges help you spot official and trusted accounts quickly and keep fake accounts away.': 'सत्यापन बैज आपको आधिकारिक और भरोसेमंद अकाउंट जल्दी पहचानने में मदद करते हैं और नकली अकाउंट को दूर रखते हैं।',
+    'Each colour tells you why an account is verified.': 'हर रंग बताता है कि अकाउंट क्यों सत्यापित है।',
+    'Gold Verified': 'गोल्ड सत्यापित',
+    'Founder & Admins': 'संस्थापक और एडमिन',
+    'Reserved for Nubify\'s founder, developer and super admins. It confirms the account belongs to the people who build and run Nubify.': 'यह Nubify के संस्थापक, डेवलपर और सुपर एडमिन के लिए आरक्षित है। यह पुष्टि करता है कि अकाउंट उन लोगों का है जो Nubify बनाते और चलाते हैं।',
+    'Green Verified': 'ग्रीन सत्यापित',
+    'Officials': 'अधिकारी',
+    'For members of Nubify\'s Honorary Recognition list and the app\'s officials, so everyone knows who is officially recognised.': 'Nubify की मानद सम्मान सूची के सदस्यों और ऐप के अधिकारियों के लिए, ताकि सब जानें कि किसे आधिकारिक रूप से मान्यता मिली है।',
+    'Blue Verified': 'ब्लू सत्यापित',
+    'Top members': 'टॉप सदस्य',
+    'For Nubify\'s most active members. Every month, the Nubify admins pick the most active users on the app and give them the blue badge.': 'Nubify के सबसे सक्रिय सदस्यों के लिए। हर महीने, Nubify के एडमिन ऐप पर सबसे सक्रिय यूज़र्स चुनते हैं और उन्हें ब्लू बैज देते हैं।',
   },
 };

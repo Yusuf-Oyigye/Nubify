@@ -33,26 +33,29 @@ void main() {
     );
   }
 
-  testWidgets('warning icon and the short DM / pay-after sentence', (
+  testWidgets('warning icon and the chat / pay-after sentence', (
     WidgetTester tester,
   ) async {
     await show(tester, 'en');
 
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
     expect(
-      find.textContaining('Deal in DM.', findRichText: true),
+      find.textContaining(
+        'Buyer and seller deal directly in chat.',
+        findRichText: true,
+      ),
       findsOneWidget,
     );
     expect(
       find.textContaining(
-        'Pay only after you get the item.',
+        'Pay only after you receive the item.',
         findRichText: true,
       ),
       findsOneWidget,
     );
   });
 
-  testWidgets('slim: never taller than two lines, any language', (
+  testWidgets('never cut off, any language, light and dark', (
     WidgetTester tester,
   ) async {
     for (final String language in <String>['en', 'ar', 'fr', 'ha', 'yo', 'hi']) {
@@ -60,17 +63,23 @@ void main() {
         await show(tester, language, width: 320, brightness: brightness);
         expect(tester.takeException(), isNull);
 
-        // The first big card was over 100 high. (The test font
-        // is wider than a phone's, so this is the 2-line limit.)
-        final double height =
-            tester.getSize(find.byType(MarketplaceSafetyWarning)).height;
-        expect(height, lessThanOrEqualTo(52), reason: language);
+        // The whole sentence shows: nothing is cut with "…".
+        final Text text = tester.widget<Text>(
+          find.descendant(
+            of: find.byType(MarketplaceSafetyWarning),
+            matching: find.byType(Text),
+          ),
+        );
+        expect(text.maxLines, isNull, reason: language);
       }
     }
 
     await show(tester, 'ar');
     expect(
-      find.textContaining('اتفقا في الرسائل الخاصة.', findRichText: true),
+      find.textContaining(
+        'يتفق البائع والمشتري مباشرةً في الدردشة.',
+        findRichText: true,
+      ),
       findsOneWidget,
     );
   });

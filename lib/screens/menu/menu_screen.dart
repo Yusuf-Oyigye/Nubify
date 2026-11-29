@@ -8,6 +8,7 @@ import '../profile/profile_screen.dart';
 import 'nubify_information_screens.dart';
 import '../faculties/nub_faculties_screen.dart';
 import 'honorary_recognition_screen.dart';
+import 'verification_badges_screen.dart';
 import 'nubify_settings_screen.dart';
 import '../profile/user_connections_screen.dart';
 import '../../services/common/language_preference.dart';
@@ -915,7 +916,7 @@ class _MenuScreenState extends State<MenuScreen> {
         'Verification Badges',
         Symbols.verified_rounded,
         const Color(0xFFD9A11E),
-        () => _unavailable('Verification Badges'),
+        () => _push(const VerificationBadgesScreen()),
       ),
 
       //===============================================
