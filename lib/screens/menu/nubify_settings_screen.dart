@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../widgets/profile/delete_account_dialog.dart';
+import '../chat/blocked_users_screen.dart';
 import '../../widgets/menu/nubify_menu_components.dart';
 import 'nubify_information_screens.dart';
 import 'nubify_support_screen.dart';
@@ -154,6 +155,28 @@ class NubifySettingsScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: 13),
+
+          //=========================================
+          // BLOCKED USERS
+          //
+          // The same list as Chat → Blocked users:
+          // everyone blocked from a profile, post,
+          // NUBuzz or chat. Unblock from here.
+          //=========================================
+          _SettingsLink(
+            label: context.tr('Blocked users'),
+            icon: Icons.block_rounded,
+            color: NubifyPalette.slate,
+
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => BlockedUsersScreen()),
+              );
+            },
+          ),
+
+          const SizedBox(height: 11),
 
           //=========================================
           // DELETE ACCOUNT

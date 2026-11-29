@@ -105,8 +105,8 @@ class _NubuzzCardState extends State<NubuzzCard>
   late int _likeCount;
   late int _commentCount;
   late int _repostCount;
-  // Synced for the dormant share-count presentation.
-  // ignore: unused_field
+  // Shown under the share arrow: shares to a story, a
+  // chat or another app.
   late int _shareCount;
   late int _viewCount;
 
@@ -894,14 +894,9 @@ class _NubuzzCardState extends State<NubuzzCard>
         ),
       );
 
+      // The live count above picks up the new share.
       try {
         await NubuzzService.instance.recordShare(widget.video.postId);
-
-        if (mounted) {
-          setState(() {
-            _shareCount++;
-          });
-        }
       } catch (error) {
         debugPrint('NUBuzz share-count error: $error');
       }
@@ -942,15 +937,10 @@ class _NubuzzCardState extends State<NubuzzCard>
       return;
     }
 
+    // The live count above picks up the new share.
     try {
       await NubuzzService.instance.recordShare(widget.video.postId);
     } catch (_) {}
-
-    if (mounted) {
-      setState(() {
-        _shareCount++;
-      });
-    }
 
     _showMessage(NubifyText.tr('Sent to chat.'));
   }
@@ -2080,7 +2070,7 @@ class _NubuzzCardState extends State<NubuzzCard>
         //===================================================
         _actionButton(
           icon: Icons.near_me_outlined,
-          count: '',
+          count: _formatCount(_shareCount),
           onTap: _showShareOptions,
           iconSize: 28,
         ),

@@ -109,8 +109,8 @@ class _PostCardState extends State<PostCard> {
 
   int _repostCount = 0;
 
-  // Synced for the dormant share-count presentation.
-  // ignore: unused_field
+  // Shown next to the share arrow: shares to a story, a
+  // chat or another app.
   int _shareCount = 0;
 
   bool _likeActionLocked = false;
@@ -853,7 +853,7 @@ class _PostCardState extends State<PostCard> {
     ].join('\n\n');
 
     try {
-      await SharePlus.instance.share(
+      final ShareResult result = await SharePlus.instance.share(
         ShareParams(
           text: shareText,
           title: context.tr('Share post'),
@@ -861,11 +861,12 @@ class _PostCardState extends State<PostCard> {
         ),
       );
 
-      try {
-        await _firestore.collection('posts').doc(widget.post.postId).update(
-          <String, dynamic>{'shareCount': FieldValue.increment(1)},
-        );
-      } catch (_) {}
+      // Closing the share sheet without picking an app
+      // does not count. (Some phones cannot tell; those
+      // count.)
+      if (result.status != ShareResultStatus.dismissed) {
+        await _incrementShareCount();
+      }
     } catch (error) {
       debugPrint('Share post error: $error');
 
@@ -3103,17 +3104,15 @@ class _PostCardState extends State<PostCard> {
           //
           // SAME ICON AS YOUR OLD NUBIFY HOME FEED
           //
-          // STORY + CHAT ONLY
+          // STORY + CHAT. THE NUMBER COUNTS EVERY SHARE:
+          // TO A STORY, TO A CHAT AND TO OTHER APPS (⋮).
           //===================================================
           SizedBox(
-            width: 50,
-            child: InkWell(
+            width: actionSlotWidth,
+            child: _buildCompactAction(
               onTap: _showShareOptions,
-              borderRadius: BorderRadius.circular(30),
-              child: const Padding(
-                padding: EdgeInsets.all(8),
-                child: Icon(Icons.near_me_outlined, size: 27),
-              ),
+              icon: Icons.near_me_outlined,
+              count: _shareCount,
             ),
           ),
           //===================================================
