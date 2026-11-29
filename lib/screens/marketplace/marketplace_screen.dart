@@ -12,6 +12,7 @@ import '../../utils/marketplace/marketplace_motion.dart';
 import '../../utils/marketplace/marketplace_theme.dart';
 import '../../widgets/marketplace/marketplace_brand_icon.dart';
 import '../../widgets/marketplace/marketplace_listing_card.dart';
+import '../../widgets/marketplace/marketplace_safety_warning.dart';
 import '../../widgets/common/nubify_count_badge.dart';
 import 'campus_sellers_screen.dart';
 import '../chat/chat_screen.dart';
@@ -325,17 +326,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             },
             child: NubifyBadgedIcon(
               count: _notificationUnreadCount,
-              child: CachedNetworkImage(
-                imageUrl:
-                    'https://img.icons8.com/?size=100&id=F5WMYjiT3vpJ&format=png&color=000000',
+              // Stored in the app: always shows, even offline.
+              child: Image.asset(
+                'assets/icons/nav_notifications.png',
                 width: 21,
                 height: 21,
                 fit: BoxFit.contain,
-                errorWidget: (_, _, _) => const Icon(
-                  Icons.notifications_rounded,
-                  size: 20,
-                  color: Colors.black,
-                ),
               ),
             ),
           ),
@@ -360,8 +356,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: <Widget>[
+            //===================================================
+            // SAFETY WARNING (always first)
+            //===================================================
+            const SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+              sliver: SliverToBoxAdapter(child: MarketplaceSafetyWarning()),
+            ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               sliver: SliverToBoxAdapter(
                 child: _HeroBanner(onSell: _startSelling),
               ),

@@ -46,17 +46,16 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
   int _chatPendingCount = 0;
   int _notificationUnreadCount = 0;
 
-  final String _aiTutorIcon =
-      'https://img.icons8.com/?size=100&id=9inONWn9EvfI&format=png&color=000000';
+  // Stored in the app (like the Market icon), so they
+  // always show, even with no network. From icons8.com.
+  static const String _aiTutorIcon = 'assets/icons/nav_nubi.png';
 
-  final String _nubuzzIcon =
-      'https://img.icons8.com/?size=100&id=auxN3eox5Uvi&format=png&color=000000';
+  static const String _nubuzzIcon = 'assets/icons/nav_nubuzz.png';
 
-  final String _egyptianArabicIcon =
-      'https://img.icons8.com/?size=100&id=w_qRMJOKoZGs&format=png&color=000000';
+  static const String _egyptianArabicIcon =
+      'assets/icons/nav_egyptian_arabic.png';
 
-  final String _notificationsIcon =
-      'https://img.icons8.com/?size=100&id=F5WMYjiT3vpJ&format=png&color=000000';
+  static const String _notificationsIcon = 'assets/icons/nav_notifications.png';
 
   //===================================================
   // HOME KEY
@@ -455,16 +454,10 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
                       children: <Widget>[
                         NubifyBadgedIcon(
                           count: _notificationUnreadCount,
-                          child: Image.network(
+                          child: Image.asset(
                             _notificationsIcon,
                             width: 24,
                             height: 24,
-                            errorBuilder: (_, _, _) {
-                              return const Icon(
-                                Icons.notifications_none,
-                                size: 20,
-                              );
-                            },
                           ),
                         ),
                         Text(context.tr('Notifications'),
@@ -508,38 +501,17 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
           ),
 
           BottomNavigationBarItem(
-            icon: Image.network(
-              _aiTutorIcon,
-              width: 24,
-              height: 24,
-              errorBuilder: (_, _, _) {
-                return const Icon(Icons.smart_toy_outlined);
-              },
-            ),
+            icon: Image.asset(_aiTutorIcon, width: 24, height: 24),
             label: context.tr('NUBi'),
           ),
 
           BottomNavigationBarItem(
-            icon: Image.network(
-              _nubuzzIcon,
-              width: 24,
-              height: 24,
-              errorBuilder: (_, _, _) {
-                return const Icon(Icons.play_circle_outline);
-              },
-            ),
+            icon: Image.asset(_nubuzzIcon, width: 24, height: 24),
             label: context.tr('NUBuzz'),
           ),
 
           BottomNavigationBarItem(
-            icon: Image.network(
-              _egyptianArabicIcon,
-              width: 24,
-              height: 24,
-              errorBuilder: (_, _, _) {
-                return const Icon(Icons.language);
-              },
-            ),
+            icon: Image.asset(_egyptianArabicIcon, width: 24, height: 24),
             label: context.tr('EGY Arabic'),
           ),
 
