@@ -106,17 +106,14 @@ class BlockedUsersScreen
         _auth.currentUser
             ?.uid;
 
+    // Follows Light / Dark like the rest of the app (it
+    // opens from Chat and from Settings).
+    final Color ink =
+        Theme.of(context).colorScheme.onSurface;
+
     return Scaffold(
-      backgroundColor:
-      const Color(
-        0xFF0B1116,
-      ),
       appBar:
       AppBar(
-        backgroundColor:
-        const Color(
-          0xFF0B1116,
-        ),
         title:
         Text(context.tr('Blocked users'),
           style:
@@ -199,7 +196,7 @@ class BlockedUsersScreen
                     Icons
                         .block_rounded,
                     color:
-                    Colors.white38,
+                    ink.withValues(alpha: 0.38),
                     size:
                     48,
                   ),
@@ -211,7 +208,7 @@ class BlockedUsersScreen
                     style:
                     TextStyle(
                       color:
-                      Colors.white70,
+                      ink.withValues(alpha: 0.7),
                       fontWeight:
                       FontWeight.w600,
                     ),
@@ -229,11 +226,11 @@ class BlockedUsersScreen
                 _,
                 _,
                 ) =>
-            const Divider(
+            Divider(
               height:
               1,
               color:
-              Colors.white10,
+              ink.withValues(alpha: 0.1),
             ),
             itemBuilder:
                 (
@@ -340,9 +337,9 @@ class BlockedUsersScreen
                     Text(
                       name,
                       style:
-                      const TextStyle(
+                      TextStyle(
                         color:
-                        Colors.white,
+                        ink,
                         fontWeight:
                         FontWeight.w700,
                       ),
@@ -354,9 +351,9 @@ class BlockedUsersScreen
                         ? Text(
                       '@$username',
                       style:
-                      const TextStyle(
+                      TextStyle(
                         color:
-                        Colors.white54,
+                        ink.withValues(alpha: 0.55),
                       ),
                     )
                         : null,
