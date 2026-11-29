@@ -37,11 +37,8 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
   final TextEditingController _description = TextEditingController();
 
   String _topic = '';
-  bool _withVideo = false;
   HuddlePrivacy _privacy = HuddlePrivacy.everyone;
   bool _speakerRequests = true;
-  bool _cameras = true;
-  bool _screenShare = true;
   bool _chat = true;
   bool _starting = false;
 
@@ -65,11 +62,8 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
         title: title,
         description: _description.text.trim(),
         topic: _topic,
-        withVideo: _withVideo,
         privacy: _privacy,
         allowSpeakerRequests: _speakerRequests,
-        allowVideo: _cameras,
-        allowScreenShare: _screenShare,
         chatEnabled: _chat,
       );
 
@@ -78,12 +72,6 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
         await session.leave();
       }
       await session.start(ticket, title: title);
-
-      // Hosts who chose "Audio + video" start with camera
-      // on; everyone else starts with everything off.
-      if (_withVideo) {
-        await session.toggleCamera();
-      }
 
       if (mounted) {
         await Navigator.of(
@@ -169,29 +157,6 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
               ],
             ),
             const SizedBox(height: 20),
-            _Title(context.tr('How do you want to start?'), colors),
-            SegmentedButton<bool>(
-              segments: [
-                ButtonSegment<bool>(
-                  value: false,
-                  icon: Icon(Icons.mic_rounded),
-                  label: Text(context.tr('Audio only')),
-                ),
-                ButtonSegment<bool>(
-                  value: true,
-                  icon: Icon(Icons.videocam_rounded),
-                  label: Text(context.tr('Audio + video')),
-                ),
-              ],
-              selected: {_withVideo},
-              onSelectionChanged: (value) =>
-                  setState(() => _withVideo = value.first),
-            ),
-            const SizedBox(height: 6),
-            Text(context.tr('You can turn on video or share your screen any time during the Huddle.'),
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12.5),
-            ),
-            const SizedBox(height: 20),
             _Title(context.tr('Who can join'), colors),
             RadioGroup<HuddlePrivacy>(
               groupValue: _privacy,
@@ -215,18 +180,6 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
               value: _speakerRequests,
               onChanged: (v) => setState(() => _speakerRequests = v),
               title: Text(context.tr('Listeners can raise their hand to speak')),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _cameras,
-              onChanged: (v) => setState(() => _cameras = v),
-              title: Text(context.tr('Speakers can use their camera')),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _screenShare,
-              onChanged: (v) => setState(() => _screenShare = v),
-              title: Text(context.tr('Speakers can share their screen')),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

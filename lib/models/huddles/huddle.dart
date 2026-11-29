@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 // NUB HUDDLES — DATA MODELS
 //
 // These only describe what Firestore stores. The live
-// audio, video and screen sharing go through LiveKit.
+// audio goes through LiveKit. Huddles are audio only.
 //===================================================
 
 DateTime? _date(Object? value) => value is Timestamp ? value.toDate() : null;
@@ -65,7 +65,6 @@ class Huddle {
     required this.title,
     required this.description,
     required this.topic,
-    required this.mode,
     required this.privacy,
     required this.status,
     required this.hostId,
@@ -73,15 +72,11 @@ class Huddle {
     required this.hostPhotoUrl,
     required this.coHostIds,
     required this.allowSpeakerRequests,
-    required this.allowVideo,
-    required this.allowScreenShare,
     required this.chatEnabled,
     required this.participantCount,
     required this.speakerCount,
     required this.peakParticipants,
     required this.previewPhotos,
-    required this.screenSharerId,
-    required this.screenSharerName,
     required this.startedAt,
     required this.endedAt,
     required this.durationSeconds,
@@ -95,7 +90,6 @@ class Huddle {
       title: _text(data['title']),
       description: _text(data['description']),
       topic: _text(data['topic']),
-      mode: _text(data['mode']),
       privacy: HuddlePrivacy.from(data['privacy']),
       status: _text(data['status']),
       hostId: _text(data['hostId']),
@@ -103,8 +97,6 @@ class Huddle {
       hostPhotoUrl: _text(data['hostPhotoUrl']),
       coHostIds: List<String>.from(data['coHostIds'] ?? const <String>[]),
       allowSpeakerRequests: data['allowSpeakerRequests'] != false,
-      allowVideo: data['allowVideo'] != false,
-      allowScreenShare: data['allowScreenShare'] != false,
       chatEnabled: data['chatEnabled'] != false,
       participantCount: (data['participantCount'] as num?)?.toInt() ?? 0,
       speakerCount: (data['speakerCount'] as num?)?.toInt() ?? 0,
@@ -112,8 +104,6 @@ class Huddle {
       previewPhotos: List<String>.from(
         data['previewPhotos'] ?? const <String>[],
       ),
-      screenSharerId: _text(data['screenSharerId']),
-      screenSharerName: _text(data['screenSharerName']),
       startedAt: _date(data['startedAt']),
       endedAt: _date(data['endedAt']),
       durationSeconds: (data['durationSeconds'] as num?)?.toInt(),
@@ -124,7 +114,6 @@ class Huddle {
   final String title;
   final String description;
   final String topic;
-  final String mode;
   final HuddlePrivacy privacy;
   final String status;
   final String hostId;
@@ -132,15 +121,11 @@ class Huddle {
   final String hostPhotoUrl;
   final List<String> coHostIds;
   final bool allowSpeakerRequests;
-  final bool allowVideo;
-  final bool allowScreenShare;
   final bool chatEnabled;
   final int participantCount;
   final int speakerCount;
   final int peakParticipants;
   final List<String> previewPhotos;
-  final String screenSharerId;
-  final String screenSharerName;
   final DateTime? startedAt;
   final DateTime? endedAt;
   final int? durationSeconds;

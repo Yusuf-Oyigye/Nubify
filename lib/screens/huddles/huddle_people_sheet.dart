@@ -258,8 +258,6 @@ class _PersonRow extends StatelessWidget {
         ('muteSpeaker', context.tr('Mute')),
         ('moveToListeners', context.tr('Move to listeners')),
       ],
-      if (_canModerate && huddle.screenSharerId == person.uid)
-        ('stopScreenShare', context.tr('Stop their presentation')),
       if (host && !_isMe && person.role != HuddleRole.coHost)
         ('makeCoHost', context.tr('Make co-host')),
       if (host && person.role == HuddleRole.coHost)

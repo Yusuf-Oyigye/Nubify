@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_background/flutter_background.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -42,6 +40,9 @@ class HuddleReaction {
 // One live Huddle at a time. It lives outside any
 // screen, so you can minimise the Huddle and keep
 // using Nubify without disconnecting.
+//
+// Audio only, like X (Twitter) Spaces: no camera and
+// no screen sharing.
 //===================================================
 
 class HuddleSession extends ChangeNotifier {
@@ -62,9 +63,6 @@ class HuddleSession extends ChangeNotifier {
   String? endMessage;
 
   bool micOn = false;
-  bool cameraOn = false;
-  bool sharingScreen = false;
-  CameraPosition _cameraPosition = CameraPosition.front;
   Set<String> speakingIds = <String>{};
 
   final StreamController<HuddleReaction> _reactions =
@@ -86,7 +84,7 @@ class HuddleSession extends ChangeNotifier {
   //===================================================
   // CONNECT
   //
-  // Mic and camera stay OFF. Everyone starts by just
+  // The mic stays OFF. Everyone starts by just
   // listening; nothing is sent until they choose to.
   //===================================================
 
@@ -104,19 +102,9 @@ class HuddleSession extends ChangeNotifier {
 
     final Room room = Room(
       roomOptions: const RoomOptions(
-        // Only download video that is actually on screen,
-        // at the size it is shown. Saves mobile data.
-        adaptiveStream: true,
-        // Stop sending video layers nobody is watching.
-        dynacast: true,
+        // Silence costs no data (dtx); lost sound is
+        // recovered on weak networks (red).
         defaultAudioPublishOptions: AudioPublishOptions(dtx: true, red: true),
-        defaultVideoPublishOptions: VideoPublishOptions(simulcast: true),
-        defaultCameraCaptureOptions: CameraCaptureOptions(
-          params: VideoParametersPresets.h540_169,
-        ),
-        defaultScreenShareCaptureOptions: ScreenShareCaptureOptions(
-          params: VideoParametersPresets.screenShareH720FPS15,
-        ),
       ),
     );
     _room = room;
@@ -219,29 +207,11 @@ class HuddleSession extends ChangeNotifier {
     if (!canPublish || !allowed.contains(TrackSource.microphone)) {
       micOn = false;
     }
-    if (!canPublish || !allowed.contains(TrackSource.camera)) {
-      cameraOn = false;
-      await _room?.localParticipant
-          ?.setCameraEnabled(false)
-          .catchError((_) => null);
-    }
-    if (!canPublish || !allowed.contains(TrackSource.screenShareVideo)) {
-      await _stopScreenShareLocally();
-    }
     notifyListeners();
   }
 
   TrackSource? _source(Object source) {
-    switch (source.toString()) {
-      case 'MICROPHONE':
-        return TrackSource.microphone;
-      case 'CAMERA':
-        return TrackSource.camera;
-      case 'SCREEN_SHARE':
-        return TrackSource.screenShareVideo;
-      default:
-        return null;
-    }
+    return source.toString() == 'MICROPHONE' ? TrackSource.microphone : null;
   }
 
   // A host or co-host muted you.
@@ -254,15 +224,8 @@ class HuddleSession extends ChangeNotifier {
   }
 
   void _onLocalUnpublished(LocalTrackUnpublishedEvent event) {
-    switch (event.publication.source) {
-      case TrackSource.microphone:
-        micOn = false;
-      case TrackSource.camera:
-        cameraOn = false;
-      case TrackSource.screenShareVideo:
-        sharingScreen = false;
-      default:
-        break;
+    if (event.publication.source == TrackSource.microphone) {
+      micOn = false;
     }
     notifyListeners();
   }
@@ -298,10 +261,10 @@ class HuddleSession extends ChangeNotifier {
   }
 
   //===================================================
-  // MICROPHONE / CAMERA
+  // MICROPHONE
   //
   // Permission is only asked for the first time you
-  // actually turn the mic or camera on.
+  // actually turn the mic on.
   //===================================================
 
   Future<String?> toggleMic() async {
@@ -323,147 +286,6 @@ class HuddleSession extends ChangeNotifier {
     } catch (_) {
       return turnOn ? 'Could not turn on your microphone.' : null;
     }
-  }
-
-  Future<String?> toggleCamera() async {
-    final LocalParticipant? me = _room?.localParticipant;
-    if (me == null) {
-      return 'You are not connected yet.';
-    }
-
-    final bool turnOn = !cameraOn;
-    if (turnOn && !await Permission.camera.request().isGranted) {
-      return 'Allow camera access in your phone settings to use video.';
-    }
-
-    try {
-      await me.setCameraEnabled(
-        turnOn,
-        cameraCaptureOptions: CameraCaptureOptions(
-          cameraPosition: _cameraPosition,
-          params: VideoParametersPresets.h540_169,
-        ),
-      );
-      cameraOn = turnOn;
-      notifyListeners();
-      return null;
-    } catch (_) {
-      return turnOn ? 'Could not turn on your camera.' : null;
-    }
-  }
-
-  Future<void> flipCamera() async {
-    final LocalTrackPublication? camera = _room?.localParticipant
-        ?.getTrackPublicationBySource(TrackSource.camera);
-    final Track? track = camera?.track;
-    if (track is! LocalVideoTrack) {
-      return;
-    }
-
-    _cameraPosition = _cameraPosition == CameraPosition.front
-        ? CameraPosition.back
-        : CameraPosition.front;
-    try {
-      await track.setCameraPosition(_cameraPosition);
-    } catch (_) {}
-  }
-
-  //===================================================
-  // SCREEN SHARING
-  //
-  // Your voice keeps working while you present. Only
-  // one person presents at a time (the backend checks).
-  // Android: the system asks for capture permission,
-  // then Nubify shows a "sharing your screen"
-  // notification while it is on.
-  //===================================================
-
-  Future<String?> startScreenShare() async {
-    final String? id = huddleId;
-    final LocalParticipant? me = _room?.localParticipant;
-    if (id == null || me == null) {
-      return 'You are not connected yet.';
-    }
-
-    try {
-      await _service.action(id, 'claimScreenShare');
-    } on HuddleException catch (error) {
-      return error.message;
-    }
-
-    try {
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        final bool allowed = await rtc.Helper.requestCapturePermission();
-        if (!allowed) {
-          await _release(id);
-          return 'Screen sharing was not allowed.';
-        }
-        await _startForegroundService();
-      }
-
-      await me.setScreenShareEnabled(true, captureScreenAudio: false);
-      sharingScreen = true;
-      notifyListeners();
-      return null;
-    } catch (_) {
-      await _stopScreenShareLocally();
-      await _release(id);
-      return 'Could not start screen sharing.';
-    }
-  }
-
-  Future<void> stopScreenShare() async {
-    await _stopScreenShareLocally();
-    final String? id = huddleId;
-    if (id != null) {
-      await _release(id);
-    }
-  }
-
-  Future<void> _release(String id) async {
-    try {
-      await _service.action(id, 'releaseScreenShare');
-    } catch (_) {}
-  }
-
-  Future<void> _stopScreenShareLocally() async {
-    if (sharingScreen) {
-      try {
-        await _room?.localParticipant?.setScreenShareEnabled(false);
-      } catch (_) {}
-    }
-    sharingScreen = false;
-    await _stopForegroundService();
-    notifyListeners();
-  }
-
-  Future<void> _startForegroundService() async {
-    final bool ready = await FlutterBackground.initialize(
-      androidConfig: const FlutterBackgroundAndroidConfig(
-        notificationTitle: 'Nubify is sharing your screen',
-        notificationText: 'Everything on your screen is visible in the Huddle.',
-        notificationImportance: AndroidNotificationImportance.normal,
-        shouldRequestBatteryOptimizationsOff: false,
-        notificationIcon: AndroidResource(
-          name: 'ic_launcher',
-          defType: 'mipmap',
-        ),
-      ),
-    );
-    if (ready) {
-      await FlutterBackground.enableBackgroundExecution();
-    }
-  }
-
-  Future<void> _stopForegroundService() async {
-    if (defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
-    try {
-      if (FlutterBackground.isBackgroundExecutionEnabled) {
-        await FlutterBackground.disableBackgroundExecution();
-      }
-    } catch (_) {}
   }
 
   //===================================================
@@ -492,9 +314,6 @@ class HuddleSession extends ChangeNotifier {
     final String? id = huddleId;
     if (id == null) {
       return;
-    }
-    if (sharingScreen) {
-      unawaited(_release(id));
     }
     unawaited(_service.action(id, 'leave').catchError((Object _) {}));
     await _teardown();
@@ -537,11 +356,9 @@ class HuddleSession extends ChangeNotifier {
     final LocalParticipant? me = _room?.localParticipant;
     try {
       await me?.setMicrophoneEnabled(false);
-      await me?.setCameraEnabled(false);
     } catch (_) {}
     micOn = false;
-    cameraOn = false;
-    await _stopScreenShareLocally();
+    notifyListeners();
   }
 
   Future<void> _teardown() async {
@@ -550,10 +367,7 @@ class HuddleSession extends ChangeNotifier {
     _room = null;
     _events = null;
 
-    await _stopForegroundService();
     micOn = false;
-    cameraOn = false;
-    sharingScreen = false;
     speakingIds = <String>{};
 
     await events?.dispose();

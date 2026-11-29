@@ -31,7 +31,7 @@ class HuddleChatSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: HuddleColors.stageSoft,
-      // Keep the presentation visible above the chat.
+      // Keep the stage visible above the chat.
       barrierColor: Colors.black26,
       showDragHandle: true,
       builder: (_) => FractionallySizedBox(

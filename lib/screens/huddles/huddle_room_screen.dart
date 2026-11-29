@@ -226,17 +226,6 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
     return room.remoteParticipants[uid];
   }
 
-  VideoTrack? _video(String uid, TrackSource source) {
-    final TrackPublication? publication = _live(
-      uid,
-    )?.getTrackPublicationBySource(source);
-    final Track? track = publication?.track;
-    if (publication == null || publication.muted || track is! VideoTrack) {
-      return null;
-    }
-    return track;
-  }
-
   //===================================================
   // LEAVE / MINIMISE
   //===================================================
@@ -527,7 +516,7 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
       HuddleConnection.poor => _StatusCard(
         icon: Icons.network_check_rounded,
         color: HuddleColors.host,
-        text: context.tr('Poor connection. Video may pause; audio comes first.'),
+        text: context.tr('Poor connection. The sound may break up.'),
       ),
       HuddleConnection.failed => _StatusCard(
         icon: Icons.portable_wifi_off_rounded,
@@ -543,7 +532,7 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
   }
 
   //===================================================
-  // STAGE — speakers, listeners or a presentation
+  // STAGE — speakers and listeners (audio only)
   //===================================================
 
   Widget _buildStage(Huddle huddle, List<HuddleParticipant> people) {
@@ -554,36 +543,9 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
         .where((p) => !p.role.canSpeak)
         .toList();
 
-    // Whoever is presenting gets the big area.
-    String sharer = huddle.screenSharerId;
-    VideoTrack? screen = sharer.isEmpty
-        ? null
-        : _video(sharer, TrackSource.screenShareVideo);
-    if (screen == null) {
-      for (final HuddleParticipant person in speakers) {
-        screen = _video(person.uid, TrackSource.screenShareVideo);
-        if (screen != null) {
-          sharer = person.uid;
-          break;
-        }
-      }
-    }
-
-    if (screen != null || (_session.sharingScreen && _inThisHuddle)) {
-      final HuddleParticipant? presenter = _find(people, sharer);
-      return _buildPresentation(
-        screen: _session.sharingScreen ? null : screen,
-        presenterName: _session.sharingScreen
-            ? context.tr('You')
-            : presenter?.name ?? huddle.screenSharerName,
-        speakers: speakers,
-      );
-    }
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final double tileWidth = (constraints.maxWidth - 32 - 20) / 3;
-        int videoTiles = 0;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
@@ -609,25 +571,12 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
               runSpacing: 14,
               children: [
                 for (final HuddleParticipant person in speakers)
-                  Builder(
-                    builder: (_) {
-                      final VideoTrack? camera = videoTiles < 6
-                          ? _video(person.uid, TrackSource.camera)
-                          : null;
-                      if (camera != null) {
-                        videoTiles++;
-                      }
-                      return _SpeakerTile(
-                        person: person,
-                        width: tileWidth,
-                        camera: camera,
-                        speaking: _session.speakingIds.contains(person.uid),
-                        muted:
-                        !(_live(person.uid)?.isMicrophoneEnabled() ??
-                            false),
-                        mirror: person.uid == _service.uid,
-                      );
-                    },
+                  _SpeakerTile(
+                    person: person,
+                    width: tileWidth,
+                    speaking: _session.speakingIds.contains(person.uid),
+                    muted:
+                    !(_live(person.uid)?.isMicrophoneEnabled() ?? false),
                   ),
               ],
             ),
@@ -660,132 +609,6 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
           ],
         );
       },
-    );
-  }
-
-  Widget _buildPresentation({
-    required VideoTrack? screen,
-    required String presenterName,
-    required List<HuddleParticipant> speakers,
-  }) {
-    final bool mine = screen == null;
-
-    return Column(
-      children: [
-        Expanded(
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-            decoration: BoxDecoration(
-              color: Colors.black,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: HuddleColors.stageLine),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: mine
-                      ? const _SharingYourScreen()
-                      : VideoTrackRenderer(screen, fit: VideoViewFit.contain),
-                ),
-                Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: .6),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.present_to_all_rounded,
-                          size: 15,
-                          color: HuddleColors.sky,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          mine
-                              ? context.tr('You are presenting')
-                              : context.tr('{presenterName} is presenting', {'presenterName': presenterName}),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (mine)
-                  Positioned(
-                    right: 10,
-                    top: 8,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: HuddleColors.live,
-                      ),
-                      onPressed: () => _media(() async {
-                        await _session.stopScreenShare();
-                        return null;
-                      }),
-                      icon: const Icon(
-                        Icons.stop_screen_share_rounded,
-                        size: 18,
-                      ),
-                      label: Text(context.tr('Stop sharing')),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        SizedBox(
-          height: 88,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            children: [
-              for (final HuddleParticipant person in speakers)
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: Column(
-                    children: [
-                      HuddleAvatar(
-                        name: person.name,
-                        photoUrl: person.photoUrl,
-                        size: 46,
-                        speaking: _session.speakingIds.contains(person.uid),
-                        muted:
-                        !(_live(person.uid)?.isMicrophoneEnabled() ??
-                            false),
-                      ),
-                      SizedBox(
-                        width: 62,
-                        child: Text(
-                          person.name.split(' ').first,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -839,9 +662,6 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
     final int requests = people
         .where((p) => p.handRaised && p.role == HuddleRole.listener)
         .length;
-    final bool cameraAllowed = role == HuddleRole.host || huddle.allowVideo;
-    final bool screenAllowed =
-        role == HuddleRole.host || huddle.allowScreenShare;
 
     final List<Widget> buttons = [
       if (role.canSpeak) ...[
@@ -852,26 +672,6 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
           enabled: connected,
           onTap: () => _media(_session.toggleMic),
         ),
-        if (cameraAllowed)
-          _ControlButton(
-            icon: _session.cameraOn
-                ? Icons.videocam_rounded
-                : Icons.videocam_off_rounded,
-            label: context.tr('Camera'),
-            active: _session.cameraOn,
-            enabled: connected,
-            onTap: () => _media(_session.toggleCamera),
-          ),
-        if (screenAllowed)
-          _ControlButton(
-            icon: _session.sharingScreen
-                ? Icons.stop_screen_share_rounded
-                : Icons.present_to_all_rounded,
-            label: _session.sharingScreen ? context.tr('Stop') : context.tr('Present'),
-            active: _session.sharingScreen,
-            enabled: connected,
-            onTap: _toggleScreenShare,
-          ),
       ] else
         _ControlButton(
           icon: Icons.back_hand_rounded,
@@ -932,39 +732,6 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
     );
   }
 
-  Future<void> _toggleScreenShare() async {
-    if (_session.sharingScreen) {
-      await _session.stopScreenShare();
-      return;
-    }
-
-    // Privacy warning before anything is captured.
-    final bool? go = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.present_to_all_rounded),
-        title: Text(context.tr('Share your screen?')),
-        content: Text(context.tr('Everything visible on your screen, including notifications and '
-              'other apps you open, can be seen by everyone in this Huddle. '
-              'Your voice keeps working while you present.'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(context.tr('Cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(context.tr('Start sharing')),
-          ),
-        ],
-      ),
-    );
-    if (go == true) {
-      await _media(_session.startScreenShare);
-    }
-  }
-
   //===================================================
   // MORE MENU
   //===================================================
@@ -989,8 +756,6 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 item(Icons.ios_share_rounded, context.tr('Invite or share'), 'share'),
-                if (_session.cameraOn)
-                  item(Icons.cameraswitch_rounded, context.tr('Switch camera'), 'flip'),
                 if (role == HuddleRole.speaker || role == HuddleRole.coHost)
                   item(Icons.headphones_rounded, context.tr('Leave as Speaker'), 'listen'),
                 if (role == HuddleRole.host)
@@ -1016,8 +781,6 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
     switch (choice) {
       case 'share':
         await HuddleInviteSheet.show(context, huddle: huddle);
-      case 'flip':
-        await _session.flipCamera();
       case 'listen':
         await _media(_session.leaveAsSpeaker);
       case 'settings':
@@ -1030,8 +793,6 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
   Future<void> _openSettings(Huddle huddle) async {
     bool chat = huddle.chatEnabled;
     bool requests = huddle.allowSpeakerRequests;
-    bool video = huddle.allowVideo;
-    bool screen = huddle.allowScreenShare;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -1066,18 +827,6 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
                   requests,
                   'allowSpeakerRequests',
                       (v) => requests = v,
-                ),
-                toggle(
-                  context.tr('Speakers can use camera'),
-                  video,
-                  'allowVideo',
-                      (v) => video = v,
-                ),
-                toggle(
-                  context.tr('Speakers can share screen'),
-                  screen,
-                  'allowScreenShare',
-                      (v) => screen = v,
                 ),
                 const SizedBox(height: 8),
               ],
@@ -1315,57 +1064,28 @@ class _SpeakerTile extends StatelessWidget {
   const _SpeakerTile({
     required this.person,
     required this.width,
-    required this.camera,
     required this.speaking,
     required this.muted,
-    required this.mirror,
   });
 
   final HuddleParticipant person;
   final double width;
-  final VideoTrack? camera;
   final bool speaking;
   final bool muted;
-  final bool mirror;
 
   @override
   Widget build(BuildContext context) {
-    final VideoTrack? video = camera;
-
     return SizedBox(
       width: width,
       child: Column(
         children: [
-          if (video != null)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              height: width * 1.15,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: speaking
-                      ? HuddleColors.speaking
-                      : HuddleColors.stageLine,
-                  width: speaking ? 2.5 : 1,
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: VideoTrackRenderer(
-                video,
-                fit: VideoViewFit.cover,
-                mirrorMode: mirror
-                    ? VideoViewMirrorMode.mirror
-                    : VideoViewMirrorMode.off,
-              ),
-            )
-          else
-            HuddleAvatar(
-              name: person.name,
-              photoUrl: person.photoUrl,
-              size: (width - 18).clamp(40, 76),
-              speaking: speaking,
-              muted: muted,
-            ),
+          HuddleAvatar(
+            name: person.name,
+            photoUrl: person.photoUrl,
+            size: (width - 18).clamp(40, 76),
+            speaking: speaking,
+            muted: muted,
+          ),
           const SizedBox(height: 6),
           Text(
             person.name,
@@ -1411,50 +1131,6 @@ class _ListenerTile extends StatelessWidget {
             style: const TextStyle(color: Colors.white60, fontSize: 11),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SharingYourScreen extends StatelessWidget {
-  const _SharingYourScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: HuddleColors.stageCard,
-      child: Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.screen_share_rounded,
-                color: HuddleColors.sky,
-                size: 44,
-              ),
-              SizedBox(height: 12),
-              Text(context.tr('You are sharing your screen'),
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              SizedBox(height: 6),
-              Text(context.tr('Open your slides, PDF or any app. Everything on your screen '
-                    'is visible to the Huddle.'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white60,
-                  fontSize: 13,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

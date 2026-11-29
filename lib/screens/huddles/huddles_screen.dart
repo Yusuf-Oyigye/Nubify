@@ -194,7 +194,7 @@ class _HuddlesScreenState extends State<HuddlesScreen> {
                         ),
                       ),
                       SizedBox(height: 6),
-                      Text(context.tr('Talk, listen, present and learn together, live.'),
+                      Text(context.tr('Talk, listen and learn together, live.'),
                         style: TextStyle(color: Colors.white70, fontSize: 14.5),
                       ),
                     ],
@@ -289,13 +289,6 @@ class HuddleCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const Spacer(),
-                  if (huddle.mode == 'video')
-                    Icon(
-                      Icons.videocam_rounded,
-                      size: 18,
-                      color: colors.onSurfaceVariant,
-                    ),
                 ],
               ),
               const SizedBox(height: 10),

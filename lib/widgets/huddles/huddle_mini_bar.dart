@@ -36,9 +36,7 @@ class HuddleMiniBar extends StatelessWidget {
           HuddleConnection.reconnecting => context.tr('Reconnecting…'),
           HuddleConnection.poor => context.tr('Poor connection'),
           _ =>
-          session.sharingScreen
-              ? context.tr('You are presenting')
-              : session.micOn
+          session.micOn
               ? context.tr('Your mic is on')
               : context.tr('Listening'),
         };

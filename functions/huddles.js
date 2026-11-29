@@ -3,9 +3,9 @@
 //
 // Firestore keeps the Huddle's state: who is inside,
 // their roles, speaker requests and chat.
-// LiveKit (a media server) carries the live audio,
-// video and screen sharing. Firestore never carries
-// any audio or video.
+// LiveKit (a media server) carries the live audio.
+// Huddles are audio only, like X (Twitter) Spaces:
+// no camera and no screen sharing.
 //===================================================
 
 const {onCall, onRequest, HttpsError} =
@@ -119,24 +119,17 @@ function participantDoc(uid, profile, role) {
 //===================================================
 // MEDIA PERMISSIONS PER ROLE
 //
-// Listeners can only listen, watch, chat and react.
-// The media server itself blocks them from sending
-// audio or video, so nobody can take the stage
-// without permission.
+// Listeners can only listen, chat and react. Speakers
+// can only send their voice. The media server itself
+// enforces this, so nobody can take the stage without
+// permission, and nobody can send video or a screen.
 //===================================================
 
-function permissionFor(role, huddle) {
+function permissionFor(role) {
   const sources = [];
 
   if (role !== "listener") {
     sources.push(TrackSource.MICROPHONE);
-
-    if (role === "host" || huddle.allowVideo) {
-      sources.push(TrackSource.CAMERA);
-    }
-    if (role === "host" || huddle.allowScreenShare) {
-      sources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
-    }
   }
 
   return {
@@ -150,7 +143,7 @@ function permissionFor(role, huddle) {
 }
 
 async function tokenFor(huddleId, huddle, uid, name, role) {
-  const permission = permissionFor(role, huddle);
+  const permission = permissionFor(role);
   const token = new AccessToken(
       LIVEKIT_API_KEY.value(),
       LIVEKIT_API_SECRET.value(),
@@ -173,7 +166,7 @@ async function tokenFor(huddleId, huddle, uid, name, role) {
 async function applyLiveRole(huddleId, huddle, uid, role) {
   try {
     await rooms().updateParticipant(huddleId, uid, {
-      permission: permissionFor(role, huddle),
+      permission: permissionFor(role),
     });
   } catch (error) {
     // Not connected right now; their next join token decides.
@@ -241,11 +234,6 @@ async function setRole(huddleId, huddle, uid, role) {
   const patch = role === "cohost" ?
     {coHostIds: FieldValue.arrayUnion(uid)} :
     {coHostIds: FieldValue.arrayRemove(uid)};
-
-  if (role === "listener" && huddle.screenSharerId === uid) {
-    patch.screenSharerId = "";
-    patch.screenSharerName = "";
-  }
 
   await ref.update(patch);
   await applyLiveRole(huddleId, huddle, uid, role);
@@ -338,8 +326,6 @@ async function endHuddle(huddleId, reason) {
     durationSeconds: Math.max(0, Math.round((Date.now() - started) / 1000)),
     participantCount: 0,
     speakerCount: 0,
-    screenSharerId: "",
-    screenSharerName: "",
   });
 
   try {
@@ -470,7 +456,6 @@ exports.huddleCreate = onCall(OPTIONS, async (request) => {
     title,
     description: cleanText(data.description, 300),
     topic: cleanText(data.topic, 40),
-    mode: data.mode === "video" ? "video" : "audio",
     privacy,
     hostId: uid,
     hostName: profile.name,
@@ -480,15 +465,11 @@ exports.huddleCreate = onCall(OPTIONS, async (request) => {
     bannedIds: [],
     status: "live",
     allowSpeakerRequests: data.allowSpeakerRequests !== false,
-    allowVideo: data.allowVideo !== false,
-    allowScreenShare: data.allowScreenShare !== false,
     chatEnabled: data.chatEnabled !== false,
     participantCount: 1,
     speakerCount: 1,
     peakParticipants: 1,
     previewPhotos: profile.photoUrl ? [profile.photoUrl] : [],
-    screenSharerId: "",
-    screenSharerName: "",
     hostAwaySince: null,
     recording: false,
     createdAt: FieldValue.serverTimestamp(),
@@ -624,10 +605,6 @@ exports.huddleAction = onCall(OPTIONS, async (request) => {
     if (isHost) {
       patch.hostAwaySince = FieldValue.serverTimestamp();
     }
-    if (huddle.screenSharerId === uid) {
-      patch.screenSharerId = "";
-      patch.screenSharerName = "";
-    }
     if (Object.keys(patch).length) {
       await ref.update(patch);
     }
@@ -721,40 +698,6 @@ exports.huddleAction = onCall(OPTIONS, async (request) => {
       await muteTrack(huddleId, targetUid, TrackSource.MICROPHONE);
       break;
 
-    case "claimScreenShare": {
-      need(myRole !== "listener", "Only speakers can share their screen.");
-      need(isHost || huddle.allowScreenShare,
-          "The host has turned off screen sharing.");
-
-      const current = huddle.screenSharerId || "";
-      if (current && current !== uid) {
-        const sharer = await people.doc(current).get();
-        if (sharer.exists) {
-          throw new HttpsError(
-              "failed-precondition",
-              `${huddle.screenSharerName || "Someone"} is already presenting.`,
-          );
-        }
-      }
-      await ref.update({screenSharerId: uid, screenSharerName: me.name || ""});
-      break;
-    }
-
-    case "releaseScreenShare":
-      if (huddle.screenSharerId === uid) {
-        await ref.update({screenSharerId: "", screenSharerName: ""});
-      }
-      break;
-
-    case "stopScreenShare":
-      needTarget();
-      need(canModerate(target.role), "You can't stop this presentation.");
-      await muteTrack(huddleId, targetUid, TrackSource.SCREEN_SHARE);
-      if (huddle.screenSharerId === targetUid) {
-        await ref.update({screenSharerId: "", screenSharerName: ""});
-      }
-      break;
-
     case "makeCoHost":
       need(isHost, "Only the host can add co-hosts.");
       needTarget();
@@ -786,9 +729,6 @@ exports.huddleAction = onCall(OPTIONS, async (request) => {
           coHostIds: FieldValue.arrayRemove(targetUid),
         });
       }
-      if (huddle.screenSharerId === targetUid) {
-        await ref.update({screenSharerId: "", screenSharerName: ""});
-      }
       await targetRef.delete();
       try {
         await rooms().removeParticipant(huddleId, targetUid);
@@ -804,8 +744,6 @@ exports.huddleAction = onCall(OPTIONS, async (request) => {
       for (const key of [
         "chatEnabled",
         "allowSpeakerRequests",
-        "allowScreenShare",
-        "allowVideo",
       ]) {
         if (typeof data[key] === "boolean") {
           patch[key] = data[key];
@@ -913,10 +851,6 @@ exports.huddleWebhook = onRequest(
             const patch = {};
             if (uid === huddle.hostId) {
               patch.hostAwaySince = FieldValue.serverTimestamp();
-            }
-            if (huddle.screenSharerId === uid) {
-              patch.screenSharerId = "";
-              patch.screenSharerName = "";
             }
             if (Object.keys(patch).length) {
               await ref.update(patch);

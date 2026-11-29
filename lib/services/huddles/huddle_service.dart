@@ -108,22 +108,16 @@ class HuddleService {
     required String title,
     required String description,
     required String topic,
-    required bool withVideo,
     required HuddlePrivacy privacy,
     required bool allowSpeakerRequests,
-    required bool allowVideo,
-    required bool allowScreenShare,
     required bool chatEnabled,
   }) async {
     final Map<String, dynamic> result = await _call('huddleCreate', {
       'title': title,
       'description': description,
       'topic': topic,
-      'mode': withVideo ? 'video' : 'audio',
       'privacy': privacy.value,
       'allowSpeakerRequests': allowSpeakerRequests,
-      'allowVideo': allowVideo,
-      'allowScreenShare': allowScreenShare,
       'chatEnabled': chatEnabled,
     });
     return HuddleTicket.fromMap(result);
