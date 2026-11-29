@@ -224,6 +224,10 @@ class _SealPainter extends CustomPainter {
 
 //===================================================
 // 3. AVATAR WITH GRADIENT RING
+//
+// A rounded square (Honorary Recognition), so it
+// stands apart from the round profile pictures
+// everywhere else.
 //===================================================
 
 class NubifyHonorAvatar extends StatefulWidget {
@@ -341,13 +345,19 @@ class _NubifyHonorAvatarState extends State<NubifyHonorAvatar>
     final double ring = math.max(2.5, size * .04);
     final double gap = math.max(2, size * .03);
 
-    final Widget ringCircle = Container(
+    // Corner roundness of the outer ring; the gap and the
+    // photo follow it so the three edges stay parallel.
+    final double corner = size * .26;
+
+    // The ring's colours turn; the square itself stays put.
+    Widget ringBox(double turns) => Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(corner),
         gradient: SweepGradient(
           colors: [...widget.ringColors, widget.ringColors.first],
+          transform: GradientRotation(turns * 2 * math.pi),
         ),
       ),
     );
@@ -358,17 +368,21 @@ class _NubifyHonorAvatarState extends State<NubifyHonorAvatar>
         alignment: Alignment.center,
         children: [
           widget.spinRing
-              ? RotationTransition(turns: _spin, child: ringCircle)
-              : ringCircle,
+              ? AnimatedBuilder(
+                  animation: _spin,
+                  builder: (_, _) => ringBox(_spin.value),
+                )
+              : ringBox(0),
           Container(
             width: size - ring * 2,
             height: size - ring * 2,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(corner - ring),
               color: widget.gapColor ?? NubifyHonorColors.card(context),
             ),
           ),
-          ClipOval(
+          ClipRRect(
+            borderRadius: BorderRadius.circular(corner - ring - gap),
             child: SizedBox.square(
               dimension: size - ring * 2 - gap * 2,
               child: _photoOrInitials(),

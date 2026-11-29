@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nubify/screens/menu/honorary_recognition_screen.dart';
+import 'package:nubify/widgets/menu/nubify_honor_widgets.dart';
 
 void main() {
   Future<void> pumpScreen(
@@ -136,5 +137,22 @@ void main() {
       expect(shown, contains('assets/honorary/${name}_avatar.jpg'));
       expect(File('assets/honorary/$name.jpg').existsSync(), isTrue);
     }
+  });
+
+  testWidgets('profile pictures are rounded squares, not circles',
+      (tester) async {
+    await pumpScreen(tester, width: 411, brightness: Brightness.light);
+
+    final Finder avatars = find.byType(NubifyHonorAvatar);
+    expect(avatars, findsWidgets);
+
+    expect(
+      find.descendant(of: avatars, matching: find.byType(ClipOval)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: avatars, matching: find.byType(ClipRRect)),
+      findsNWidgets(tester.widgetList(avatars).length),
+    );
   });
 }

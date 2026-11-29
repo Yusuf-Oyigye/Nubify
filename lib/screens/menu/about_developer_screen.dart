@@ -31,7 +31,7 @@ class _Developer {
 
   // Shown until you pick a new photo inside the app. The
   // square frame shows the top part; tapping shows it all.
-  static const String photoAsset = 'assets/images/my_pic.jpg';
+  static const String photoAsset = 'assets/my pic/my_pic.png';
   static const Alignment photoFocus = Alignment(0, -.7);
 
   // Your Nubify user id. When filled, a "View my Nubify
