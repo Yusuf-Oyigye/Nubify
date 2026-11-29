@@ -137,6 +137,7 @@ flutter:
     - assets/images/nubify_login_hero.jpg
     - assets/images/my_pic.jpg
     - assets/images/faculties/
+    - assets/honorary/
     - assets/icons/
     - assets/menu_icons/
 

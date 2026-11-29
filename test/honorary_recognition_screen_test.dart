@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nubify/screens/menu/honorary_recognition_screen.dart';
@@ -113,5 +115,26 @@ void main() {
 
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.textContaining('Thank you'), findsNothing);
+  });
+
+  testWidgets('the three moderators show their photos (close crops)',
+      (tester) async {
+    await pumpScreen(tester, width: 411, brightness: Brightness.light);
+
+    final List<String> shown = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((Image image) => image.image)
+        .whereType<AssetImage>()
+        .map((AssetImage image) => image.assetName)
+        .toList();
+
+    for (final String name in <String>[
+      'abdulrahman_buhari',
+      'mubarak_rabiu',
+      'abdulsalam_modu',
+    ]) {
+      expect(shown, contains('assets/honorary/${name}_avatar.jpg'));
+      expect(File('assets/honorary/$name.jpg').existsSync(), isTrue);
+    }
   });
 }

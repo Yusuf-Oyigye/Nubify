@@ -16,6 +16,7 @@ class _Honoree {
     required this.faculty,
     required this.role,
     this.photo = '',
+    this.avatar = '',
   });
 
   final String name;
@@ -29,6 +30,10 @@ class _Honoree {
   // An https link, an asset path like 'assets/team/umar.jpg',
   // or '' to show initials. Tapping a photo shows it in full.
   final String photo;
+
+  // Optional close crop (head and shoulders) for the small
+  // circle; the full [photo] still opens on tap.
+  final String avatar;
 }
 
 // Shown in this order.
@@ -49,19 +54,22 @@ const List<_Honoree> _honorees = [
     name: "Mubarak Rabi'u",
     faculty: 'Faculty of Medicine',
     role: 'Moderator',
-    photo: '',
+    photo: 'assets/honorary/mubarak_rabiu.jpg',
+    avatar: 'assets/honorary/mubarak_rabiu_avatar.jpg',
   ),
   _Honoree(
     name: 'Abdulsalam Modu',
     faculty: 'Faculty of Medicine',
     role: 'Moderator',
-    photo: '',
+    photo: 'assets/honorary/abdulsalam_modu.jpg',
+    avatar: 'assets/honorary/abdulsalam_modu_avatar.jpg',
   ),
   _Honoree(
     name: 'Abdulrahman Buhari',
     faculty: 'Faculty of Medicine',
     role: 'Moderator',
-    photo: '',
+    photo: 'assets/honorary/abdulrahman_buhari.jpg',
+    avatar: 'assets/honorary/abdulrahman_buhari_avatar.jpg',
   ),
   _Honoree(
     name: 'Hindatu Zakari',
@@ -259,7 +267,9 @@ class _HonoreeCard extends StatelessWidget {
               onTap: hasPhoto ? () => _viewPhoto(context, honoree) : null,
               child: NubifyHonorAvatar(
                 name: honoree.name,
-                photo: honoree.photo,
+                photo: honoree.avatar.trim().isNotEmpty
+                    ? honoree.avatar
+                    : honoree.photo,
                 ringColors: NubifyHonorColors.emeraldGradient,
                 size: 62,
                 gapColor: card,
