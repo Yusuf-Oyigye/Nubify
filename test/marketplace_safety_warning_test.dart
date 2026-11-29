@@ -23,41 +23,55 @@ void main() {
         home: const Scaffold(
           body: Padding(
             padding: EdgeInsets.all(16),
-            child: MarketplaceSafetyWarning(),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: MarketplaceSafetyWarning(),
+            ),
           ),
         ),
       ),
     );
   }
 
-  testWidgets('warning icon, title and the DM / pay-after message', (
+  testWidgets('warning icon and the short DM / pay-after sentence', (
     WidgetTester tester,
   ) async {
     await show(tester, 'en');
 
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-    expect(find.text('Buy and sell safely'), findsOneWidget);
     expect(
-      find.textContaining('agreement between the two users in DM'),
+      find.textContaining('Deal in DM.', findRichText: true),
       findsOneWidget,
     );
     expect(
-      find.textContaining('receive the item before making payment'),
+      find.textContaining(
+        'Pay only after you get the item.',
+        findRichText: true,
+      ),
       findsOneWidget,
     );
   });
 
-  testWidgets('fits small phones in every language, light and dark', (
+  testWidgets('slim: never taller than two lines, any language', (
     WidgetTester tester,
   ) async {
     for (final String language in <String>['en', 'ar', 'fr', 'ha', 'yo', 'hi']) {
       for (final Brightness brightness in Brightness.values) {
         await show(tester, language, width: 320, brightness: brightness);
         expect(tester.takeException(), isNull);
+
+        // The first big card was over 100 high. (The test font
+        // is wider than a phone's, so this is the 2-line limit.)
+        final double height =
+            tester.getSize(find.byType(MarketplaceSafetyWarning)).height;
+        expect(height, lessThanOrEqualTo(52), reason: language);
       }
     }
 
     await show(tester, 'ar');
-    expect(find.text('اشترِ وبِع بأمان'), findsOneWidget);
+    expect(
+      find.textContaining('اتفقا في الرسائل الخاصة.', findRichText: true),
+      findsOneWidget,
+    );
   });
 }

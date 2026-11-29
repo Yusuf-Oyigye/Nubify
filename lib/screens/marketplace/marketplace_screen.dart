@@ -360,17 +360,17 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             // SAFETY WARNING (always first)
             //===================================================
             const SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
               sliver: SliverToBoxAdapter(child: MarketplaceSafetyWarning()),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               sliver: SliverToBoxAdapter(
                 child: _HeroBanner(onSell: _startSelling),
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               sliver: SliverToBoxAdapter(
                 child: InkWell(
                   onTap: () => Navigator.push(
@@ -853,7 +853,7 @@ class _SectionHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 12, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
       child: Row(
         children: <Widget>[
           Expanded(

@@ -5,9 +5,12 @@ import '../../l10n/nubify_text.dart';
 //===================================================
 // MARKETPLACE SAFETY WARNING
 //
-// At the top of Marketplace: Nubify only connects
-// buyers and sellers. The deal is between the two
-// people in DM, so receive the item before paying.
+// A slim strip at the top of Marketplace: the deal is
+// between the two people in DM (Nubify only connects
+// them), so pay only after receiving the item.
+//
+// One line on most phones, two at most, so the first
+// Fresh Listings card still peeks at the bottom.
 //===================================================
 
 class MarketplaceSafetyWarning extends StatelessWidget {
@@ -20,46 +23,43 @@ class MarketplaceSafetyWarning extends StatelessWidget {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final Color ink = dark ? const Color(0xFFFDE68A) : const Color(0xFF7C4A03);
 
+    final String deal = context.tr('Deal in DM.');
+    final String pay = context.tr('Pay only after you get the item.');
+
     return Semantics(
       container: true,
-      label: context.tr('Buy and sell safely'),
+      label: '$deal $pay',
+      excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 11, 14, 12),
+        padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
         decoration: BoxDecoration(
           color: _amber.withValues(alpha: dark ? 0.16 : 0.12),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _amber.withValues(alpha: 0.7), width: 1.2),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _amber.withValues(alpha: 0.7)),
         ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Icon(Icons.warning_amber_rounded, color: _amber, size: 26),
-            const SizedBox(width: 10),
+            const Icon(Icons.warning_amber_rounded, color: _amber, size: 18),
+            const SizedBox(width: 7),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    context.tr('Buy and sell safely'),
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
+              child: Text.rich(
+                TextSpan(
+                  children: <InlineSpan>[
+                    TextSpan(
+                      text: deal,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    context.tr(
-                      'Buying and selling is an agreement between the two users in DM. Make sure you receive the item before making payment.',
-                    ),
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: 13,
-                      height: 1.35,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+                    TextSpan(text: ' $pay'),
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 12.5,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

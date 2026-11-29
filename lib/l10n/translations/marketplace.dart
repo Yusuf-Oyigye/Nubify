@@ -277,8 +277,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'منتج محظور',
         'Inappropriate Content': 'محتوى غير لائق',
         'Duplicate Listing': 'إعلان مكرر',
-        'Buy and sell safely': 'اشترِ وبِع بأمان',
-        'Buying and selling is an agreement between the two users in DM. Make sure you receive the item before making payment.': 'البيع والشراء اتفاق بين المستخدمَين في الرسائل الخاصة. تأكد من استلام الغرض قبل الدفع.',
+        'Deal in DM.': 'اتفقا في الرسائل الخاصة.',
+        'Pay only after you get the item.': 'ادفع فقط بعد استلام الغرض.',
       },
       'fr': <String, String>{
         '{count} available listing': '{count} annonce disponible',
@@ -554,8 +554,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'Article interdit',
         'Inappropriate Content': 'Contenu inapproprié',
         'Duplicate Listing': 'Annonce en double',
-        'Buy and sell safely': 'Achetez et vendez en toute sécurité',
-        'Buying and selling is an agreement between the two users in DM. Make sure you receive the item before making payment.': 'L\'achat et la vente sont un accord entre les deux utilisateurs en message privé. Assurez-vous de recevoir l\'article avant de payer.',
+        'Deal in DM.': 'Négociez en DM.',
+        'Pay only after you get the item.': 'Payez seulement après avoir reçu l\'article.',
       },
       'ha': <String, String>{
         '{count} available listing': 'Talla {count} da ake da ita',
@@ -831,8 +831,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'Kayan da aka hana',
         'Inappropriate Content': 'Abun da bai dace ba',
         'Duplicate Listing': 'Tallan da aka maimaita',
-        'Buy and sell safely': 'Saya da sayarwa cikin aminci',
-        'Buying and selling is an agreement between the two users in DM. Make sure you receive the item before making payment.': 'Saya da sayarwa yarjejeniya ce tsakanin masu amfani biyu a saƙon sirri (DM). Ka tabbata ka karɓi kayan kafin ka biya kuɗi.',
+        'Deal in DM.': 'Ku yi ciniki a DM.',
+        'Pay only after you get the item.': 'Kada ka biya kuɗi sai ka karɓi kayan.',
       },
       'yo': <String, String>{
         '{count} available listing': 'Ìkéde {count} tó wà',
@@ -1108,8 +1108,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'Ọjà tí a kà léèwọ̀',
         'Inappropriate Content': 'Àkóónú tí kò yẹ',
         'Duplicate Listing': 'Ìkéde àtúnṣe',
-        'Buy and sell safely': 'Rà kí o sì tà láìléwu',
-        'Buying and selling is an agreement between the two users in DM. Make sure you receive the item before making payment.': 'Rírà àti títà jẹ́ àdéhùn láàrin àwọn olùmúlò méjèèjì nínú DM. Rí i dájú pé o ti gba ọjà náà kí o tó sanwó.',
+        'Deal in DM.': 'Ẹ ṣe àdéhùn nínú DM.',
+        'Pay only after you get the item.': 'Sanwó lẹ́yìn tí o bá gba ọjà náà nìkan.',
       },
       'hi': <String, String>{
         '{count} available listing': '{count} उपलब्ध लिस्टिंग',
@@ -1385,7 +1385,7 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Prohibited Item': 'प्रतिबंधित वस्तु',
         'Inappropriate Content': 'अनुचित सामग्री',
         'Duplicate Listing': 'दोहराई गई लिस्टिंग',
-        'Buy and sell safely': 'सुरक्षित रूप से खरीदें और बेचें',
-        'Buying and selling is an agreement between the two users in DM. Make sure you receive the item before making payment.': 'खरीदना और बेचना DM में दोनों यूज़र्स के बीच का समझौता है। भुगतान करने से पहले पक्का करें कि आपको सामान मिल गया है।',
+        'Deal in DM.': 'सौदा DM में करें।',
+        'Pay only after you get the item.': 'सामान मिलने के बाद ही भुगतान करें।',
       },
     };
