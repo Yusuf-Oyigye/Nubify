@@ -215,8 +215,18 @@ class _ConnectionListState extends State<_ConnectionList> {
 // FIND FRIENDS / USERS
 //===================================================
 
+// Every Nubify user in a random order that is different
+// for each person (and each visit), so everyone's first
+// suggestions are different.
 class UserDirectoryScreen extends StatefulWidget {
-  const UserDirectoryScreen({super.key});
+  const UserDirectoryScreen({super.key, this.onFinished, this.stepLabel});
+
+  /// Last signup step: no back arrow, and a "Start using
+  /// Nubify" button at the bottom that calls this.
+  final VoidCallback? onFinished;
+
+  /// e.g. "Step 2 of 2", shown above the heading.
+  final String? stepLabel;
 
   @override
   State<UserDirectoryScreen> createState() => _UserDirectoryScreenState();
@@ -253,12 +263,37 @@ class _UserDirectoryScreenState extends State<UserDirectoryScreen> {
     final String currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final ColorScheme colors = Theme.of(context).colorScheme;
 
+    final VoidCallback? onFinished = widget.onFinished;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr('Discover'),
+        automaticallyImplyLeading: onFinished == null,
+        title: Text(
+          widget.stepLabel ?? context.tr('Discover'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
+      bottomNavigationBar: onFinished == null
+          ? null
+          : SafeArea(
+              minimum: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+              child: FilledButton.icon(
+                onPressed: onFinished,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  backgroundColor: const Color(0xFF29B6F6),
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.arrow_forward_rounded),
+                label: Text(
+                  context.tr('Start using Nubify'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: currentUid.isEmpty
             ? const Stream<DocumentSnapshot<Map<String, dynamic>>>.empty()
@@ -309,7 +344,7 @@ class _UserDirectoryScreenState extends State<UserDirectoryScreen> {
                 children: <Widget>[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                    child: Text(context.tr('Find friend and connect'),
+                    child: Text(context.tr('Find friends and connect'),
                       style: TextStyle(
                         color: colors.onSurface,
                         fontSize: 28,
@@ -318,6 +353,20 @@ class _UserDirectoryScreenState extends State<UserDirectoryScreen> {
                       ),
                     ),
                   ),
+                  if (onFinished != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                      child: Text(
+                        context.tr(
+                          'Follow people from your campus. You can find more anytime in Menu.',
+                        ),
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 14,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 13),
                     child: TextField(

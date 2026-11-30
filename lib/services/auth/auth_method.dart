@@ -302,6 +302,9 @@ class AuthMethods {
         extra: <String, dynamic>{
           'avatarStyle': avatarStyle,
           'languagePreference': languagePreference,
+          // New accounts first see "Follow the developer" and
+          // "Find friends and connect" (NubifyOnboardingGate).
+          'onboardingDone': false,
         },
       );
 

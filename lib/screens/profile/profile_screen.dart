@@ -958,18 +958,23 @@ class _ProfileScreenState extends State<ProfileScreen>
                         );
                       },
 
-                child: CircleAvatar(
-                  radius: 43,
-
-                  backgroundColor: _blue.withValues(alpha: 0.15),
-
-                  backgroundImage: photoUrl.isNotEmpty
-                      ? NetworkImage(photoUrl)
-                      : null,
-
-                  child: photoUrl.isEmpty
-                      ? const Icon(Icons.person_rounded, size: 45)
-                      : null,
+                // Rounded square (not a circle), same size as before.
+                child: ClipRRect(
+                  key: const ValueKey<String>('profile-photo'),
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    width: 86,
+                    height: 86,
+                    color: _blue.withValues(alpha: 0.15),
+                    child: photoUrl.isNotEmpty
+                        ? Image.network(
+                            photoUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.person_rounded, size: 45),
+                          )
+                        : const Icon(Icons.person_rounded, size: 45),
+                  ),
                 ),
               ),
 

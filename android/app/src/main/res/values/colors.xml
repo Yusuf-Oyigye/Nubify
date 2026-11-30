@@ -5,4 +5,8 @@
 
     <!-- Nubify blue for the logo and name on notifications. -->
     <color name="nubify_notification">#1546C9</color>
+
+    <!-- Warm sand of the Nubify splash, so the hand-off from the
+         system launch screen to the animated splash is seamless. -->
+    <color name="splash_sand">#F4ECDF</color>
 </resources>

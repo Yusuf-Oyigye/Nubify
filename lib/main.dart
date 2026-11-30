@@ -35,6 +35,8 @@ import 'widgets/links/nubify_deep_link_gate.dart';
 import 'widgets/common/system_nav_inset.dart';
 import 'widgets/auth/nubify_auth_style.dart';
 import 'l10n/nubify_text.dart';
+import 'screens/onboarding/nubify_onboarding.dart';
+import 'screens/splash/nubify_splash.dart';
 import 'services/common/language_preference.dart';
 
 import 'package:firebase_app_check/firebase_app_check.dart';
@@ -81,7 +83,9 @@ Future<void> main() async {
   // The saved language, so the first screen already uses it.
   await LanguagePreference.init();
 
-  runApp(const MyApp());
+  // The animated campus splash plays on top while the app
+  // starts underneath.
+  runApp(const NubifySplashGate(child: MyApp()));
 }
 
 //===================================================
@@ -103,16 +107,21 @@ class MyApp extends StatelessWidget {
   //===================================================
 
   Widget _homeLayout() {
+    // NubifyOnboardingGate: right after signing up, new
+    // accounts first see Follow the developer and Find
+    // friends and connect.
     // NubifyPushGate: phone notifications (pop-ups, and
     // opening what a tapped one is about).
-    return const NubifyPushGate(
-      child: IncomingCallListener(
-        child: ResponsiveLayout(
-          mobileScreenLayout:
-          MobileScreenLayout(),
+    return const NubifyOnboardingGate(
+      child: NubifyPushGate(
+        child: IncomingCallListener(
+          child: ResponsiveLayout(
+            mobileScreenLayout:
+            MobileScreenLayout(),
 
-          webScreenLayout:
-          WebScreenLayout(),
+            webScreenLayout:
+            WebScreenLayout(),
+          ),
         ),
       ),
     );

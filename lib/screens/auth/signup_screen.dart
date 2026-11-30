@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -378,20 +377,13 @@ class _SignupScreenState extends State<SignupScreen> {
 
     if (res == 'success') {
       //=================================================
-      // FIREBASE CREATES + SIGNS USER IN.
-      // SIGN OUT SO LOGIN PAGE IS REAL LOGIN.
+      // FIREBASE CREATES + SIGNS THE USER IN.
+      //
+      // Stay signed in: the app switches to the signed-in
+      // side, where NubifyOnboardingGate shows the next
+      // steps (Follow the developer, Find friends and
+      // connect) before Home.
       //=================================================
-
-      await FirebaseAuth.instance.signOut();
-
-      if (!mounted) {
-        return;
-      }
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-      );
       return;
     }
 

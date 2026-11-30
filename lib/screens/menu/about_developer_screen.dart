@@ -67,7 +67,7 @@ class _Developer {
         'one thing I have come to believe is that you don\'t have to know '
         "everything before you start working towards something you've always "
         'imagined.',
-    'What started as a delusion, imagination, an idea that sometimes seemed like a '
+    'What started as an imagination, an idea that sometimes seemed like a '
         'distant dream, has gradually become a reality.',
     'Nubify is more than just an application to me. It represents an idea, a '
         'passion, a personal journey and my little contribution to the '
@@ -80,7 +80,7 @@ class _Developer {
       'One university. Different backgrounds. One connected community.';
   static const String welcome = 'Welcome to Nubify — Campus Social.';
   static const String signOff =
-      'Built with passion. Driven by consistency. Inspired by community.';
+      'Built with passion. Still learning, still growing. Inspired by community.';
 
   // WhatsApp and Gmail come from NubifyContact
   // (lib/utils/common/nubify_contact.dart).
