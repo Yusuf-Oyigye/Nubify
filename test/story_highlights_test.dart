@@ -59,7 +59,9 @@ void main() {
     });
   });
 
-  testWidgets('highlights are hearts, not circles', (tester) async {
+  testWidgets('highlights use the Home screen heart, not circles', (
+    tester,
+  ) async {
     await show(
       tester,
       Center(child: HeartHighlightCover(story: textStory('a', DateTime(2026, 10, 3)))),
@@ -69,16 +71,33 @@ void main() {
       find.descendant(
         of: find.byType(HeartHighlightCover),
         matching: find.byWidgetPredicate(
-          (Widget w) => w is ClipPath && w.clipper is HeartClipper,
+          (Widget w) => w is ClipPath && w.clipper is HomeHeartClipper,
         ),
       ),
       findsOneWidget,
     );
     expect(find.byType(ClipOval), findsNothing);
     expect(find.text('Story a'), findsOneWidget);
+
+    // Same proportions as the Home Story heart (76 x 70).
+    final Size size = tester.getSize(find.byType(HeartHighlightCover));
+    expect(size.width / size.height, closeTo(76 / 70, 0.01));
   });
 
-  testWidgets('the New heart shows a plus', (tester) async {
+  test('Home tray and highlights share one heart outline', () {
+    const Size size = Size(76, 70);
+    final Path heart = buildHomeHeartPath(size);
+    final Rect bounds = heart.getBounds();
+
+    // Rounded lobes fill the width; the point is at the bottom.
+    expect(bounds.left, closeTo(76 * 0.03, 0.5));
+    expect(bounds.right, closeTo(76 * 0.97, 0.5));
+    expect(heart.contains(const Offset(38, 70 * 0.9)), isTrue);
+    // The dip between the lobes is outside the heart.
+    expect(heart.contains(const Offset(38, 70 * 0.1)), isFalse);
+  });
+
+  testWidgets('the Add highlight heart shows a plus', (tester) async {
     await show(tester, const Center(child: HeartHighlightCover(isNew: true)));
     expect(find.byIcon(Icons.add_rounded), findsOneWidget);
   });

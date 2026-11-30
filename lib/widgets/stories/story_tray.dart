@@ -7,6 +7,7 @@ import '../../screens/stories/create_story_screen.dart';
 import '../../screens/stories/story_viewer_screen.dart';
 import '../../services/stories/story_service.dart';
 import '../../l10n/nubify_text.dart';
+import 'heart_story_avatar.dart';
 
 //===================================================
 // STORY TRAY
@@ -902,7 +903,7 @@ class _TrayHeartClipper
   Path getClip(
       Size size,
       ) {
-    return _trayHeartPath(
+    return buildHomeHeartPath(
       size,
       0,
     );
@@ -945,7 +946,7 @@ class _TrayHeartBorderPainter
             1;
 
     final Path path =
-    _trayHeartPath(
+    buildHomeHeartPath(
       size,
       inset,
     );
@@ -1019,164 +1020,4 @@ class _TrayHeartBorderPainter
         oldDelegate.glow !=
             glow;
   }
-}
-
-//===================================================
-// PROPER HEART PATH
-//===================================================
-
-Path _trayHeartPath(
-    Size size,
-    double inset,
-    ) {
-  final double left =
-      inset;
-
-  final double top =
-      inset;
-
-  final double width =
-      size.width -
-          inset * 2;
-
-  final double height =
-      size.height -
-          inset * 2;
-
-  final double centerX =
-      left +
-          width * 0.50;
-
-  final Path path =
-  Path();
-
-  //===================================================
-  // BOTTOM POINT
-  //===================================================
-
-  path.moveTo(
-    centerX,
-    top +
-        height * 0.97,
-  );
-
-  //===================================================
-  // LEFT LOWER CURVE
-  //===================================================
-
-  path.cubicTo(
-    left +
-        width * 0.35,
-    top +
-        height * 0.84,
-
-    left +
-        width * 0.03,
-    top +
-        height * 0.62,
-
-    left +
-        width * 0.03,
-    top +
-        height * 0.34,
-  );
-
-  //===================================================
-  // LEFT LOBE
-  //===================================================
-
-  path.cubicTo(
-    left +
-        width * 0.03,
-    top +
-        height * 0.13,
-
-    left +
-        width * 0.17,
-    top +
-        height * 0.02,
-
-    left +
-        width * 0.31,
-    top +
-        height * 0.02,
-  );
-
-  path.cubicTo(
-    left +
-        width * 0.41,
-    top +
-        height * 0.02,
-
-    left +
-        width * 0.48,
-    top +
-        height * 0.09,
-
-    centerX,
-    top +
-        height * 0.19,
-  );
-
-  //===================================================
-  // RIGHT LOBE
-  //===================================================
-
-  path.cubicTo(
-    left +
-        width * 0.52,
-    top +
-        height * 0.09,
-
-    left +
-        width * 0.59,
-    top +
-        height * 0.02,
-
-    left +
-        width * 0.69,
-    top +
-        height * 0.02,
-  );
-
-  path.cubicTo(
-    left +
-        width * 0.83,
-    top +
-        height * 0.02,
-
-    left +
-        width * 0.97,
-    top +
-        height * 0.13,
-
-    left +
-        width * 0.97,
-    top +
-        height * 0.34,
-  );
-
-  //===================================================
-  // RIGHT LOWER CURVE
-  //===================================================
-
-  path.cubicTo(
-    left +
-        width * 0.97,
-    top +
-        height * 0.62,
-
-    left +
-        width * 0.65,
-    top +
-        height * 0.84,
-
-    centerX,
-    top +
-        height * 0.97,
-  );
-
-  path.close();
-
-  return path;
 }

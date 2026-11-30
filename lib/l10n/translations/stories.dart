@@ -203,6 +203,7 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Could not open this highlight.': 'تعذّر فتح هذه القصة المميزة.',
         'Could not save the highlight. Please try again.': 'تعذّر حفظ القصة المميزة. حاول مرة أخرى.',
         'Could not delete the highlight.': 'تعذّر حذف القصة المميزة.',
+        'Add highlight': 'إضافة قصة مميزة',
       },
       'fr': <String, String>{
         'Delete the current {mode} first before choosing {mode2}.': 'Supprimez d’abord le {mode} actuel avant de choisir {mode2}.',
@@ -404,6 +405,7 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Could not open this highlight.': 'Impossible d\'ouvrir cette story à la une.',
         'Could not save the highlight. Please try again.': 'Impossible d\'enregistrer la story à la une. Réessayez.',
         'Could not delete the highlight.': 'Impossible de supprimer la story à la une.',
+        'Add highlight': 'Ajouter à la une',
       },
       'ha': <String, String>{
         'Delete the current {mode} first before choosing {mode2}.': 'Goge {mode} na yanzu kafin ka zaɓi {mode2}.',
@@ -605,6 +607,7 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Could not open this highlight.': 'Ba a iya buɗe wannan fitattu ba.',
         'Could not save the highlight. Please try again.': 'Ba a iya ajiye fitattu ba. Sake gwadawa.',
         'Could not delete the highlight.': 'Ba a iya goge fitattu ba.',
+        'Add highlight': 'Ƙara fitattu',
       },
       'yo': <String, String>{
         'Delete the current {mode} first before choosing {mode2}.': 'Kọ́kọ́ pa {mode} lọ́wọ́lọ́wọ́ rẹ́ kí o tó yan {mode2}.',
@@ -806,6 +809,7 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Could not open this highlight.': 'A kò lè ṣí àyànfẹ́ yìí.',
         'Could not save the highlight. Please try again.': 'A kò lè fi àyànfẹ́ pamọ́. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.',
         'Could not delete the highlight.': 'A kò lè pa àyànfẹ́ rẹ́.',
+        'Add highlight': 'Fi àyànfẹ́ kún',
       },
       'hi': <String, String>{
         'Delete the current {mode} first before choosing {mode2}.': '{mode2} चुनने से पहले मौजूदा {mode} हटाएँ।',
@@ -1007,5 +1011,6 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Could not open this highlight.': 'यह हाइलाइट नहीं खुल सका।',
         'Could not save the highlight. Please try again.': 'हाइलाइट सेव नहीं हो सका। कृपया फिर से कोशिश करें।',
         'Could not delete the highlight.': 'हाइलाइट हटाया नहीं जा सका।',
+        'Add highlight': 'हाइलाइट जोड़ें',
       },
     };

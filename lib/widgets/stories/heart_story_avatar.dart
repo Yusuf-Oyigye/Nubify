@@ -406,3 +406,207 @@ Path buildHeartPath(
 
   return path;
 }
+//===================================================
+// HOME SCREEN HEART PATH
+//
+// The rounder heart of the Home Story tray (best at
+// 76 x 70). Highlights use it too, so both match.
+// [inset] moves the outline in, for drawing a border.
+//===================================================
+
+Path buildHomeHeartPath(
+    Size size, [
+    double inset = 0,
+    ]) {
+  final double left =
+      inset;
+
+  final double top =
+      inset;
+
+  final double width =
+      size.width -
+          inset * 2;
+
+  final double height =
+      size.height -
+          inset * 2;
+
+  final double centerX =
+      left +
+          width * 0.50;
+
+  final Path path =
+  Path();
+
+  //===================================================
+  // BOTTOM POINT
+  //===================================================
+
+  path.moveTo(
+    centerX,
+    top +
+        height * 0.97,
+  );
+
+  //===================================================
+  // LEFT LOWER CURVE
+  //===================================================
+
+  path.cubicTo(
+    left +
+        width * 0.35,
+    top +
+        height * 0.84,
+
+    left +
+        width * 0.03,
+    top +
+        height * 0.62,
+
+    left +
+        width * 0.03,
+    top +
+        height * 0.34,
+  );
+
+  //===================================================
+  // LEFT LOBE
+  //===================================================
+
+  path.cubicTo(
+    left +
+        width * 0.03,
+    top +
+        height * 0.13,
+
+    left +
+        width * 0.17,
+    top +
+        height * 0.02,
+
+    left +
+        width * 0.31,
+    top +
+        height * 0.02,
+  );
+
+  path.cubicTo(
+    left +
+        width * 0.41,
+    top +
+        height * 0.02,
+
+    left +
+        width * 0.48,
+    top +
+        height * 0.09,
+
+    centerX,
+    top +
+        height * 0.19,
+  );
+
+  //===================================================
+  // RIGHT LOBE
+  //===================================================
+
+  path.cubicTo(
+    left +
+        width * 0.52,
+    top +
+        height * 0.09,
+
+    left +
+        width * 0.59,
+    top +
+        height * 0.02,
+
+    left +
+        width * 0.69,
+    top +
+        height * 0.02,
+  );
+
+  path.cubicTo(
+    left +
+        width * 0.83,
+    top +
+        height * 0.02,
+
+    left +
+        width * 0.97,
+    top +
+        height * 0.13,
+
+    left +
+        width * 0.97,
+    top +
+        height * 0.34,
+  );
+
+  //===================================================
+  // RIGHT LOWER CURVE
+  //===================================================
+
+  path.cubicTo(
+    left +
+        width * 0.97,
+    top +
+        height * 0.62,
+
+    left +
+        width * 0.65,
+    top +
+        height * 0.84,
+
+    centerX,
+    top +
+        height * 0.97,
+  );
+
+  path.close();
+
+  return path;
+}
+//===========================================================
+// HOME HEART: CLIPPER AND BORDER
+//
+// The picture fills the whole heart; the thin ring is
+// painted on top, exactly like the Home Story tray.
+//===========================================================
+
+class HomeHeartClipper extends CustomClipper<Path> {
+  const HomeHeartClipper();
+
+  @override
+  Path getClip(Size size) => buildHomeHeartPath(size);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class HomeHeartBorderPainter extends CustomPainter {
+  const HomeHeartBorderPainter({required this.color, required this.strokeWidth});
+
+  final Color color;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      buildHomeHeartPath(size, strokeWidth / 2 + 1),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant HomeHeartBorderPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
+}

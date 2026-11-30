@@ -79,7 +79,8 @@ class HeartHighlightCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
-    final Color ring = ringColor ?? colors.outlineVariant;
+    // Same thin grey ring as an empty heart on Home.
+    final Color ring = ringColor ?? const Color(0xFF737373);
 
     Widget storyCover() {
       if (story != null) {
@@ -124,25 +125,34 @@ class HeartHighlightCover extends StatelessWidget {
       inside = storyCover();
     }
 
-    return SizedBox.square(
-      dimension: size + 8,
+    // The Home Story heart: 76 wide for 70 high, the
+    // picture filling the whole heart, the ring on top.
+    final double height = size + 6;
+    final double width = height * 76 / 70;
+
+    return SizedBox(
+      width: width,
+      height: height,
       child: Stack(
-        alignment: Alignment.center,
+        fit: StackFit.expand,
         children: <Widget>[
-          CustomPaint(
-            size: Size.square(size + 6),
-            painter: HeartBorderPainter(color: ring, strokeWidth: 1.8),
-          ),
-          SizedBox.square(
-            dimension: size - 4,
-            child: ClipPath(clipper: HeartClipper(), child: inside),
+          ClipPath(clipper: const HomeHeartClipper(), child: inside),
+          IgnorePointer(
+            child: CustomPaint(
+              painter: HomeHeartBorderPainter(
+                color: ring,
+                strokeWidth: size >= 90 ? 2 : 1.4,
+              ),
+            ),
           ),
           if (busy)
-            SizedBox.square(
-              dimension: size * .34,
-              child: const CircularProgressIndicator(
-                strokeWidth: 2.4,
-                color: _nubifyBlue,
+            Center(
+              child: SizedBox.square(
+                dimension: size * .34,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: _nubifyBlue,
+                ),
               ),
             ),
         ],
@@ -202,9 +212,9 @@ class _HeartWithLabel extends StatelessWidget {
 //===================================================
 // THE ROW ON THE PROFILE
 //
-// Owner: "New" first, then their highlights (long-press
-// one to edit or delete it). Others: only shown when
-// the person has highlights.
+// Only shown once the person has a highlight. Owner:
+// "Add highlight" first, then their highlights (long-press
+// one to edit or delete it).
 //===================================================
 
 class ProfileHighlightsRow extends StatefulWidget {
@@ -358,7 +368,11 @@ class _ProfileHighlightsRowState extends State<ProfileHighlightsRow> {
         final List<StoryHighlight> highlights =
             snapshot.data ?? const <StoryHighlight>[];
 
-        if (!widget.isOwner && highlights.isEmpty) {
+        // Like Instagram: the row (and its "Add highlight") only
+        // shows once you have a highlight. Make the first one
+        // from a Story (its Highlight button, e.g. from your
+        // Story Archive); delete them all and the row goes.
+        if (highlights.isEmpty) {
           return const SizedBox.shrink();
         }
 
@@ -372,7 +386,7 @@ class _ProfileHighlightsRowState extends State<ProfileHighlightsRow> {
                 if (widget.isOwner)
                   _HeartWithLabel(
                     heart: const HeartHighlightCover(isNew: true),
-                    label: context.tr('New highlight'),
+                    label: context.tr('Add highlight'),
                     onTap: () => Navigator.push<void>(
                       context,
                       MaterialPageRoute<void>(
@@ -458,7 +472,7 @@ Future<void> showAddToHighlightSheet(
                             isNew: true,
                             ringColor: Colors.white54,
                           ),
-                          label: context.tr('New highlight'),
+                          label: context.tr('Add highlight'),
                           onTap: () => Navigator.pop(sheetContext, 'new'),
                         ),
                         for (final StoryHighlight highlight in highlights)
