@@ -1985,6 +1985,36 @@ match /calls/{callId} {
             resource.data.ownerUid == uid &&
             resource.data.listingId == listingId;
       }
+
+      //===================================================
+      // STORY HIGHLIGHTS (heart-shaped, on the profile)
+      //
+      // Anyone signed in can see them, like Stories.
+      // Only the owner creates, edits or deletes them.
+      //===================================================
+
+      match /storyHighlights/{highlightId} {
+
+        allow read: if isSignedIn();
+
+        allow create, update: if isCurrentUser(uid) &&
+            request.resource.data.keys().hasOnly([
+              'title',
+              'storyIds',
+              'coverStoryId',
+              'createdAt',
+              'updatedAt'
+            ]) &&
+            request.resource.data.title is string &&
+            request.resource.data.title.size() >= 1 &&
+            request.resource.data.title.size() <= 30 &&
+            request.resource.data.storyIds is list &&
+            request.resource.data.storyIds.size() >= 1 &&
+            request.resource.data.storyIds.size() <= 100 &&
+            request.resource.data.coverStoryId is string;
+
+        allow delete: if isCurrentUser(uid);
+      }
     }
 
     //===================================================

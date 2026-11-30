@@ -117,7 +117,7 @@ void main() {
     );
   });
 
-  testWidgets('profile tile keeps like and repost words visible', (
+  testWidgets('profile tiles are plain: no like or repost counts', (
     WidgetTester tester,
   ) async {
     final Post post = postWithMedia(
@@ -130,7 +130,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: NubifyProfileGrid(
-            posts: <Post>[post],
+            posts: <Post>[post, post, post],
             title: 'Posts',
             onOpen: (_, _) {},
           ),
@@ -139,7 +139,43 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('13 Likes'), findsOneWidget);
-    expect(find.text('1 Repost'), findsOneWidget);
+    expect(find.textContaining('Like'), findsNothing);
+    expect(find.textContaining('Repost'), findsNothing);
+    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
+    expect(find.byIcon(Icons.repeat_rounded), findsNothing);
+  });
+
+  testWidgets('every tile is the same 3:4 size and clips its content', (
+    WidgetTester tester,
+  ) async {
+    final Post post = postWithMedia(media: const <PostMedia>[]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NubifyProfileGrid(
+            posts: <Post>[post, post, post],
+            title: 'Posts',
+            onOpen: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final Finder tiles = find.descendant(
+      of: find.byType(SliverGrid),
+      matching: find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Material && widget.clipBehavior == Clip.hardEdge,
+      ),
+    );
+    expect(tiles, findsNWidgets(3));
+
+    final Size first = tester.getSize(tiles.first);
+    expect(first.width / first.height, closeTo(3 / 4, 0.01));
+    for (final Element tile in tiles.evaluate()) {
+      expect(tester.getSize(find.byWidget(tile.widget)), first);
+    }
   });
 }

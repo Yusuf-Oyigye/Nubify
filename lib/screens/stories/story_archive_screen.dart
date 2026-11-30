@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../models/feed/post.dart';
@@ -7,127 +8,105 @@ import '../../models/stories/story.dart';
 import '../../services/stories/story_service.dart';
 import 'story_viewer_screen.dart';
 import '../../l10n/nubify_text.dart';
-//============================
+
+//===================================================
 // STORY ARCHIVE SCREEN
-//============================
+//
+// Like Instagram: a grid of every Story you shared,
+// oldest at the top and the newest at the bottom (it
+// opens at the bottom). A date badge marks the first
+// Story of each day. Tap one to watch from there.
+//===================================================
 
-class StoryArchiveScreen
-    extends StatelessWidget {
-  const StoryArchiveScreen({
-    super.key,
-  });
-
-  static const Color _blue =
-  Color(
-    0xFF29B6F6,
-  );
+class StoryArchiveScreen extends StatefulWidget {
+  const StoryArchiveScreen({super.key});
 
   @override
-  Widget build(
-      BuildContext context,
-      ) {
-    final StoryService storyService =
-    StoryService();
+  State<StoryArchiveScreen> createState() => _StoryArchiveScreenState();
+}
 
+class _StoryArchiveScreenState extends State<StoryArchiveScreen> {
+  static const Color _blue = Color(0xFF29B6F6);
+
+  final StoryService _storyService = StoryService();
+  final ScrollController _scroll = ScrollController();
+  late final Stream<List<NubifyStory>> _archive =
+      _storyService.watchMyStoryArchive();
+
+  bool _jumpedToNewest = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _jumpToNewest() {
+    if (_jumpedToNewest) {
+      return;
+    }
+    _jumpedToNewest = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar:
-      AppBar(
-        title:
-        Text(context.tr('Story Archive'),
-          style:
-          TextStyle(
-            fontWeight:
-            FontWeight.bold,
-          ),
+      appBar: AppBar(
+        title: Text(
+          context.tr('Story Archive'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
-
-      body:
-      StreamBuilder<List<NubifyStory>>(
-        stream:
-        storyService
-            .watchMyStoryArchive(),
-
-        builder:
-            (
-            BuildContext context,
-            AsyncSnapshot<List<NubifyStory>>
-            snapshot,
-            ) {
-          if (snapshot.connectionState ==
-              ConnectionState.waiting &&
+      body: StreamBuilder<List<NubifyStory>>(
+        stream: _archive,
+        builder: (BuildContext context, AsyncSnapshot<List<NubifyStory>> snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
             return const Center(
-              child:
-              CircularProgressIndicator(
-                color:
-                _blue,
-              ),
+              child: CircularProgressIndicator(color: _blue),
             );
           }
 
           if (snapshot.hasError) {
             return Center(
-              child:
-              Text(context.tr('Unable to load Story Archive.\n{error}', {
-                    'error': '${snapshot.error}',
-                  }),
-                textAlign:
-                TextAlign.center,
+              child: Text(
+                context.tr('Unable to load Story Archive.\n{error}', {
+                  'error': '${snapshot.error}',
+                }),
+                textAlign: TextAlign.center,
               ),
             );
           }
 
+          // Oldest first, like Instagram.
           final List<NubifyStory> stories =
-              snapshot.data ??
-                  <NubifyStory>[];
+              (snapshot.data ?? <NubifyStory>[]).reversed.toList();
 
           if (stories.isEmpty) {
             return Center(
-              child:
-              Padding(
-                padding:
-                EdgeInsets.all(
-                  30,
-                ),
-                child:
-                Column(
-                  mainAxisSize:
-                  MainAxisSize.min,
-                  children:
-                  <Widget>[
-                    Icon(
-                      Icons
-                          .archive_outlined,
-                      color:
-                      _blue,
-                      size:
-                      58,
-                    ),
-
-                    SizedBox(
-                      height:
-                      12,
-                    ),
-
-                    Text(context.tr('No archived Stories yet'),
-                      style:
-                      TextStyle(
-                        fontSize:
-                        17,
-                        fontWeight:
-                        FontWeight.bold,
+              child: Padding(
+                padding: const EdgeInsets.all(30),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Icon(Icons.archive_outlined, color: _blue, size: 58),
+                    const SizedBox(height: 12),
+                    Text(
+                      context.tr('No archived Stories yet'),
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-
-                    SizedBox(
-                      height:
-                      5,
-                    ),
-
-                    Text(context.tr('Stories you share will appear here.'),
-                      textAlign:
-                      TextAlign.center,
+                    const SizedBox(height: 5),
+                    Text(
+                      context.tr('Stories you share will appear here.'),
+                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
@@ -135,58 +114,21 @@ class StoryArchiveScreen
             );
           }
 
-          return ListView.separated(
-            padding:
-            const EdgeInsets.all(
-              12,
-            ),
+          _jumpToNewest();
 
-            itemCount:
-            stories.length,
-
-            separatorBuilder:
-                (
-                BuildContext context,
-                int index,
-                ) {
-              return const SizedBox(
-                height:
-                8,
-              );
-            },
-
-            itemBuilder:
-                (
-                BuildContext context,
-                int index,
-                ) {
-              final NubifyStory story =
-              stories[index];
-
-              return _ArchiveStoryTile(
-                story:
-                story,
-
-                onTap:
-                    () {
-                  Navigator.push(
-                    context,
-
-                    MaterialPageRoute<void>(
-                      builder:
-                          (_) =>
-                          StoryViewerScreen(
-                            stories:
-                            <NubifyStory>[
-                              story,
-                            ],
-
-                            allowExpiredStories:
-                            true,
-                          ),
-                    ),
-                  );
-                },
+          return StoryArchiveGrid(
+            stories: stories,
+            controller: _scroll,
+            onTap: (int index) {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => StoryViewerScreen(
+                    stories: stories,
+                    initialIndex: index,
+                    allowExpiredStories: true,
+                  ),
+                ),
               );
             },
           );
@@ -196,290 +138,207 @@ class StoryArchiveScreen
   }
 }
 
-//============================
-// ARCHIVE STORY TILE
-//============================
+//===================================================
+// THE GRID (also used to pick Stories for highlights)
+//===================================================
 
-class _ArchiveStoryTile
-    extends StatelessWidget {
-  const _ArchiveStoryTile({
+class StoryArchiveGrid extends StatelessWidget {
+  const StoryArchiveGrid({
+    super.key,
+    required this.stories,
+    required this.onTap,
+    this.controller,
+    this.selectedIds,
+    this.padding = const EdgeInsets.fromLTRB(1, 1, 1, 24),
+  });
+
+  /// Oldest first.
+  final List<NubifyStory> stories;
+
+  final void Function(int index) onTap;
+
+  final ScrollController? controller;
+
+  /// When set, each tile shows a tick box (picking mode).
+  final Set<String>? selectedIds;
+
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      controller: controller,
+      padding: padding,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 1.5,
+        crossAxisSpacing: 1.5,
+        childAspectRatio: 9 / 16,
+      ),
+      itemCount: stories.length,
+      itemBuilder: (BuildContext context, int index) {
+        final NubifyStory story = stories[index];
+        final bool newDay =
+            index == 0 || !_sameDay(stories[index - 1].createdAt, story.createdAt);
+
+        return StoryArchiveTile(
+          key: ValueKey<String>('archive-${story.storyId}'),
+          story: story,
+          showDate: newDay,
+          selected: selectedIds?.contains(story.storyId),
+          onTap: () => onTap(index),
+        );
+      },
+    );
+  }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+//===================================================
+// ONE STORY IN THE GRID
+//===================================================
+
+class StoryArchiveTile extends StatelessWidget {
+  const StoryArchiveTile({
+    super.key,
     required this.story,
     required this.onTap,
+    this.showDate = false,
+    this.selected,
   });
 
   final NubifyStory story;
-
   final VoidCallback onTap;
 
-  static const Color _blue =
-  Color(
-    0xFF29B6F6,
-  );
+  /// Instagram-style day + month badge in the corner.
+  final bool showDate;
+
+  /// null: no tick box. true / false: picked or not.
+  final bool? selected;
 
   @override
-  Widget build(
-      BuildContext context,
-      ) {
-    return InkWell(
-      borderRadius:
-      BorderRadius.circular(
-        16,
-      ),
+  Widget build(BuildContext context) {
+    final bool? picked = selected;
 
-      onTap:
-      onTap,
-
-      child:
-      Container(
-        padding:
-        const EdgeInsets.all(
-          12,
-        ),
-
-        decoration:
-        BoxDecoration(
-          borderRadius:
-          BorderRadius.circular(
-            16,
-          ),
-
-          border:
-          Border.all(
-            color:
-            Colors.white12,
-          ),
-        ),
-
-        child:
-        Row(
-          children:
-          <Widget>[
-            //============================
-            // PREVIEW
-            //============================
-
-            _buildPreview(),
-
-            const SizedBox(
-              width:
-              12,
-            ),
-
-            Expanded(
-              child:
-              Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
-
-                children:
-                <Widget>[
-                  Text(
-                    _storyTypeName(
-                      story.type,
-                    ),
-
-                    style:
-                    const TextStyle(
-                      fontSize:
-                      15,
-                      fontWeight:
-                      FontWeight.bold,
-                    ),
-                  ),
-
-                  const SizedBox(
-                    height:
-                    4,
-                  ),
-
-                  Text(
-                    _formatDate(
-                      story.createdAt,
-                    ),
-
-                    style:
-                    TextStyle(
-                      color:
-                      Colors.grey.shade500,
-                      fontSize:
-                      12,
-                    ),
-                  ),
-
-                  if (story.caption
-                      .trim()
-                      .isNotEmpty)
-                    Padding(
-                      padding:
-                      const EdgeInsets.only(
-                        top:
-                        5,
-                      ),
-
-                      child:
-                      Text(
-                        story.caption.trim(),
-
-                        maxLines:
-                        2,
-
-                        overflow:
-                        TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
+    return Material(
+      color: Colors.black,
+      clipBehavior: Clip.hardEdge,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            StoryArchivePreview(story: story),
+            if (picked == true)
+              ColoredBox(color: Colors.white.withValues(alpha: 0.28)),
+            if (showDate)
+              Positioned(
+                top: 6,
+                left: 6,
+                child: StoryDateBadge(date: story.createdAt),
               ),
-            ),
-
-            const SizedBox(
-              width:
-              8,
-            ),
-
-            Container(
-              padding:
-              const EdgeInsets.symmetric(
-                horizontal:
-                8,
-                vertical:
-                4,
+            if (picked != null)
+              Positioned(
+                top: 7,
+                right: 7,
+                child: _TickBox(picked: picked),
               ),
-
-              decoration:
-              BoxDecoration(
-                color:
-                story.isExpired
-                    ? Colors.white10
-                    : _blue.withValues(
-                  alpha: 0.15,
-                ),
-
-                borderRadius:
-                BorderRadius.circular(
-                  20,
-                ),
-              ),
-
-              child:
-              Text(
-                story.isExpired
-                    ? context.tr('Archived')
-                    : context.tr('Active'),
-
-                style:
-                TextStyle(
-                  color:
-                  story.isExpired
-                      ? Colors.grey
-                      : _blue,
-
-                  fontSize:
-                  11,
-
-                  fontWeight:
-                  FontWeight.bold,
-                ),
-              ),
-            ),
           ],
         ),
       ),
     );
   }
+}
 
-//============================
-// REAL STORY PREVIEW
-//============================
+class _TickBox extends StatelessWidget {
+  const _TickBox({required this.picked});
 
-  Widget _buildPreview() {
-    return ClipRRect(
-      borderRadius:
-      BorderRadius.circular(
-        12,
+  final bool picked;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        color: picked ? const Color(0xFF29B6F6) : Colors.black26,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: Colors.white, width: 1.6),
       ),
-      child:
-      SizedBox(
-        width:
-        65,
-        height:
-        85,
-        child:
-        _ArchiveStoryPreview(
-          story:
-          story,
-        ),
-      ),
+      child: picked
+          ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+          : null,
     );
-  }
-  String _storyTypeName(
-      String type,
-      ) {
-    switch (type) {
-      case 'image':
-        return NubifyText.tr('Photo Story');
-
-      case 'video':
-        return NubifyText.tr('Video Story');
-
-      case 'voice':
-        return NubifyText.tr('Voice Story');
-
-      case 'layout':
-        return NubifyText.tr('Layout Story');
-
-      case 'poll':
-        return NubifyText.tr('Poll Story');
-
-      case 'postShare':
-      case 'post_share':
-        return NubifyText.tr('Shared Post');
-
-      case 'videoShare':
-      case 'video_share':
-        return NubifyText.tr('Shared Video');
-
-      case 'reshare':
-        return NubifyText.tr('Reshared Story');
-
-      default:
-        return NubifyText.tr('Text Story');
-    }
-  }
-
-  String _formatDate(
-      DateTime date,
-      ) {
-    final int hour =
-    date.hour == 0
-        ? 12
-        : date.hour > 12
-        ? date.hour - 12
-        : date.hour;
-
-    final String minute =
-    date.minute
-        .toString()
-        .padLeft(
-      2,
-      '0',
-    );
-
-    final String period =
-    date.hour >= 12
-        ? 'PM'
-        : 'AM';
-
-    return '${date.day}/${date.month}/${date.year} '
-        '$hour:$minute $period';
   }
 }
+
+//===================================================
+// DATE BADGE: "3" over "Oct", in the app's language
+//===================================================
+
+class StoryDateBadge extends StatelessWidget {
+  const StoryDateBadge({super.key, required this.date});
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final String language = Localizations.localeOf(context).languageCode;
+    String month;
+    try {
+      month = DateFormat.MMM(language).format(date);
+    } catch (_) {
+      // Hausa and Yoruba have no month names in the date
+      // library: English then.
+      month = DateFormat.MMM('en').format(date);
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(7, 3, 7, 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(7),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(color: Colors.black26, blurRadius: 4),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            '${date.day}',
+            style: const TextStyle(
+              color: Colors.black,
+              fontSize: 15,
+              height: 1.05,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Text(
+            month,
+            style: const TextStyle(
+              color: Colors.black87,
+              fontSize: 10,
+              height: 1.1,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 //===================================================
 // ARCHIVE REAL STORY PREVIEW
 //===================================================
 
-class _ArchiveStoryPreview
+class StoryArchivePreview
     extends StatelessWidget {
-  const _ArchiveStoryPreview({
+  const StoryArchivePreview({
+    super.key,
     required this.story,
   });
 
@@ -747,7 +606,7 @@ class _ArchiveStoryPreview
             : text.trim(),
 
         maxLines:
-        5,
+        7,
 
         overflow:
         TextOverflow.ellipsis,
@@ -763,7 +622,7 @@ class _ArchiveStoryPreview
           ),
 
           fontSize:
-          9,
+          12,
 
           fontWeight:
           FontWeight.bold,
@@ -821,7 +680,7 @@ class _ArchiveStoryPreview
               Colors.white,
 
               fontSize:
-              8,
+              11,
 
               fontWeight:
               FontWeight.bold,

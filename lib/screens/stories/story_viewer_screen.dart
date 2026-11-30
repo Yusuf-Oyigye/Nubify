@@ -19,6 +19,7 @@ import '../chat/chat_forward_screen.dart';
 import '../../widgets/stories/draggable_story_tags.dart';
 import '../../widgets/stories/story_link_preview_overlay.dart';
 import '../../widgets/stories/story_drawing_canvas.dart';
+import '../../widgets/stories/story_highlights.dart';
 import '../../services/links/nubify_link_router.dart';
 import '../../utils/links/link_detector.dart';
 import '../../l10n/nubify_text.dart';
@@ -2097,7 +2098,35 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             ),
           ),
 
-          const SizedBox(width: 10),
+          const SizedBox(width: 6),
+
+          //===================================================
+          // ADD TO A HEART-SHAPED HIGHLIGHT
+          //===================================================
+          GestureDetector(
+            onTap: _addToHighlight,
+            child: Padding(
+              padding: const EdgeInsets.all(7),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.favorite_border_rounded,
+                    color: Colors.white,
+                    size: 27,
+                  ),
+                  Text(
+                    context.tr('Highlight'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
 
           GestureDetector(
             onTap: _showShareMenu,
@@ -2109,6 +2138,18 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         ],
       ),
     );
+  }
+
+  Future<void> _addToHighlight() async {
+    final NubifyStory? story = _currentStory;
+    if (story == null || !_isOwner) {
+      return;
+    }
+    _pauseForOverlay();
+    await showAddToHighlightSheet(context, story);
+    if (mounted) {
+      _resumeAfterOverlay();
+    }
   }
 
   //===================================================

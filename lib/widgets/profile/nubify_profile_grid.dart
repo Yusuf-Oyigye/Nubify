@@ -46,7 +46,7 @@ class NubifyProfileGrid extends StatelessWidget {
               crossAxisCount: 3,
               mainAxisSpacing: 2,
               crossAxisSpacing: 2,
-              childAspectRatio: 0.76,
+              childAspectRatio: 3 / 4,
             ),
             delegate: SliverChildBuilderDelegate((context, index) {
               final Post post = posts[index];
@@ -94,7 +94,7 @@ class NubifyProfileCommentGrid extends StatelessWidget {
               crossAxisCount: 3,
               mainAxisSpacing: 2,
               crossAxisSpacing: 2,
-              childAspectRatio: 0.76,
+              childAspectRatio: 3 / 4,
             ),
             delegate: SliverChildBuilderDelegate((context, index) {
               final activity = activities[index];
@@ -369,7 +369,6 @@ class _CommentGridTileState extends State<_CommentGridTile> {
 
         return _ContentTile(
           post: post,
-          comment: true,
           fallbackText: widget.activity.text,
           unavailable:
               snapshot.connectionState != ConnectionState.waiting &&
@@ -772,7 +771,6 @@ class _ContentTile extends StatelessWidget {
     this.post,
     this.outerPost,
     this.pinned = false,
-    this.comment = false,
     this.unavailable = false,
     this.fallbackText = '',
   });
@@ -780,20 +778,9 @@ class _ContentTile extends StatelessWidget {
   final Post? post;
   final Post? outerPost;
   final bool pinned;
-  final bool comment;
   final bool unavailable;
   final String fallbackText;
   final VoidCallback onTap;
-
-  String _compact(int value) {
-    if (value >= 1000000) {
-      return '${(value / 1000000).toStringAsFixed(1)}M';
-    }
-    if (value >= 1000) {
-      return '${(value / 1000).toStringAsFixed(1)}K';
-    }
-    return '$value';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -811,8 +798,6 @@ class _ContentTile extends StatelessWidget {
     final bool isVideo =
         content != null &&
         (content.isNUBuzz || content.media.any((media) => media.isVideo));
-
-    final bool repost = wrapper?.isRepost == true || content?.isRepost == true;
 
     final bool isPoll = content?.hasPoll == true || content?.poll != null;
 
@@ -843,20 +828,17 @@ class _ContentTile extends StatelessWidget {
         ? context.tr('Loading post...')
         : context.tr('Post');
 
-    final Post? metricsPost = content ?? wrapper;
-
-    final int likeCount = metricsPost?.likeCount ?? 0;
-
-    final int repostCount = metricsPost?.repostCount ?? 0;
-
     final Widget fallback = _RealTextCover(
       text: text,
       isPoll: isPoll,
       poll: content?.poll,
     );
 
+    // Plain, Instagram-style tile: every kind of post fills the
+    // same 3:4 cell and nothing is drawn outside it.
     return Material(
       color: const Color(0xFF102438),
+      clipBehavior: Clip.hardEdge,
       child: InkWell(
         onTap: onTap,
         child: Stack(
@@ -879,18 +861,6 @@ class _ContentTile extends StatelessWidget {
               fallback,
 
             //===================================================
-            // BOTTOM CONTRAST GRADIENT
-            //===================================================
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.center,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[Colors.transparent, Color(0xB9000000)],
-                ),
-              ),
-            ),
-            //===================================================
             // QUOTE REPOST TEXT OVER ORIGINAL CONTENT
             //===================================================
 
@@ -899,7 +869,7 @@ class _ContentTile extends StatelessWidget {
               Positioned(
                 left: 5,
                 right: 5,
-                bottom: 46,
+                bottom: 5,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 6,
@@ -925,28 +895,19 @@ class _ContentTile extends StatelessWidget {
             // TYPE MARKER
             //===================================================
 
-            Positioned(
-              top: 7,
-              right: 7,
-              child: Icon(
-                comment
-                    ? Icons.mode_comment_outlined
-                    : multiple
-                    ? Icons.layers_rounded
-                    : isVideo
-                    ? Icons.play_arrow_rounded
-                    : repost
-                    ? Icons.repeat_rounded
-                    : isPoll
-                    ? Icons.poll_outlined
-                    : Icons.image_outlined,
-                size: 19,
-                color: Colors.white,
-                shadows: const <Shadow>[
-                  Shadow(blurRadius: 5, color: Colors.black54),
-                ],
+            if (multiple || isVideo)
+              Positioned(
+                top: 7,
+                right: 7,
+                child: Icon(
+                  multiple ? Icons.layers_rounded : Icons.play_arrow_rounded,
+                  size: 19,
+                  color: Colors.white,
+                  shadows: const <Shadow>[
+                    Shadow(blurRadius: 5, color: Colors.black54),
+                  ],
+                ),
               ),
-            ),
 
             //===================================================
             // PINNED POST
@@ -961,110 +922,6 @@ class _ContentTile extends StatelessWidget {
                   color: Color(0xFF29B6F6),
                 ),
               ),
-
-            //===================================================
-            // REPOST OR COMMENT INDICATOR
-            //===================================================
-            if (repost || comment)
-              Positioned(
-                top: 30,
-                right: 5,
-                child: Text(
-                  comment ? context.tr('COMMENT') : context.tr('REPOST'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w900,
-                    shadows: <Shadow>[
-                      Shadow(blurRadius: 5, color: Colors.black87),
-                    ],
-                  ),
-                ),
-              ),
-
-            //===================================================
-            // ALWAYS-READABLE ENGAGEMENT STRIP
-            //
-            // Keep the words and numbers above the thumbnail instead of
-            // relying on shadows over unpredictable photo/video colours.
-            //===================================================
-            if (!comment && content != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 40,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF07111C).withValues(alpha: 0.94),
-                    border: const Border(
-                      top: BorderSide(color: Color(0x3DFFFFFF)),
-                    ),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: _GridEngagementMetric(
-                          icon: Icons.favorite_rounded,
-                          value: _compact(likeCount),
-                          label: likeCount == 1 ? context.tr('Like') : context.tr('Likes'),
-                          color: const Color(0xFFFF6B81),
-                        ),
-                      ),
-                      Container(width: 1, height: 18, color: Colors.white24),
-                      Expanded(
-                        child: _GridEngagementMetric(
-                          icon: Icons.repeat_rounded,
-                          value: _compact(repostCount),
-                          label: repostCount == 1 ? context.tr('Repost') : context.tr('Reposts'),
-                          color: const Color(0xFF36C5F0),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GridEngagementMetric extends StatelessWidget {
-  const _GridEngagementMetric({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 3),
-            Text(
-              '$value $label',
-              maxLines: 1,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.05,
-              ),
-            ),
           ],
         ),
       ),

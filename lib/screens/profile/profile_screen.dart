@@ -15,6 +15,7 @@ import '../chat/conversation_screen.dart';
 import 'edit_profile_screen.dart';
 import '../feed/hidden_posts_screen.dart';
 import '../stories/story_archive_screen.dart';
+import '../../widgets/stories/story_highlights.dart';
 import 'user_connections_screen.dart';
 import '../../widgets/profile/report_user_dialog.dart';
 import '../../widgets/links/universal_link_text.dart';
@@ -1210,6 +1211,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
               ],
             ),
+
+          //===================================================
+          // HEART-SHAPED STORY HIGHLIGHTS (like Instagram)
+          //===================================================
+          ProfileHighlightsRow(uid: _profileUid, isOwner: _isOwner),
         ],
       ),
     );
