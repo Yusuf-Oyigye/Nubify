@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
@@ -47,6 +50,8 @@ class HeartHighlightCover extends StatelessWidget {
     this.ringColor,
     this.isNew = false,
     this.busy = false,
+    this.imageUrl = '',
+    this.imageFile,
   });
 
   /// The cover Story, if already loaded.
@@ -54,6 +59,13 @@ class HeartHighlightCover extends StatelessWidget {
 
   /// Otherwise its id, loaded here.
   final String storyId;
+
+  /// A cover photo from the gallery (saved). Wins over
+  /// the Story when set.
+  final String imageUrl;
+
+  /// A gallery photo just picked, not saved yet.
+  final File? imageFile;
 
   final double size;
   final Color? ringColor;
@@ -69,8 +81,35 @@ class HeartHighlightCover extends StatelessWidget {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final Color ring = ringColor ?? colors.outlineVariant;
 
+    Widget storyCover() {
+      if (story != null) {
+        return StoryArchivePreview(story: story!);
+      }
+      return FutureBuilder<NubifyStory?>(
+        future: _cover(storyId),
+        builder: (context, snapshot) {
+          final NubifyStory? loaded = snapshot.data;
+          return loaded == null
+              ? ColoredBox(color: colors.surfaceContainerHighest)
+              : StoryArchivePreview(story: loaded);
+        },
+      );
+    }
+
+    final File? file = imageFile;
     Widget inside;
-    if (isNew) {
+    if (file != null) {
+      inside = Image.file(file, fit: BoxFit.cover);
+    } else if (imageUrl.trim().isNotEmpty) {
+      inside = CachedNetworkImage(
+        imageUrl: imageUrl.trim(),
+        fit: BoxFit.cover,
+        memCacheWidth: 360,
+        placeholder: (_, _) =>
+            ColoredBox(color: colors.surfaceContainerHighest),
+        errorWidget: (_, _, _) => storyCover(),
+      );
+    } else if (isNew) {
       inside = ColoredBox(
         color: colors.surfaceContainerHighest,
         child: Center(
@@ -81,18 +120,8 @@ class HeartHighlightCover extends StatelessWidget {
           ),
         ),
       );
-    } else if (story != null) {
-      inside = StoryArchivePreview(story: story!);
     } else {
-      inside = FutureBuilder<NubifyStory?>(
-        future: _cover(storyId),
-        builder: (context, snapshot) {
-          final NubifyStory? loaded = snapshot.data;
-          return loaded == null
-              ? ColoredBox(color: colors.surfaceContainerHighest)
-              : StoryArchivePreview(story: loaded);
-        },
-      );
+      inside = storyCover();
     }
 
     return SizedBox.square(
@@ -143,20 +172,23 @@ class _HeartWithLabel extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       child: SizedBox(
-        width: 76,
+        width: 80,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             heart,
             const SizedBox(height: 3),
+            // Two short lines fit "New highlight" in every
+            // language.
             Text(
               label,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: DefaultTextStyle.of(context).style.color,
-                fontSize: 12.5,
+                fontSize: 12,
+                height: 1.15,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -309,7 +341,7 @@ class _ProfileHighlightsRowState extends State<ProfileHighlightsRow> {
       return;
     }
     try {
-      await _service.delete(highlight.id);
+      await _service.delete(highlight);
     } catch (error) {
       debugPrint('Delete highlight: $error');
       if (mounted) {
@@ -333,14 +365,14 @@ class _ProfileHighlightsRowState extends State<ProfileHighlightsRow> {
         return Padding(
           padding: const EdgeInsets.only(top: 14),
           child: SizedBox(
-            height: 92,
+            height: 108,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: <Widget>[
                 if (widget.isOwner)
                   _HeartWithLabel(
                     heart: const HeartHighlightCover(isNew: true),
-                    label: context.tr('New'),
+                    label: context.tr('New highlight'),
                     onTap: () => Navigator.push<void>(
                       context,
                       MaterialPageRoute<void>(
@@ -353,6 +385,7 @@ class _ProfileHighlightsRowState extends State<ProfileHighlightsRow> {
                     key: ValueKey<String>('highlight-${highlight.id}'),
                     heart: HeartHighlightCover(
                       storyId: highlight.coverId,
+                      imageUrl: highlight.coverUrl,
                       busy: _opening == highlight.id,
                     ),
                     label: highlight.title,
@@ -409,7 +442,7 @@ Future<void> showAddToHighlightSheet(
               ),
               const SizedBox(height: 14),
               SizedBox(
-                height: 96,
+                height: 112,
                 child: StreamBuilder<List<StoryHighlight>>(
                   stream: service.watch(story.uid),
                   builder: (context, snapshot) {
@@ -425,7 +458,7 @@ Future<void> showAddToHighlightSheet(
                             isNew: true,
                             ringColor: Colors.white54,
                           ),
-                          label: context.tr('New'),
+                          label: context.tr('New highlight'),
                           onTap: () => Navigator.pop(sheetContext, 'new'),
                         ),
                         for (final StoryHighlight highlight in highlights)
@@ -435,6 +468,7 @@ Future<void> showAddToHighlightSheet(
                               children: <Widget>[
                                 HeartHighlightCover(
                                   storyId: highlight.coverId,
+                                  imageUrl: highlight.coverUrl,
                                   ringColor: Colors.white54,
                                 ),
                                 if (highlight.storyIds.contains(story.storyId))

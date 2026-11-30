@@ -16,6 +16,7 @@ class StoryHighlight {
     required this.title,
     required this.storyIds,
     required this.coverStoryId,
+    this.coverUrl = '',
     this.createdAt,
   });
 
@@ -38,6 +39,7 @@ class StoryHighlight {
             .map((dynamic id) => id.toString()),
       ),
       coverStoryId: (data['coverStoryId'] ?? '').toString(),
+      coverUrl: (data['coverUrl'] ?? '').toString(),
       createdAt: created is Timestamp ? created.toDate() : null,
     );
   }
@@ -50,6 +52,11 @@ class StoryHighlight {
   final List<String> storyIds;
 
   final String coverStoryId;
+
+  /// A photo from the phone gallery used as the cover.
+  /// Empty when the cover is one of the Stories.
+  final String coverUrl;
+
   final DateTime? createdAt;
 
   /// The Story shown inside the heart: the chosen cover,

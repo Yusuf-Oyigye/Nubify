@@ -2002,6 +2002,7 @@ match /calls/{callId} {
               'title',
               'storyIds',
               'coverStoryId',
+              'coverUrl',
               'createdAt',
               'updatedAt'
             ]) &&
@@ -2011,7 +2012,14 @@ match /calls/{callId} {
             request.resource.data.storyIds is list &&
             request.resource.data.storyIds.size() >= 1 &&
             request.resource.data.storyIds.size() <= 100 &&
-            request.resource.data.coverStoryId is string;
+            request.resource.data.coverStoryId is string &&
+            (
+              !('coverUrl' in request.resource.data) ||
+              (
+                request.resource.data.coverUrl is string &&
+                request.resource.data.coverUrl.size() <= 2048
+              )
+            );
 
         allow delete: if isCurrentUser(uid);
       }

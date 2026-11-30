@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/stories/story.dart';
@@ -20,6 +23,9 @@ class StoryHighlightService {
 
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
+
+  // Only touched when a cover photo is uploaded or removed.
+  FirebaseStorage get _files => FirebaseStorage.instance;
 
   String get _myUid => _auth.currentUser?.uid ?? '';
 
@@ -61,6 +67,7 @@ class StoryHighlightService {
     required String title,
     required List<String> storyIds,
     required String coverStoryId,
+    String coverUrl = '',
   }) async {
     final DocumentReference<Map<String, dynamic>> ref =
         _highlights(_myUid).doc();
@@ -69,6 +76,7 @@ class StoryHighlightService {
       'title': cleanTitle(title),
       'storyIds': storyIds.take(StoryHighlight.maxStories).toList(),
       'coverStoryId': coverStoryId,
+      'coverUrl': coverUrl,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -80,13 +88,46 @@ class StoryHighlightService {
     required String title,
     required List<String> storyIds,
     required String coverStoryId,
+    required String coverUrl,
   }) {
     return _highlights(_myUid).doc(highlightId).update(<String, dynamic>{
       'title': cleanTitle(title),
       'storyIds': storyIds.take(StoryHighlight.maxStories).toList(),
       'coverStoryId': coverStoryId,
+      'coverUrl': coverUrl,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  //===================================================
+  // COVER PHOTO FROM THE PHONE GALLERY
+  //
+  // Kept with your Stories' files:
+  // stories/{uid}/highlight_covers/...
+  //===================================================
+
+  Future<String> uploadCover(File photo) async {
+    final Reference ref = _files.ref(
+      'stories/$_myUid/highlight_covers/'
+      '${DateTime.now().millisecondsSinceEpoch}.jpg',
+    );
+    final TaskSnapshot done = await ref.putFile(
+      photo,
+      SettableMetadata(contentType: 'image/jpeg'),
+    );
+    return done.ref.getDownloadURL();
+  }
+
+  /// Removes a cover photo nobody uses any more. Never fails.
+  Future<void> deleteCover(String url) async {
+    if (url.trim().isEmpty) {
+      return;
+    }
+    try {
+      await _files.refFromURL(url).delete();
+    } catch (error) {
+      debugPrint('Old highlight cover: $error');
+    }
   }
 
   Future<void> addStory(StoryHighlight highlight, String storyId) {
@@ -99,8 +140,10 @@ class StoryHighlightService {
     });
   }
 
-  Future<void> delete(String highlightId) =>
-      _highlights(_myUid).doc(highlightId).delete();
+  Future<void> delete(StoryHighlight highlight) async {
+    await _highlights(_myUid).doc(highlight.id).delete();
+    await deleteCover(highlight.coverUrl);
+  }
 
   /// The highlight's Stories, oldest first. Stories that
   /// were deleted are skipped.
