@@ -319,6 +319,9 @@ class NubifyStory {
   final List<String> viewerIds;
   final List<String> likedUserIds;
 
+  /// uid -> reaction key (heart, fire, laugh, tear, love).
+  final Map<String, String> reactions;
+
   final int viewCount;
   final int likeCount;
   final int replyCount;
@@ -389,6 +392,7 @@ class NubifyStory {
     required this.taggedUserIds,
     required this.viewerIds,
     required this.likedUserIds,
+    this.reactions = const <String, String>{},
     required this.viewCount,
     required this.likeCount,
     required this.replyCount,
@@ -678,6 +682,13 @@ class NubifyStory {
           .where((String item) => item.trim().isNotEmpty)
           .toList(),
 
+      reactions: map['reactions'] is Map
+          ? (map['reactions'] as Map<dynamic, dynamic>).map(
+              (dynamic key, dynamic value) =>
+                  MapEntry<String, String>(key.toString(), value.toString()),
+            )
+          : const <String, String>{},
+
       viewCount: _toInt(map['viewCount']),
 
       likeCount: _toInt(map['likeCount']),
@@ -770,6 +781,7 @@ class NubifyStory {
       'taggedUserIds': taggedUserIds,
       'viewerIds': viewerIds,
       'likedUserIds': likedUserIds,
+      'reactions': reactions,
       'viewCount': viewCount,
       'likeCount': likeCount,
       'replyCount': replyCount,
@@ -832,6 +844,7 @@ class NubifyStory {
     List<String>? taggedUserIds,
     List<String>? viewerIds,
     List<String>? likedUserIds,
+    Map<String, String>? reactions,
     int? viewCount,
     int? likeCount,
     int? replyCount,
@@ -893,6 +906,7 @@ class NubifyStory {
       taggedUserIds: taggedUserIds ?? this.taggedUserIds,
       viewerIds: viewerIds ?? this.viewerIds,
       likedUserIds: likedUserIds ?? this.likedUserIds,
+      reactions: reactions ?? this.reactions,
       viewCount: viewCount ?? this.viewCount,
       likeCount: likeCount ?? this.likeCount,
       replyCount: replyCount ?? this.replyCount,

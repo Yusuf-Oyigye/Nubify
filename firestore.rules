@@ -638,6 +638,34 @@ match /calls/{callId} {
     }
 
     //===================================================
+    // REACTIONS (🩵 🔥 😂 🥲 😍)
+    //
+    // reactions.{uid} on a post or story: anyone may set or
+    // remove their OWN reaction, never someone else's, and
+    // only to one of the five.
+    //===================================================
+
+    function onlyOwnReactionChanged() {
+      return !request.resource.data
+              .diff(resource.data)
+              .affectedKeys()
+              .hasAny(['reactions'])
+          ||
+          (
+            request.resource.data.reactions is map &&
+            request.resource.data.reactions
+                .diff(resource.data.get('reactions', {}))
+                .affectedKeys()
+                .hasOnly([request.auth.uid]) &&
+            (
+              !(request.auth.uid in request.resource.data.reactions) ||
+              request.resource.data.reactions[request.auth.uid] in
+                  ['heart', 'fire', 'laugh', 'tear', 'love']
+            )
+          );
+    }
+
+    //===================================================
     // USERNAMES
     //
     // usernames/{lowercase} is the lock that owns a name.
@@ -1495,16 +1523,20 @@ match /calls/{callId} {
 
             ||
 
-            changedOnly([
-              'likeCount',
-              'likedUserIds',
-              'likes',
-              'commentCount',
-              'repostCount',
-              'shareCount',
-              'viewCount',
-              'poll'
-            ])
+            (
+              changedOnly([
+                'likeCount',
+                'likedUserIds',
+                'likes',
+                'reactions',
+                'commentCount',
+                'repostCount',
+                'shareCount',
+                'viewCount',
+                'poll'
+              ]) &&
+              onlyOwnReactionChanged()
+            )
 
             ||
 
@@ -2399,16 +2431,20 @@ match /calls/{callId} {
 
             ||
 
-            changedOnly([
-              'viewerIds',
-              'viewCount',
-              'likedUserIds',
-              'likeCount',
-              'replyCount',
-              'poll',
-              'shareCount',
-              'reshareCount'
-            ])
+            (
+              changedOnly([
+                'viewerIds',
+                'viewCount',
+                'likedUserIds',
+                'likeCount',
+                'reactions',
+                'replyCount',
+                'poll',
+                'shareCount',
+                'reshareCount'
+              ]) &&
+              onlyOwnReactionChanged()
+            )
           );
 
       //===================================================

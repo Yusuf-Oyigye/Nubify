@@ -20,6 +20,7 @@ import '../../services/stories/story_service.dart';
 import '../../utils/common/nubify_time.dart';
 import 'post_media_carousel.dart';
 import '../../screens/chat/chat_forward_screen.dart';
+import '../common/nubify_reactions.dart';
 import '../common/translatable_text.dart';
 import '../links/universal_link_text.dart';
 
@@ -124,7 +125,20 @@ class _PostCardState extends State<PostCard> {
 
   bool _isSaved = false;
 
-  bool _showHeartAnimation = false;
+  // This user's reaction (null = not liked). Kept in step
+  // with _isLiked.
+  NubifyReaction? _reaction;
+
+  // The big reaction shown after a double tap; a new id
+  // starts the animation again on every double tap.
+  NubifyReaction? _burst;
+
+  int _burstId = 0;
+
+  // Reaction saves, one after another, in tap order.
+  Future<void> _reactionWrites = Future<void>.value();
+
+  int _pendingReactionWrites = 0;
 
   String _caption = '';
 
@@ -348,6 +362,12 @@ class _PostCardState extends State<PostCard> {
                   likedUserIds
                       .map((dynamic item) => item.toString())
                       .contains(currentUid);
+
+              _reaction = NubifyReaction.of(
+                data,
+                currentUid,
+                liked: _isLiked,
+              );
             }
           });
         });
@@ -455,14 +475,60 @@ class _PostCardState extends State<PostCard> {
   }
 
   //===================================================
-  // LIKE / UNLIKE
+  // REACTIONS (🩵 🔥 😂 🥲 😍)
+  //
+  // Tap: the sky-blue heart, or take the reaction back.
+  // Long-press: pick one. Double-tap the post: 🩵, then 🔥,
+  // 😂, 🥲, 😍 and round again.
   //===================================================
 
   Future<void> _toggleLike() async {
-    if (_likeActionLocked) {
+    await _setReaction(_isLiked ? null : NubifyReaction.heart);
+  }
+
+  Future<void> _pickReaction(BuildContext anchor) async {
+    final NubifyReaction? picked = await showReactionPicker(
+      anchor,
+      current: _isLiked ? (_reaction ?? NubifyReaction.heart) : null,
+    );
+
+    if (picked == null || !mounted) {
       return;
     }
 
+    await _setReaction(picked);
+  }
+
+  Future<void> _doubleTapLike() async {
+    final NubifyReaction next = NubifyReaction.afterDoubleTap(
+      _isLiked ? (_reaction ?? NubifyReaction.heart) : null,
+    );
+
+    _playBurst(next);
+
+    await _setReaction(next);
+  }
+
+  void _playBurst(NubifyReaction reaction) {
+    final int id = ++_burstId;
+
+    setState(() {
+      _burst = reaction;
+    });
+
+    Future<void>.delayed(ReactionBurst.duration, () {
+      if (mounted && _burstId == id) {
+        setState(() {
+          _burst = null;
+        });
+      }
+    });
+  }
+
+  /// Shows [target] at once (null = not liked), then saves
+  /// it. Saves run one after another, so quick double taps
+  /// end on the last one.
+  Future<void> _setReaction(NubifyReaction? target) async {
     final User? user = _auth.currentUser;
 
     if (user == null) {
@@ -473,77 +539,90 @@ class _PostCardState extends State<PostCard> {
 
     final bool oldLiked = _isLiked;
 
-    final int oldCount = _likeCount;
-
-    _likeActionLocked = true;
-
-    //===================================================
-    // OPTIMISTIC LIKE
-    //
-    // UPDATE THE HEART + COUNT BEFORE FIRESTORE WAITS.
-    //===================================================
-
-    setState(() {
-      _isLikeLoading = false;
-
-      _isLiked = !oldLiked;
-
-      if (_isLiked) {
-        _likeCount = oldCount + 1;
-      } else {
-        _likeCount = oldCount > 0 ? oldCount - 1 : 0;
-      }
-    });
-
-    final Future<void> action = oldLiked
-        ? _likeService.unlikePost(widget.post.postId)
-        : _likeService.likePost(widget.post.postId);
-
-    unawaited(
-      action
-          .catchError((Object error) {
-            debugPrint('Like error: $error');
-
-            if (!mounted) {
-              return;
-            }
-
-            setState(() {
-              _isLiked = oldLiked;
-
-              _likeCount = oldCount;
-            });
-
-            _showMessage(context.tr('Unable to update like.'));
-          })
-          .whenComplete(() {
-            _likeActionLocked = false;
-          }),
-    );
-  }
-
-  //===================================================
-  // DOUBLE TAP LIKE
-  //===================================================
-
-  Future<void> _doubleTapLike() async {
-    setState(() {
-      _showHeartAnimation = true;
-    });
-
-    if (!_isLiked && !_isLikeLoading) {
-      await _toggleLike();
-    }
-
-    await Future<void>.delayed(const Duration(milliseconds: 650));
-
-    if (!mounted) {
+    if (target == _reaction && (target != null) == oldLiked) {
       return;
     }
 
     setState(() {
-      _showHeartAnimation = false;
+      _isLikeLoading = false;
+
+      _reaction = target;
+
+      _isLiked = target != null;
+
+      if (_isLiked && !oldLiked) {
+        _likeCount++;
+      } else if (!_isLiked && oldLiked && _likeCount > 0) {
+        _likeCount--;
+      }
     });
+
+    // The live listener must not undo this while it saves.
+    _likeActionLocked = true;
+
+    _pendingReactionWrites++;
+
+    final String postId = widget.post.postId;
+
+    _reactionWrites = _reactionWrites
+        .then((_) => _likeService.setReaction(postId, target))
+        .catchError((Object error) {
+          debugPrint('Reaction error: $error');
+
+          if (mounted) {
+            _showMessage(context.tr('Unable to update like.'));
+          }
+        })
+        .whenComplete(() {
+          _pendingReactionWrites--;
+
+          if (_pendingReactionWrites == 0) {
+            _likeActionLocked = false;
+
+            // Back in step with what was really saved.
+            _refreshLikeState();
+          }
+        });
+
+    await _reactionWrites;
+  }
+
+  Future<void> _refreshLikeState() async {
+    final String? uid = _auth.currentUser?.uid;
+
+    if (uid == null) {
+      return;
+    }
+
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> snapshot = await _firestore
+          .collection('posts')
+          .doc(widget.post.postId)
+          .get();
+
+      final Map<String, dynamic>? data = snapshot.data();
+
+      if (!mounted || data == null || _likeActionLocked) {
+        return;
+      }
+
+      final bool liked = <dynamic>[
+        ...(data['likes'] is List ? data['likes'] as List : <dynamic>[]),
+        ...(data['likedUserIds'] is List
+            ? data['likedUserIds'] as List
+            : <dynamic>[]),
+      ].map((dynamic item) => item.toString()).contains(uid);
+
+      setState(() {
+        _isLiked = liked;
+
+        _reaction = NubifyReaction.of(data, uid, liked: liked);
+
+        _likeCount = _toInt(data['likeCount']);
+      });
+    } catch (error) {
+      debugPrint('Like refresh error: $error');
+    }
   }
 
   //===================================================
@@ -3061,14 +3140,22 @@ class _PostCardState extends State<PostCard> {
           // LIKE
           //===================================================
 
+          // Tap: heart. Long-press: 🩵 🔥 😂 🥲 😍.
           SizedBox(
             width: actionSlotWidth,
-            child: _buildCompactAction(
-              onTap: _toggleLike,
-              icon: _isLiked ? Icons.favorite : Icons.favorite_border,
-              iconColor: _isLiked ? const Color(0xFF29B6F6) : null,
-              count: _likeCount,
-              loading: _isLikeLoading,
+            child: Builder(
+              builder: (BuildContext anchor) => _buildCompactAction(
+                onTap: _toggleLike,
+                onLongPress: () => _pickReaction(anchor),
+                icon: Icons.favorite_border,
+                iconWidget: ReactionGlyph(
+                  reaction: _isLiked
+                      ? (_reaction ?? NubifyReaction.heart)
+                      : null,
+                ),
+                count: _likeCount,
+                loading: _isLikeLoading,
+              ),
             ),
           ),
 
@@ -3144,6 +3231,7 @@ class _PostCardState extends State<PostCard> {
   Widget _buildCompactAction({
     required VoidCallback onTap,
     required IconData icon,
+    Widget? iconWidget,
     int? count,
     Color? iconColor,
     bool loading = false,
@@ -3173,7 +3261,7 @@ class _PostCardState extends State<PostCard> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             else
-              Icon(icon, size: 23, color: iconColor),
+              iconWidget ?? Icon(icon, size: 23, color: iconColor),
 
             if (showCount) ...<Widget>[
               const SizedBox(width: 4),
@@ -3433,22 +3521,10 @@ class _PostCardState extends State<PostCard> {
             //===================================================
             // DOUBLE TAP HEART
             //===================================================
-            if (_showHeartAnimation)
-              IgnorePointer(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: 0.5, end: 1.2),
-                  duration: const Duration(milliseconds: 450),
-                  builder: (BuildContext context, double scale, Widget? child) {
-                    return Transform.scale(
-                      scale: scale,
-                      child: const Icon(
-                        Icons.favorite,
-                        color: Color(0xFF29B6F6),
-                        size: 110,
-                      ),
-                    );
-                  },
-                ),
+            if (_burst != null)
+              ReactionBurst(
+                key: ValueKey<int>(_burstId),
+                reaction: _burst!,
               ),
           ],
         ),
@@ -4568,22 +4644,10 @@ class _PostCardState extends State<PostCard> {
             //===================================================
             // BIG BLUE HEART ANIMATION
             //===================================================
-            if (_showHeartAnimation)
-              IgnorePointer(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: 0.5, end: 1.2),
-                  duration: const Duration(milliseconds: 450),
-                  builder: (BuildContext context, double scale, Widget? child) {
-                    return Transform.scale(
-                      scale: scale,
-                      child: const Icon(
-                        Icons.favorite,
-                        color: Color(0xFF29B6F6),
-                        size: 110,
-                      ),
-                    );
-                  },
-                ),
+            if (_burst != null)
+              ReactionBurst(
+                key: ValueKey<int>(_burstId),
+                reaction: _burst!,
               ),
           ],
         ),

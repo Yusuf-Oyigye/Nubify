@@ -18,6 +18,7 @@ import '../../services/stories/story_service.dart';
 import '../../utils/common/nubify_time.dart';
 import '../../screens/chat/chat_forward_screen.dart';
 import '../links/universal_link_text.dart';
+import '../common/nubify_reactions.dart';
 import '../common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
 
@@ -82,11 +83,20 @@ class _NubuzzCardState extends State<NubuzzCard>
   // HEART ANIMATION
   //===================================================
 
-  late final AnimationController _heartAnimationController;
+  // This user's reaction (null = not liked). Kept in step
+  // with _isLiked.
+  NubifyReaction? _reaction;
 
-  Timer? _heartTimer;
+  // Reaction saves, one after another, in tap order.
+  Future<void> _reactionWrites = Future<void>.value();
 
-  bool _showHeart = false;
+  int _pendingReactionWrites = 0;
+
+  // The big reaction shown after a double tap; a new id
+  // starts the animation again on every double tap.
+  int _burstId = 0;
+
+  NubifyReaction? _burst;
 
   //===================================================
   // POST STATE
@@ -131,11 +141,6 @@ class _NubuzzCardState extends State<NubuzzCard>
     _viewCount = widget.video.viewCount;
 
     _caption = widget.video.caption;
-
-    _heartAnimationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 420),
-    );
 
     _initializeVideo();
     _loadLikeStatus();
@@ -191,6 +196,8 @@ class _NubuzzCardState extends State<NubuzzCard>
                   likedUserIds
                       .map((dynamic item) => item.toString())
                       .contains(uid);
+
+              _reaction = NubifyReaction.of(data, uid, liked: _isLiked);
             }
           });
         });
@@ -489,14 +496,60 @@ class _NubuzzCardState extends State<NubuzzCard>
   }
 
   //===================================================
-  // LIKE / UNLIKE
+  // REACTIONS (🩵 🔥 😂 🥲 😍)
+  //
+  // Tap: the sky-blue heart, or take the reaction back.
+  // Long-press: pick one. Double-tap the video: 🩵, then
+  // 🔥, 😂, 🥲, 😍 and round again.
   //===================================================
 
   Future<void> _toggleLike() async {
-    if (_likeActionLocked) {
+    await _setReaction(_isLiked ? null : NubifyReaction.heart);
+  }
+
+  Future<void> _pickReaction(BuildContext anchor) async {
+    final NubifyReaction? picked = await showReactionPicker(
+      anchor,
+      current: _isLiked ? (_reaction ?? NubifyReaction.heart) : null,
+    );
+
+    if (picked == null || !mounted) {
       return;
     }
 
+    await _setReaction(picked);
+  }
+
+  Future<void> _handleDoubleTap() async {
+    final NubifyReaction next = NubifyReaction.afterDoubleTap(
+      _isLiked ? (_reaction ?? NubifyReaction.heart) : null,
+    );
+
+    _playBurst(next);
+
+    await _setReaction(next);
+  }
+
+  void _playBurst(NubifyReaction reaction) {
+    final int id = ++_burstId;
+
+    setState(() {
+      _burst = reaction;
+    });
+
+    Future<void>.delayed(ReactionBurst.duration, () {
+      if (mounted && _burstId == id) {
+        setState(() {
+          _burst = null;
+        });
+      }
+    });
+  }
+
+  /// Shows [target] at once (null = not liked), then saves
+  /// it. Saves run one after another, so quick double taps
+  /// end on the last one.
+  Future<void> _setReaction(NubifyReaction? target) async {
     final User? user = _auth.currentUser;
 
     if (user == null) {
@@ -507,89 +560,90 @@ class _NubuzzCardState extends State<NubuzzCard>
 
     final bool oldLiked = _isLiked;
 
-    final int oldCount = _likeCount;
-
-    _likeActionLocked = true;
-
-    //===================================================
-    // OPTIMISTIC NUBUZZ LIKE
-    //===================================================
+    if (target == _reaction && (target != null) == oldLiked) {
+      return;
+    }
 
     setState(() {
       _isLikeLoading = false;
 
-      _isLiked = !oldLiked;
+      _reaction = target;
 
-      if (_isLiked) {
-        _likeCount = oldCount + 1;
-      } else {
-        _likeCount = oldCount > 0 ? oldCount - 1 : 0;
+      _isLiked = target != null;
+
+      if (_isLiked && !oldLiked) {
+        _likeCount++;
+      } else if (!_isLiked && oldLiked && _likeCount > 0) {
+        _likeCount--;
       }
     });
 
-    final Future<void> action = oldLiked
-        ? _likeService.unlikePost(widget.video.postId)
-        : _likeService.likePost(widget.video.postId);
+    // The live listener must not undo this while it saves.
+    _likeActionLocked = true;
 
-    unawaited(
-      action
-          .catchError((Object error) {
-            debugPrint('NUBuzz like error: $error');
+    _pendingReactionWrites++;
 
-            if (!mounted) {
-              return;
-            }
+    final String postId = widget.video.postId;
 
-            setState(() {
-              _isLiked = oldLiked;
+    _reactionWrites = _reactionWrites
+        .then((_) => _likeService.setReaction(postId, target))
+        .catchError((Object error) {
+          debugPrint('NUBuzz reaction error: $error');
 
-              _likeCount = oldCount;
-            });
-
+          if (mounted) {
             _showMessage(context.tr('Unable to update like.'));
-          })
-          .whenComplete(() {
+          }
+        })
+        .whenComplete(() {
+          _pendingReactionWrites--;
+
+          if (_pendingReactionWrites == 0) {
             _likeActionLocked = false;
-          }),
-    );
+
+            // Back in step with what was really saved.
+            _refreshLikeState();
+          }
+        });
+
+    await _reactionWrites;
   }
 
-  //===================================================
-  // DOUBLE TAP HEART
-  //===================================================
+  Future<void> _refreshLikeState() async {
+    final String? uid = _auth.currentUser?.uid;
 
-  Future<void> _handleDoubleTap() async {
-    _showBigHeart();
-
-    if (!_isLiked && !_isLikeLoading) {
-      await _toggleLike();
-    }
-  }
-
-  //===================================================
-  // SHOW BIG HEART
-  //===================================================
-
-  void _showBigHeart() {
-    _heartTimer?.cancel();
-
-    _heartAnimationController.forward(from: 0);
-
-    if (mounted) {
-      setState(() {
-        _showHeart = true;
-      });
+    if (uid == null) {
+      return;
     }
 
-    _heartTimer = Timer(const Duration(milliseconds: 760), () {
-      if (!mounted) {
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> snapshot = await _firestore
+          .collection('posts')
+          .doc(widget.video.postId)
+          .get();
+
+      final Map<String, dynamic>? data = snapshot.data();
+
+      if (!mounted || data == null || _likeActionLocked) {
         return;
       }
 
+      final bool liked = <dynamic>[
+        ...(data['likes'] is List ? data['likes'] as List : <dynamic>[]),
+        ...(data['likedUserIds'] is List
+            ? data['likedUserIds'] as List
+            : <dynamic>[]),
+      ].map((dynamic item) => item.toString()).contains(uid);
+
       setState(() {
-        _showHeart = false;
+        _isLiked = liked;
+
+        _reaction = NubifyReaction.of(data, uid, liked: liked);
+
+        _likeCount = _toInt(data['likeCount']);
       });
-    });
+    } catch (error) {
+      debugPrint('NUBuzz like refresh error: $error');
+    }
   }
 
   //===================================================
@@ -1697,20 +1751,12 @@ class _NubuzzCardState extends State<NubuzzCard>
           //===================================================
           // DOUBLE-TAP BLUE HEART
           //===================================================
-          if (_showHeart)
+          if (_burst != null)
             Center(
-              child: IgnorePointer(
-                child: ScaleTransition(
-                  scale: CurvedAnimation(
-                    parent: _heartAnimationController,
-                    curve: Curves.elasticOut,
-                  ),
-                  child: const Icon(
-                    Icons.favorite,
-                    color: Color(0xFF29B6F6),
-                    size: 125,
-                  ),
-                ),
+              child: ReactionBurst(
+                key: ValueKey<int>(_burstId),
+                reaction: _burst!,
+                size: 125,
               ),
             ),
 
@@ -2029,12 +2075,20 @@ class _NubuzzCardState extends State<NubuzzCard>
         // LIKE
         //===================================================
 
-        _actionButton(
-          icon: _isLiked ? Icons.favorite : Icons.favorite_border,
-          color: _isLiked ? const Color(0xFF29B6F6) : Colors.white,
-          count: _formatCount(_likeCount),
-          onTap: _toggleLike,
-          loading: _isLikeLoading,
+        // Tap: heart. Long-press: 🩵 🔥 😂 🥲 😍.
+        Builder(
+          builder: (BuildContext anchor) => _actionButton(
+            icon: Icons.favorite_border,
+            iconWidget: ReactionGlyph(
+              reaction: _isLiked ? (_reaction ?? NubifyReaction.heart) : null,
+              size: 27,
+              emptyColor: Colors.white,
+            ),
+            count: _formatCount(_likeCount),
+            onTap: _toggleLike,
+            onLongPress: () => _pickReaction(anchor),
+            loading: _isLikeLoading,
+          ),
         ),
 
         const SizedBox(height: 13),
@@ -2113,6 +2167,8 @@ class _NubuzzCardState extends State<NubuzzCard>
     required IconData icon,
     required String count,
     required VoidCallback onTap,
+    Widget? iconWidget,
+    VoidCallback? onLongPress,
     Color color = Colors.white,
     double iconSize = 27,
     bool loading = false,
@@ -2120,6 +2176,7 @@ class _NubuzzCardState extends State<NubuzzCard>
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: loading ? null : onTap,
+      onLongPress: loading ? null : onLongPress,
       child: Column(
         children: <Widget>[
           Container(
@@ -2139,7 +2196,7 @@ class _NubuzzCardState extends State<NubuzzCard>
                       color: Colors.white,
                     ),
                   )
-                : Icon(icon, color: color, size: iconSize),
+                : iconWidget ?? Icon(icon, color: color, size: iconSize),
           ),
 
           if (count.isNotEmpty) ...<Widget>[
@@ -2165,11 +2222,7 @@ class _NubuzzCardState extends State<NubuzzCard>
 
   @override
   void dispose() {
-    _heartTimer?.cancel();
-
     _engagementSubscription?.cancel();
-
-    _heartAnimationController.dispose();
 
     _controller?.dispose();
 

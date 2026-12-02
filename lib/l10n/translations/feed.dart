@@ -213,6 +213,10 @@ feedTranslations = <String, Map<String, String>>{
     'Unable to display this quote repost:\n{error}': 'تعذّر عرض إعادة النشر مع الاقتباس:\n{error}',
     'Unable to load reposts.\n{error}': 'تعذّر تحميل إعادات النشر.\n{error}',
     'Nobody has reposted this post yet.': 'لم يُعد أحد نشر هذا المنشور بعد.',
+    'Fire': 'نار',
+    'Haha': 'هاها',
+    'Touched': 'متأثر',
+    'Love': 'أحببته',
   },
   'fr': <String, String>{
     'You commented on this post.': 'Vous avez commenté cette publication.',
@@ -444,6 +448,10 @@ feedTranslations = <String, Map<String, String>>{
     'Unable to display this quote repost:\n{error}': 'Impossible d’afficher cette citation :\n{error}',
     'Unable to load reposts.\n{error}': 'Impossible de charger les republications.\n{error}',
     'Nobody has reposted this post yet.': 'Personne n’a encore republié cette publication.',
+    'Fire': 'Feu',
+    'Haha': 'Haha',
+    'Touched': 'Ému',
+    'Love': 'J’adore',
   },
   'ha': <String, String>{
     'You commented on this post.': 'Ka yi sharhi a kan wannan rubutu.',
@@ -665,6 +673,10 @@ feedTranslations = <String, Map<String, String>>{
     'Unable to display this quote repost:\n{error}': 'Ba a iya nuna wannan sake wallafawa da tsokaci ba:\n{error}',
     'Unable to load reposts.\n{error}': 'Ba a iya loda sake wallafawa ba.\n{error}',
     'Nobody has reposted this post yet.': 'Babu wanda ya sake wallafa wannan rubutu tukuna.',
+    'Fire': 'Wuta',
+    'Haha': 'Haha',
+    'Touched': 'Ya taɓa zuciya',
+    'Love': 'Ina so',
   },
   'yo': <String, String>{
     'You commented on this post.': 'O sọ̀rọ̀ lórí ìfìwéránṣẹ́ yìí.',
@@ -888,6 +900,10 @@ feedTranslations = <String, Map<String, String>>{
     'Unable to display this quote repost:\n{error}': 'Kò ṣeé fi àtúnfiránṣẹ́ pẹ̀lú ọ̀rọ̀ yìí hàn:\n{error}',
     'Unable to load reposts.\n{error}': 'Kò ṣeé gbé àwọn àtúnfiránṣẹ́ wá.\n{error}',
     'Nobody has reposted this post yet.': 'Kò sí ẹni tó tíì tún ìfìwéránṣẹ́ yìí fi ránṣẹ́.',
+    'Fire': 'Iná',
+    'Haha': 'Haha',
+    'Touched': 'Ó wọ̀ mí lọ́kàn',
+    'Love': 'Mo nífẹ̀ẹ́ rẹ̀',
   },
   'hi': <String, String>{
     'You commented on this post.': 'आपने इस पोस्ट पर कमेंट किया।',
@@ -1103,5 +1119,9 @@ feedTranslations = <String, Map<String, String>>{
     'Unable to display this quote repost:\n{error}': 'यह कोट रीपोस्ट नहीं दिख सकी:\n{error}',
     'Unable to load reposts.\n{error}': 'रीपोस्ट लोड नहीं हो सके।\n{error}',
     'Nobody has reposted this post yet.': 'अभी तक किसी ने यह पोस्ट रीपोस्ट नहीं की।',
+    'Fire': 'आग',
+    'Haha': 'हाहा',
+    'Touched': 'भावुक',
+    'Love': 'बहुत पसंद',
   },
 };

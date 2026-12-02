@@ -7,6 +7,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../models/feed/nubify_reaction.dart';
 import '../../models/stories/story.dart';
 import '../../models/stories/story_drawing.dart';
 import '../chat/chat_sevice.dart';
@@ -806,6 +807,83 @@ class StoryService {
     }
 
     return nowLiked;
+  }
+
+  //===================================================
+  // REACT TO A STORY (🩵 🔥 😂 🥲 😍)
+  //
+  // null = take the reaction back (unlike). The like is
+  // likedUserIds / likeCount as before; the emoji is saved
+  // on top as reactions.{uid} (best-effort).
+  //===================================================
+
+  Future<void> setReaction(
+    NubifyStory story,
+    NubifyReaction? reaction,
+  ) async {
+    final String? uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final DocumentReference<Map<String, dynamic>> storyRef = _firestore
+        .collection('stories')
+        .doc(story.storyId);
+
+    final bool newLike = await _firestore.runTransaction<bool>((
+      Transaction transaction,
+    ) async {
+      final DocumentSnapshot<Map<String, dynamic>> snapshot = await transaction
+          .get(storyRef);
+
+      if (!snapshot.exists) {
+        throw Exception('Story no longer exists.');
+      }
+
+      final Map<String, dynamic> data = snapshot.data() ?? <String, dynamic>{};
+
+      final bool liked = (data['likedUserIds'] as List<dynamic>? ?? <dynamic>[])
+          .map((dynamic value) => value.toString())
+          .contains(uid);
+
+      if (reaction == null) {
+        if (liked) {
+          transaction.update(storyRef, <String, dynamic>{
+            'likedUserIds': FieldValue.arrayRemove(<String>[uid]),
+            'likeCount': FieldValue.increment(-1),
+          });
+        }
+        return false;
+      }
+
+      if (!liked) {
+        transaction.update(storyRef, <String, dynamic>{
+          'likedUserIds': FieldValue.arrayUnion(<String>[uid]),
+          'likeCount': FieldValue.increment(1),
+        });
+        return true;
+      }
+
+      return false;
+    });
+
+    if (newLike) {
+      _notify(
+        _notifications.notifyStoryLike(
+          storyOwnerId: story.uid,
+          storyId: story.storyId,
+        ),
+      );
+    }
+
+    try {
+      await storyRef.update(<String, dynamic>{
+        'reactions.$uid': reaction == null ? FieldValue.delete() : reaction.key,
+      });
+    } catch (error) {
+      debugPrint('Story reaction not saved: $error');
+    }
   }
 
   //===================================================

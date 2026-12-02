@@ -21,6 +21,7 @@ import '../../widgets/stories/story_drawing_canvas.dart';
 import '../../widgets/stories/story_highlights.dart';
 import '../../services/links/nubify_link_router.dart';
 import '../../utils/links/link_detector.dart';
+import '../../widgets/common/nubify_reactions.dart';
 import '../../l10n/nubify_text.dart';
 
 //===================================================
@@ -109,7 +110,18 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   bool _liked = false;
 
-  bool _likeLoading = false;
+  // This viewer's reaction on the current story (null = not
+  // liked).
+  NubifyReaction? _reaction;
+
+  // The big reaction shown after a double tap; a new id
+  // starts the animation again on every double tap.
+  NubifyReaction? _burst;
+
+  int _burstId = 0;
+
+  // Reaction saves, one after another, in tap order.
+  Future<void> _reactionWrites = Future<void>.value();
 
   int _viewCount = 0;
 
@@ -314,6 +326,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     _contentReadyHandled = false;
 
     _liked = story.likedUserIds.contains(_currentUid);
+
+    _reaction = _reactionIn(story);
 
     _viewCount = story.viewCount;
 
@@ -825,47 +839,137 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   //===================================================
-  // LIKE STORY
+  // REACTIONS (🩵 🔥 😂 🥲 😍)
+  //
+  // Tap: the sky-blue heart, or take the reaction back.
+  // Long-press: pick one. Double-tap the story: 🩵, then
+  // 🔥, 😂, 🥲, 😍 and round again. Not on your own story.
   //===================================================
 
+  NubifyReaction? _reactionIn(NubifyStory story) {
+    if (!story.likedUserIds.contains(_currentUid)) {
+      return null;
+    }
+    return NubifyReaction.fromKey(story.reactions[_currentUid]) ??
+        NubifyReaction.heart;
+  }
+
   Future<void> _toggleLike() async {
+    await _setReaction(_liked ? null : NubifyReaction.heart);
+  }
+
+  Future<void> _pickReaction(BuildContext anchor) async {
     final NubifyStory? story = _currentStory;
 
-    if (story == null || _isOwner || _currentUid.isEmpty || _likeLoading) {
+    if (story == null || _isOwner || _currentUid.isEmpty) {
       return;
     }
 
+    _pauseForOverlay();
+
+    final NubifyReaction? picked = await showReactionPicker(
+      anchor,
+      current: _liked ? (_reaction ?? NubifyReaction.heart) : null,
+    );
+
+    _resumeAfterOverlay();
+
+    if (picked == null || !mounted) {
+      return;
+    }
+
+    await _setReaction(picked);
+  }
+
+  Future<void> _doubleTapReact() async {
+    final NubifyStory? story = _currentStory;
+
+    if (story == null || _isOwner || _currentUid.isEmpty) {
+      return;
+    }
+
+    final NubifyReaction next = NubifyReaction.afterDoubleTap(
+      _liked ? (_reaction ?? NubifyReaction.heart) : null,
+    );
+
+    final int id = ++_burstId;
+
     setState(() {
-      _likeLoading = true;
+      _burst = next;
     });
 
-    try {
-      final bool liked = await _storyService.toggleLike(story);
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _liked = liked;
-
-        if (liked) {
-          _likeCount++;
-        } else if (_likeCount > 0) {
-          _likeCount--;
-        }
-      });
-    } catch (error) {
-      debugPrint('Story like error: $error');
-
-      _showMessage(context.tr('Unable to update reaction.'));
-    } finally {
-      if (mounted) {
+    Future<void>.delayed(ReactionBurst.duration, () {
+      if (mounted && _burstId == id) {
         setState(() {
-          _likeLoading = false;
+          _burst = null;
         });
       }
+    });
+
+    await _setReaction(next);
+  }
+
+  /// Shows [target] at once (null = not liked), remembers it
+  /// on the story (so coming back to it shows it right), then
+  /// saves it. Saves run one after another.
+  Future<void> _setReaction(NubifyReaction? target) async {
+    final NubifyStory? story = _currentStory;
+
+    if (story == null || _isOwner || _currentUid.isEmpty) {
+      return;
     }
+
+    final bool oldLiked = _liked;
+
+    if (target == _reaction && (target != null) == oldLiked) {
+      return;
+    }
+
+    final int delta = target != null && !oldLiked
+        ? 1
+        : (target == null && oldLiked ? -1 : 0);
+
+    final List<String> likedUserIds = List<String>.from(story.likedUserIds)
+      ..remove(_currentUid);
+    final Map<String, String> reactions = Map<String, String>.from(
+      story.reactions,
+    )..remove(_currentUid);
+
+    if (target != null) {
+      likedUserIds.add(_currentUid);
+      reactions[_currentUid] = target.key;
+    }
+
+    final NubifyStory updated = story.copyWith(
+      likedUserIds: likedUserIds,
+      likeCount: story.likeCount + delta < 0 ? 0 : story.likeCount + delta,
+      reactions: reactions,
+    );
+
+    setState(() {
+      _stories[_currentIndex] = updated;
+
+      _liked = target != null;
+
+      _reaction = target;
+
+      _likeCount = updated.likeCount;
+    });
+
+    _reactionWrites = _reactionWrites
+        .then((_) => _storyService.setReaction(story, target))
+        .catchError((Object error) {
+          debugPrint('Story reaction error: $error');
+
+          if (mounted) {
+            _showMessage(context.tr('Unable to update reaction.'));
+
+            // Back in step with what was really saved.
+            _refreshCurrentStory();
+          }
+        });
+
+    await _reactionWrites;
   }
 
   //===================================================
@@ -1286,6 +1390,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
         _liked = updated.likedUserIds.contains(_currentUid);
 
+        _reaction = _reactionIn(updated);
+
         _viewCount = updated.viewCount;
 
         _likeCount = updated.likeCount;
@@ -1600,6 +1706,26 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
               onOpenLink: _openStoryLink,
             ),
+            //=============================
+            // DOUBLE TAP: REACT
+            // (the middle only; the edges go back / forward)
+            //=============================
+            if (!_isOwner)
+              Positioned(
+                left: edgeTapWidth,
+                right: edgeTapWidth,
+                top: 0,
+                bottom: 0,
+                child: _DoubleTapZone(onDoubleTap: _doubleTapReact),
+              ),
+            if (_burst != null)
+              Center(
+                child: ReactionBurst(
+                  key: ValueKey<int>(_burstId),
+                  reaction: _burst!,
+                  size: 120,
+                ),
+              ),
             //=============================
             // TAPPABLE STORY LINK PREVIEW
             //=============================
@@ -1942,34 +2068,32 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
           const SizedBox(width: 10),
 
-          GestureDetector(
+          // Tap: heart. Long-press: 🩵 🔥 😂 🥲 😍.
+          Builder(
+            builder: (BuildContext anchor) => GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _toggleLike,
+            onLongPress: () => _pickReaction(anchor),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  _likeLoading
-                      ? const SizedBox(
-                          width: 29,
-                          height: 29,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: _nubifyBlue,
-                          ),
-                        )
-                      : Icon(
-                          _liked ? Icons.favorite : Icons.favorite_border,
-                          color: _liked ? _nubifyBlue : Colors.white,
-                          size: 30,
-                        ),
+                  // Shows at once; saved in the background.
+                  ReactionGlyph(
+                    reaction: _liked
+                        ? (_reaction ?? NubifyReaction.heart)
+                        : null,
+                    size: 30,
+                    emptyColor: Colors.white,
+                  ),
 
                   // No like count here: only the owner sees
                   // the numbers (in Story Activity).
                 ],
               ),
             ),
+          ),
           ),
 
           const SizedBox(width: 12),
@@ -5261,7 +5385,10 @@ class _StoryActivitySheet extends StatelessWidget {
             child: TabBarView(
               children: <Widget>[
                 _StoryViewersTab(storyId: story.storyId),
-                _StoryLikesTab(userIds: story.likedUserIds),
+                _StoryLikesTab(
+                  userIds: story.likedUserIds,
+                  reactions: story.reactions,
+                ),
               ],
             ),
           ),
@@ -5388,9 +5515,15 @@ class _StoryViewersTab extends StatelessWidget {
 //===================================================
 
 class _StoryLikesTab extends StatelessWidget {
-  const _StoryLikesTab({required this.userIds});
+  const _StoryLikesTab({
+    required this.userIds,
+    this.reactions = const <String, String>{},
+  });
 
   final List<String> userIds;
+
+  /// uid -> reaction key, to show what each person reacted.
+  final Map<String, String> reactions;
 
   @override
   Widget build(BuildContext context) {
@@ -5407,9 +5540,9 @@ class _StoryLikesTab extends StatelessWidget {
       itemBuilder: (BuildContext context, int index) {
         return _ActivityUserTile(
           uid: userIds[index],
-          trailing: const Icon(
-            Icons.favorite,
-            color: Color(0xFF29B6F6),
+          trailing: ReactionGlyph(
+            reaction: NubifyReaction.fromKey(reactions[userIds[index]]) ??
+                NubifyReaction.heart,
             size: 20,
           ),
         );
@@ -5552,6 +5685,85 @@ class StoryShareIcon extends StatelessWidget {
         padding: EdgeInsets.only(left: size * 0.08, bottom: size * 0.04),
         child: Icon(Icons.send_outlined, color: color, size: size),
       ),
+    );
+  }
+}
+
+//===================================================
+// DOUBLE-TAP ZONE
+//
+// Spots a double tap from the raw touches, without joining
+// Flutter's gesture contest, so single taps on what is
+// underneath (polls, tagged people, links) are not delayed
+// and still work as before.
+//===================================================
+
+class _DoubleTapZone extends StatefulWidget {
+  const _DoubleTapZone({required this.onDoubleTap});
+
+  final VoidCallback onDoubleTap;
+
+  @override
+  State<_DoubleTapZone> createState() => _DoubleTapZoneState();
+}
+
+class _DoubleTapZoneState extends State<_DoubleTapZone> {
+  static const Duration _tapMax = Duration(milliseconds: 260);
+  static const Duration _between = Duration(milliseconds: 330);
+  static const double _slop = 24;
+
+  int? _pointer;
+  Duration _downAt = Duration.zero;
+  Offset _downPosition = Offset.zero;
+
+  Duration? _lastTapAt;
+  Offset _lastTapPosition = Offset.zero;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (PointerDownEvent event) {
+        if (_pointer != null) {
+          // A second finger: not a tap.
+          _pointer = null;
+          _lastTapAt = null;
+          return;
+        }
+        _pointer = event.pointer;
+        _downAt = event.timeStamp;
+        _downPosition = event.position;
+      },
+      onPointerCancel: (PointerCancelEvent event) {
+        _pointer = null;
+      },
+      onPointerUp: (PointerUpEvent event) {
+        if (event.pointer != _pointer) {
+          return;
+        }
+        _pointer = null;
+
+        final bool tap =
+            event.timeStamp - _downAt <= _tapMax &&
+            (event.position - _downPosition).distance <= _slop;
+        if (!tap) {
+          _lastTapAt = null;
+          return;
+        }
+
+        final Duration? last = _lastTapAt;
+        if (last != null &&
+            event.timeStamp - last <= _between &&
+            (event.position - _lastTapPosition).distance <= _slop * 2) {
+          _lastTapAt = null;
+          widget.onDoubleTap();
+          return;
+        }
+
+        _lastTapAt = event.timeStamp;
+        _lastTapPosition = event.position;
+      },
+      child: const SizedBox.expand(),
     );
   }
 }

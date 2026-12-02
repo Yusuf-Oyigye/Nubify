@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../models/feed/nubify_reaction.dart';
 import '../notifications/notification_service.dart';
 
 //===================================================
@@ -238,6 +239,44 @@ class LikeService {
           },
         ),
       );
+    }
+  }
+
+  //===================================================
+  // REACT TO A POST / REPOST / NUBUZZ (🩵 🔥 😂 🥲 😍)
+  //
+  // null = take the reaction back (unlike). The like itself
+  // is likePost / unlikePost as before (so the like count,
+  // notifications and the profile Likes tab are unchanged);
+  // the emoji is saved on top as reactions.{uid}. Saving the
+  // emoji is best-effort: if it fails, the like still stands.
+  //===================================================
+
+  Future<void> setReaction(
+    String postId,
+    NubifyReaction? reaction,
+  ) async {
+    if (reaction == null) {
+      await unlikePost(postId);
+    } else {
+      await likePost(postId);
+    }
+
+    final String? uid = _auth.currentUser?.uid;
+    final String cleanPostId = postId.trim();
+    if (uid == null || cleanPostId.isEmpty) {
+      return;
+    }
+
+    try {
+      await _firestore.collection('posts').doc(cleanPostId).update(
+        <String, dynamic>{
+          'reactions.$uid':
+              reaction == null ? FieldValue.delete() : reaction.key,
+        },
+      );
+    } catch (error) {
+      debugPrint('Reaction not saved: $error');
     }
   }
 
