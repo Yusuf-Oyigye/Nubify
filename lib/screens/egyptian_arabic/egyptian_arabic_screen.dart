@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../models/egyptian_arabic/ea_models.dart';
 import '../../services/egyptian_arabic/ea_service.dart';
+import '../../widgets/common/dispose_when_closed.dart';
 import '../../l10n/nubify_text.dart';
 
 //===================================================
@@ -97,7 +98,11 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
     try {
       final name = await showDialog<String>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        // The dialog owns the controller and disposes it once it
+        // has fully closed (not while it is still fading out).
+        builder: (dialogContext) => DisposeWhenClosed(
+          disposables: <ChangeNotifier>[controller],
+          child: AlertDialog(
           backgroundColor: palette.surface,
           title: Text(context.tr('Create Shared Deck'),
             style: TextStyle(color: palette.text),
@@ -121,6 +126,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
             ),
           ],
         ),
+        ),
       );
 
       if (name == null || name.trim().isEmpty) {
@@ -136,8 +142,6 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
       if (mounted) {
         _eaMessage(context, error.toString());
       }
-    } finally {
-      controller.dispose();
     }
   }
 

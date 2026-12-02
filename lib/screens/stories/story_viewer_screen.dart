@@ -4,7 +4,6 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../../utils/profile/username_rules.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
@@ -116,7 +115,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   int _likeCount = 0;
 
-  int _replyCount = 0;
 
   int _shareCount = 0;
 
@@ -321,7 +319,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
     _likeCount = story.likeCount;
 
-    _replyCount = story.replyCount;
 
     _shareCount = story.shareCount;
 
@@ -907,10 +904,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
       _replyFocusNode.unfocus();
 
-      setState(() {
-        _replyCount++;
-      });
-
+      // It arrives in the owner's chat, like Instagram.
       _showMessage(context.tr('Reply sent.'));
     } catch (error) {
       debugPrint('Story reply error: $error');
@@ -1296,7 +1290,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
         _likeCount = updated.likeCount;
 
-        _replyCount = updated.replyCount;
 
         _shareCount = updated.shareCount;
 
@@ -1972,11 +1965,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                           size: 30,
                         ),
 
-                  if (_likeCount > 0)
-                    Text(
-                      '$_likeCount',
-                      style: const TextStyle(color: Colors.white, fontSize: 10),
-                    ),
+                  // No like count here: only the owner sees
+                  // the numbers (in Story Activity).
                 ],
               ),
             ),
@@ -1991,18 +1981,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  const Icon(
-                    Icons.send_outlined,
-                    color: Colors.white,
-                    size: 29,
-                  ),
-
-                  if (_shareCount > 0)
-                    Text(
-                      '$_shareCount',
-                      style: const TextStyle(color: Colors.white, fontSize: 10),
-                    ),
+                children: const <Widget>[
+                  // No share count here either (owner only).
+                  StoryShareIcon(),
                 ],
               ),
             ),
@@ -2066,16 +2047,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
                     const SizedBox(width: 13),
 
-                    const Icon(
-                      Icons.chat_bubble_outline,
-                      color: Colors.white,
-                      size: 18,
-                    ),
+                    // Replies go to the owner's chat, so the
+                    // third number is shares.
+                    const StoryShareIcon(size: 18),
 
                     const SizedBox(width: 4),
 
                     Text(
-                      '$_replyCount',
+                      '${_shareCount + _reshareCount}',
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
@@ -2132,7 +2111,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             onTap: _showShareMenu,
             child: const Padding(
               padding: EdgeInsets.all(7),
-              child: Icon(Icons.send_outlined, color: Colors.white, size: 29),
+              child: StoryShareIcon(),
             ),
           ),
         ],
@@ -5224,8 +5203,10 @@ class _StoryActivitySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Only views, likes and shares. Replies arrive in the
+    // owner's chat (like Instagram), not here.
     return DefaultTabController(
-      length: 3,
+      length: 2,
       child: Column(
         children: <Widget>[
           const SizedBox(height: 8),
@@ -5255,20 +5236,12 @@ class _StoryActivitySheet extends StatelessWidget {
                   count: story.likeCount,
                   color: _blue,
                 ),
+                // Sent in chat or to other apps, plus reshared
+                // to other people's stories.
                 _ActivityCount(
-                  icon: Icons.chat_bubble_outline,
-                  label: context.tr('Replies'),
-                  count: story.replyCount,
-                ),
-                _ActivityCount(
-                  icon: Icons.send_outlined,
+                  iconWidget: const StoryShareIcon(size: 20),
                   label: context.tr('Shares'),
-                  count: story.shareCount,
-                ),
-                _ActivityCount(
-                  icon: Icons.repeat,
-                  label: context.tr('Reshares'),
-                  count: story.reshareCount,
+                  count: story.shareCount + story.reshareCount,
                 ),
               ],
             ),
@@ -5280,7 +5253,6 @@ class _StoryActivitySheet extends StatelessWidget {
             unselectedLabelColor: Colors.white54,
             tabs: <Tab>[
               Tab(text: context.tr('Viewers')),
-              Tab(text: context.tr('Replies')),
               Tab(text: context.tr('Likes')),
             ],
           ),
@@ -5289,7 +5261,6 @@ class _StoryActivitySheet extends StatelessWidget {
             child: TabBarView(
               children: <Widget>[
                 _StoryViewersTab(storyId: story.storyId),
-                _StoryRepliesTab(storyId: story.storyId),
                 _StoryLikesTab(userIds: story.likedUserIds),
               ],
             ),
@@ -5306,13 +5277,17 @@ class _StoryActivitySheet extends StatelessWidget {
 
 class _ActivityCount extends StatelessWidget {
   const _ActivityCount({
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     required this.label,
     required this.count,
     this.color = Colors.white,
-  });
+  }) : assert(icon != null || iconWidget != null);
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Used instead of [icon] (the tilted share icon).
+  final Widget? iconWidget;
 
   final String label;
 
@@ -5325,7 +5300,7 @@ class _ActivityCount extends StatelessWidget {
     return Expanded(
       child: Column(
         children: <Widget>[
-          Icon(icon, color: color, size: 20),
+          iconWidget ?? Icon(icon, color: color, size: 20),
           const SizedBox(height: 3),
           Text(
             '$count',
@@ -5400,121 +5375,6 @@ class _StoryViewersTab extends StatelessWidget {
                   trailingText: viewedAt == null
                       ? ''
                       : _activityTimeAgo(viewedAt.toDate()),
-                );
-              },
-            );
-          },
-    );
-  }
-}
-
-//===================================================
-// REPLIES TAB
-//===================================================
-
-class _StoryRepliesTab extends StatelessWidget {
-  const _StoryRepliesTab({required this.storyId});
-
-  final String storyId;
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('stories')
-          .doc(storyId)
-          .collection('replies')
-          .orderBy('createdAt', descending: true)
-          .snapshots(),
-      builder:
-          (
-            BuildContext context,
-            AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snapshot,
-          ) {
-            if (!snapshot.hasData) {
-              return const Center(
-                child: CircularProgressIndicator(color: Color(0xFF29B6F6)),
-              );
-            }
-
-            final docs = snapshot.data!.docs;
-
-            if (docs.isEmpty) {
-              return Center(
-                child: Text(context.tr('No replies yet.'),
-                  style: TextStyle(color: Colors.white54),
-                ),
-              );
-            }
-
-            return ListView.builder(
-              itemCount: docs.length,
-              itemBuilder: (BuildContext context, int index) {
-                final Map<String, dynamic> data = docs[index].data();
-
-                final String uid = (data['uid'] ?? data['senderUid'] ?? '')
-                    .toString();
-
-                final String fullName = (data['fullName'] ?? '').toString();
-
-                final String username = (data['username'] ?? '').toString();
-
-                final String photoUrl = (data['photoUrl'] ?? '').toString();
-
-                final String message = (data['text'] ?? data['message'] ?? '')
-                    .toString();
-
-                final Timestamp? createdAt = data['createdAt'] is Timestamp
-                    ? data['createdAt'] as Timestamp
-                    : null;
-
-                return ListTile(
-                  leading: GestureDetector(
-                    onTap: uid.isEmpty
-                        ? null
-                        : () {
-                            Navigator.of(
-                              context,
-                            ).pushNamed('/profile', arguments: uid);
-                          },
-                    child: _HeartAvatar(photoUrl: photoUrl, size: 43),
-                  ),
-
-                  title: GestureDetector(
-                    onTap: uid.isEmpty
-                        ? null
-                        : () {
-                            Navigator.of(
-                              context,
-                            ).pushNamed('/profile', arguments: uid);
-                          },
-                    child: Text(
-                      fullName.isNotEmpty
-                          ? fullName
-                          : username.isNotEmpty
-                          ? UsernameRules.at(username)
-                          : context.tr('Nubify User'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-
-                  subtitle: Text(
-                    message,
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-
-                  trailing: createdAt == null
-                      ? null
-                      : Text(
-                          _activityTimeAgo(createdAt.toDate()),
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 10,
-                          ),
-                        ),
                 );
               },
             );
@@ -5665,4 +5525,33 @@ String _activityTimeAgo(DateTime date) {
   }
 
   return '${difference.inDays}d ago';
+}
+
+//===================================================
+// SHARE ICON
+//
+// A paper plane tilted slightly upward, like Instagram's
+// share button. Used by the viewer, the owner and in
+// Story Activity.
+//===================================================
+
+class StoryShareIcon extends StatelessWidget {
+  const StoryShareIcon({super.key, this.size = 29, this.color = Colors.white});
+
+  final double size;
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.rotate(
+      // About 25 degrees up from flat.
+      angle: -0.44,
+      child: Padding(
+        // Keeps it visually centred once tilted.
+        padding: EdgeInsets.only(left: size * 0.08, bottom: size * 0.04),
+        child: Icon(Icons.send_outlined, color: color, size: size),
+      ),
+    );
+  }
 }

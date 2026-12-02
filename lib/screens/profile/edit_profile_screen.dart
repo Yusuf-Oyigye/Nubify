@@ -12,6 +12,7 @@ import '../../utils/faculties/faculty_catalog.dart';
 import '../../utils/common/utils.dart';
 import '../../utils/profile/username_rules.dart';
 import '../../widgets/faculties/faculty_selector.dart';
+import '../../widgets/common/dispose_when_closed.dart';
 import '../../widgets/profile/nubify_avatar.dart';
 import '../../widgets/profile/username_field.dart';
 import '../../l10n/nubify_text.dart';
@@ -473,8 +474,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       barrierDismissible: false,
 
+      // The dialog owns the three controllers and disposes them
+      // once it has fully closed (not while it is still fading out).
       builder: (BuildContext dialogContext) {
-        return StatefulBuilder(
+        return DisposeWhenClosed(
+          disposables: <ChangeNotifier>[
+            currentController,
+            newController,
+            confirmController,
+          ],
+          child: StatefulBuilder(
           builder:
               (BuildContext dialogBuilderContext, StateSetter setDialogState) {
                 //===================================================
@@ -774,19 +783,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                 );
               },
+          ),
         );
       },
     );
-
-    //===================================================
-    // DISPOSE DIALOG CONTROLLERS
-    //===================================================
-
-    currentController.dispose();
-
-    newController.dispose();
-
-    confirmController.dispose();
   }
 
   //===================================================

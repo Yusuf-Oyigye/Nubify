@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/marketplace/marketplace_admin_service.dart';
 import '../../utils/marketplace/marketplace_theme.dart';
+import '../../widgets/common/dispose_when_closed.dart';
 import '../../l10n/nubify_text.dart';
 
 //===================================================
@@ -202,7 +203,11 @@ class _ReportCardState extends State<_ReportCard> {
     final TextEditingController controller = TextEditingController();
     final String? result = await showDialog<String>(
       context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
+      // The dialog owns the controller and disposes it once it has
+      // fully closed (not while it is still fading out).
+      builder: (BuildContext dialogContext) => DisposeWhenClosed(
+        disposables: <ChangeNotifier>[controller],
+        child: AlertDialog(
         title: Text(title),
         content: TextField(
           controller: controller,
@@ -230,8 +235,8 @@ class _ReportCardState extends State<_ReportCard> {
           ),
         ],
       ),
+      ),
     );
-    controller.dispose();
     return result;
   }
 

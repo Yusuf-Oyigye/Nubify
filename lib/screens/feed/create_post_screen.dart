@@ -151,9 +151,13 @@ class _CreatePostScreenState
     final controller =
     _pollOptionControllers.removeAt(index);
 
-    controller.dispose();
-
     setState(() {});
+
+    // Dispose only after this frame has removed its text
+    // field; disposing first breaks the field's clean-up.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.dispose();
+    });
   }
 
   // ============================================================

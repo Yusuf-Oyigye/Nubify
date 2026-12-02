@@ -19,6 +19,7 @@ import '../chat/conversation_screen.dart';
 import 'create_marketplace_listing_screen.dart';
 import 'marketplace_seller_store_screen.dart';
 import '../../widgets/common/translatable_text.dart';
+import '../../widgets/common/dispose_when_closed.dart';
 import '../profile/profile_screen.dart';
 import '../../l10n/nubify_text.dart';
 
@@ -232,7 +233,11 @@ class _MarketplaceListingDetailsScreenState
     final TextEditingController explanation = TextEditingController();
     final bool? submit = await showDialog<bool>(
       context: context,
-      builder: (BuildContext dialogContext) => StatefulBuilder(
+      // The dialog owns the controller and disposes it once it has
+      // fully closed (not while it is still fading out).
+      builder: (BuildContext dialogContext) => DisposeWhenClosed(
+        disposables: <ChangeNotifier>[explanation],
+        child: StatefulBuilder(
         builder: (BuildContext context, StateSetter setDialogState) =>
             AlertDialog(
               title: Text(context.tr('Report Listing')),
@@ -296,10 +301,10 @@ class _MarketplaceListingDetailsScreenState
                 ),
               ],
             ),
+        ),
       ),
     );
     final String details = explanation.text;
-    explanation.dispose();
     if (submit != true) {
       return;
     }

@@ -17,6 +17,7 @@ import '../../widgets/stories/draggable_story_tags.dart';
 import '../../widgets/stories/story_link_preview_overlay.dart';
 import '../../widgets/stories/story_drawing_canvas.dart';
 import '../../widgets/chat/nubify_chat_style.dart';
+import '../../widgets/common/dispose_when_closed.dart';
 import '../../l10n/nubify_text.dart';
 
 //===================================================
@@ -2556,9 +2557,13 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
       index,
     );
 
-    controller.dispose();
-
     setState(() {});
+
+    // Dispose only after this frame has removed its text
+    // field; disposing first breaks the field's clean-up.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.dispose();
+    });
   }
 
   //===================================================
@@ -2880,8 +2885,11 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
       isScrollControlled: true,
       backgroundColor: _Studio.sheet,
       showDragHandle: true,
-      builder: (BuildContext sheetContext) {
-        return StatefulBuilder(
+      // The sheet owns the text box's controller: it is
+      // disposed only once the sheet has fully closed.
+      builder: (BuildContext sheetContext) => DisposeWhenClosed(
+        disposables: <ChangeNotifier>[controller],
+        child: StatefulBuilder(
           builder:
               (
                 BuildContext context,
@@ -3006,7 +3014,9 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
                                 });
                               },
                               icon: const Icon(Icons.check_rounded),
-                              label: Text(context.tr('Add to story'),
+                              // Puts the text on the canvas; the
+                              // story is only posted with Share.
+                              label: Text(context.tr('Done'),
                                 style: TextStyle(fontWeight: FontWeight.w800),
                               ),
                             ),
@@ -3017,11 +3027,12 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
                   ),
                 );
               },
-        );
-      },
+        ),
+      ),
     );
 
-    controller.dispose();
+    // No controller.dispose() here: the sheet is still
+    // closing (see DisposeWhenClosed above).
 
     if (result == null || !mounted) {
       return;

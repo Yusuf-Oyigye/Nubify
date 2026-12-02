@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../models/stories/story.dart';
 import '../../models/stories/story_drawing.dart';
+import '../chat/chat_sevice.dart';
 import '../notifications/notification_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
@@ -31,6 +32,8 @@ class StoryService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
 
   final NotificationService _notifications = NotificationService();
+
+  final ChatService _chat = ChatService();
 
   //===================================================
   // NOTIFY
@@ -825,44 +828,40 @@ class StoryService {
       return;
     }
 
-    final StoryPerson profile = await getCurrentUserProfile();
-
-    final DocumentReference<Map<String, dynamic>> replyRef = _firestore
-        .collection('stories')
-        .doc(story.storyId)
-        .collection('replies')
-        .doc();
-
-    await replyRef.set(<String, dynamic>{
-      'replyId': replyRef.id,
-
-      'storyId': story.storyId,
-
-      'storyOwnerId': story.uid,
-
-      'uid': uid,
-
-      'username': profile.username,
-
-      'fullName': profile.fullName,
-
-      'photoUrl': profile.photoUrl,
-
-      'text': clean,
-
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-
-    await _firestore.collection('stories').doc(story.storyId).update(
-      <String, dynamic>{'replyCount': FieldValue.increment(1)},
+    // Like Instagram: a reply is a private chat message to
+    // the owner, shown in their chat with the story it
+    // answers, not part of the story's activity. The chat
+    // message itself notifies the owner, so there is no
+    // separate "replied to your story" notification.
+    await _chat.sendStoryReply(
+      receiverId: story.uid,
+      storyId: story.storyId,
+      storyOwnerId: story.uid,
+      storyUsername: story.username,
+      storyType: story.type,
+      storyPreviewUrl: storyPreviewImage(story),
+      text: clean,
     );
+  }
 
-    _notify(
-      _notifications.notifyStoryReply(
-        storyOwnerId: story.uid,
-        storyId: story.storyId,
-      ),
-    );
+  /// A picture of the story for the chat card: the video's
+  /// thumbnail, or the photo (first one of a layout).
+  static String storyPreviewImage(NubifyStory story) {
+    if (story.thumbnailUrl.trim().isNotEmpty) {
+      return story.thumbnailUrl.trim();
+    }
+    if (story.type == 'video') {
+      return '';
+    }
+    if (story.mediaUrl.trim().isNotEmpty) {
+      return story.mediaUrl.trim();
+    }
+    for (final String url in story.mediaUrls) {
+      if (url.trim().isNotEmpty) {
+        return url.trim();
+      }
+    }
+    return '';
   }
 
   //===================================================
