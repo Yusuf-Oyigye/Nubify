@@ -328,10 +328,22 @@ class MarketplaceService {
       throw ArgumentError('A seller and a public store status are required.');
     }
 
-    Query<Map<String, dynamic>> query = _listings
-        .where('sellerId', isEqualTo: cleanSellerId)
-        .where('status', isEqualTo: cleanStatus)
-        .orderBy('updatedAt', descending: true);
+    // Available items: the rules only let other people list items that are
+    // available AND publicVisible, so the query must ask for both (without
+    // publicVisible every visitor got "permission denied"). Newest first,
+    // which matches the existing status + publicVisible + sellerId +
+    // createdAt index. Sold history keeps its own sellerId + status +
+    // updatedAt index.
+    Query<Map<String, dynamic>> query = cleanStatus == 'available'
+        ? _listings
+              .where('status', isEqualTo: 'available')
+              .where('publicVisible', isEqualTo: true)
+              .where('sellerId', isEqualTo: cleanSellerId)
+              .orderBy('createdAt', descending: true)
+        : _listings
+              .where('sellerId', isEqualTo: cleanSellerId)
+              .where('status', isEqualTo: cleanStatus)
+              .orderBy('updatedAt', descending: true);
     if (after != null) {
       query = query.startAfterDocument(after);
     }

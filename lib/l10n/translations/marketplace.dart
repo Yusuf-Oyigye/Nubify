@@ -279,6 +279,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Duplicate Listing': 'إعلان مكرر',
         'Buyer and seller deal directly in chat.': 'يتفق البائع والمشتري مباشرةً في الدردشة.',
         'Pay only after you receive the item.': 'ادفع فقط بعد استلام الغرض.',
+        'Couldn\'t open this shop': 'تعذّر فتح هذا المتجر',
+        'Please check your internet connection and try again.': 'يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.',
       },
       'fr': <String, String>{
         '{count} available listing': '{count} annonce disponible',
@@ -556,6 +558,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Duplicate Listing': 'Annonce en double',
         'Buyer and seller deal directly in chat.': 'L\'acheteur et le vendeur traitent directement par discussion.',
         'Pay only after you receive the item.': 'Ne payez qu\'après avoir reçu l\'article.',
+        'Couldn\'t open this shop': 'Impossible d\'ouvrir cette boutique',
+        'Please check your internet connection and try again.': 'Vérifiez votre connexion internet, puis réessayez.',
       },
       'ha': <String, String>{
         '{count} available listing': 'Talla {count} da ake da ita',
@@ -833,6 +837,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Duplicate Listing': 'Tallan da aka maimaita',
         'Buyer and seller deal directly in chat.': 'Mai saye da mai sayarwa suna ciniki kai tsaye a hira.',
         'Pay only after you receive the item.': 'Kada ka biya kuɗi sai ka karɓi kayan.',
+        'Couldn\'t open this shop': 'Ba a iya buɗe wannan shagon ba',
+        'Please check your internet connection and try again.': 'Da fatan ka duba haɗin intanet ɗinka sannan ka sake gwadawa.',
       },
       'yo': <String, String>{
         '{count} available listing': 'Ìkéde {count} tó wà',
@@ -1110,6 +1116,8 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Duplicate Listing': 'Ìkéde àtúnṣe',
         'Buyer and seller deal directly in chat.': 'Olùrà àti olùtà ń dúnàádúrà tààrà nínú ìjíròrò.',
         'Pay only after you receive the item.': 'Sanwó lẹ́yìn tí o bá ti gba ọjà náà nìkan.',
+        'Couldn\'t open this shop': 'A kò lè ṣí ilé ìtajà yìí',
+        'Please check your internet connection and try again.': 'Jọ̀wọ́ ṣàyẹ̀wò ìsopọ̀ íntánẹ́ẹ̀tì rẹ kí o sì tún gbìyànjú.',
       },
       'hi': <String, String>{
         '{count} available listing': '{count} उपलब्ध लिस्टिंग',
@@ -1387,5 +1395,7 @@ const Map<String, Map<String, String>> marketplaceTranslations =
         'Duplicate Listing': 'दोहराई गई लिस्टिंग',
         'Buyer and seller deal directly in chat.': 'खरीदार और विक्रेता सीधे चैट में सौदा करते हैं।',
         'Pay only after you receive the item.': 'सामान मिलने के बाद ही भुगतान करें।',
+        'Couldn\'t open this shop': 'यह दुकान नहीं खुल सकी',
+        'Please check your internet connection and try again.': 'कृपया अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।',
       },
     };

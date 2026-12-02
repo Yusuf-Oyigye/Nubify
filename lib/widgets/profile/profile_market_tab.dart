@@ -139,12 +139,12 @@ class _ProfileMarketTabState extends State<ProfileMarketTab>
 
     if (_listings.isEmpty) {
       return _message(
-        icon: _failed ? Icons.cloud_off_rounded : Icons.shopping_cart_outlined,
+        icon: _failed ? Icons.wifi_off_rounded : Icons.shopping_cart_outlined,
         title: _failed
-            ? context.tr('The listings could not load right now. Pull down or try again.')
+            ? context.tr("Couldn't open this shop")
             : context.tr('No items for sale yet'),
         subtitle: _failed
-            ? null
+            ? context.tr('Please check your internet connection and try again.')
             : widget.isOwner
             ? context.tr('Items you list on the Marketplace will appear here.')
             : context.tr('Items this person lists on the Marketplace will appear here.'),

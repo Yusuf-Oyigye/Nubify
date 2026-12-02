@@ -346,15 +346,17 @@ class _MarketplaceSellerStoreScreenState
         SliverFillRemaining(
           hasScrollBody: false,
           child: _StoreState(
-            icon: _loadError == null ? null : Icons.cloud_off_rounded,
-            title: _selectedStatus == 'available'
+            icon: _loadError == null ? null : Icons.wifi_off_rounded,
+            title: _loadError != null
+                ? context.tr("Couldn't open this shop")
+                : _selectedStatus == 'available'
                 ? context.tr('No available listings')
                 : context.tr('No sold listing yet'),
             message: _loadError == null
                 ? _selectedStatus == 'available'
                       ? context.tr('This seller does not have a public item or service right now.')
                       : context.tr('Items this seller marks as sold will appear here.')
-                : context.tr('The listings could not load right now. Pull down or try again.'),
+                : context.tr('Please check your internet connection and try again.'),
             actionLabel: _loadError == null ? null : context.tr('Try Again'),
             onAction: _loadError == null
                 ? null
