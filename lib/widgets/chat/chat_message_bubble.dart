@@ -7,6 +7,8 @@ import '../../models/chat/chat_message.dart';
 import 'chat_message_status.dart';
 import 'chat_voice_message.dart';
 import 'chat_link_text.dart';
+import 'chat_post_card.dart';
+import 'chat_story_card.dart';
 import 'nubify_shared_chat_card.dart';
 import '../marketplace/marketplace_brand_icon.dart';
 import 'nubify_chat_style.dart';
@@ -583,8 +585,15 @@ class ChatMessageBubble extends StatelessWidget {
     // SHARED STORY PREVIEW
     //===========================================
 
+    // The story itself (photo, or colours, text, drawing
+    // and sticker), not just a link to it.
     if (message.isStoryShare || message.isStoryReply) {
-      return NubifySharedChatCard(message: message, onTap: onOpenStory);
+      return ChatStoryCard(
+        message: message,
+        mine: mine,
+        currentUid: mine ? message.senderId : message.receiverId,
+        onTap: onOpenStory,
+      );
     }
 
     //===========================================
@@ -592,7 +601,7 @@ class ChatMessageBubble extends StatelessWidget {
     //===========================================
 
     if (message.isPost) {
-      return NubifySharedChatCard(message: message, onTap: onOpenPost);
+      return ChatPostCard(message: message, onTap: onOpenPost);
     }
 
     //===========================================

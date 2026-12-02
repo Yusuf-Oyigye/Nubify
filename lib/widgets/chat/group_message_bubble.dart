@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6,6 +7,8 @@ import '../../models/chat/chat_message.dart';
 import 'chat_voice_message.dart';
 import 'chat_link_text.dart';
 import 'nubify_chat_style.dart';
+import 'chat_post_card.dart';
+import 'chat_story_card.dart';
 import 'nubify_shared_chat_card.dart';
 import '../../l10n/nubify_text.dart';
 
@@ -329,10 +332,20 @@ class GroupMessageBubble extends StatelessWidget {
     // SHARED CONTENT IN GROUP CHATS
     //===========================================
 
-    if (message.isPost ||
-        message.isStoryShare ||
-        message.isStoryReply ||
-        message.isProduct) {
+    // Stories show the story itself.
+    if (message.isStoryShare || message.isStoryReply) {
+      return ChatStoryCard(
+        message: message,
+        mine: mine,
+        currentUid: FirebaseAuth.instance.currentUser?.uid ?? '',
+      );
+    }
+
+    if (message.isPost) {
+      return ChatPostCard(message: message);
+    }
+
+    if (message.isProduct) {
       return NubifySharedChatCard(message: message);
     }
     return ChatLinkText(
