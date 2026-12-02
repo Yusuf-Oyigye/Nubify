@@ -68,9 +68,11 @@ void main() {
     expect(find.text('THE APP'), findsOneWidget);
     expect(find.text('CAMPUS SOCIAL'), findsOneWidget);
 
-    // The whole show is 8 seconds, then the fade.
+    // Still on at 8 seconds: the whole show is 10 seconds
+    // (four photos, 2.5 seconds each), then the fade.
     await tester.pump(const Duration(milliseconds: 6500));
-    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('CAMPUS SOCIAL'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 2500));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(find.text('CAMPUS SOCIAL'), findsNothing);
@@ -78,7 +80,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('four photos, two seconds each, in order, '
+  testWidgets('four photos, 2.5 seconds each, in order, '
       'with the colour following each photo', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1;
@@ -89,7 +91,7 @@ void main() {
     // tests, so the start-anyway timer kicks in).
     await tester.pump(const Duration(milliseconds: 600));
 
-    // Middle of each photo's two seconds: only that photo,
+    // Middle of each photo's 2.5 seconds: only that photo,
     // and the panel in its colour.
     const List<Color> colours = <Color>[
       Color(0xFFF4ECDF), // sand: the NUB building
@@ -98,19 +100,19 @@ void main() {
       Color(0xFFDEEFF3), // aqua: the pools
     ];
     for (int n = 1; n <= 4; n++) {
-      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.pump(const Duration(milliseconds: 1250));
       for (int other = 1; other <= 4; other++) {
         expect(
           photo(other),
           other == n ? findsOneWidget : findsNothing,
-          reason: 'photo $other at second ${(n - 1) * 2 + 1}',
+          reason: 'photo $other at second ${(n - 1) * 2.5 + 1.25}',
         );
       }
       expect(background(tester), colours[n - 1]);
-      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.pump(const Duration(milliseconds: 1250));
 
-      // At the two-second mark the next photo is sweeping
-      // in over this one: both are on screen.
+      // At the 2.5-second mark the next photo is fading in
+      // over this one: both are on screen.
       if (n < 4) {
         expect(photo(n), findsOneWidget);
         expect(photo(n + 1), findsOneWidget);

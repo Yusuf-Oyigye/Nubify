@@ -9,16 +9,20 @@ import 'package:flutter/services.dart';
 //
 // Shown each time the app opens, on top of the app while
 // it starts underneath (so it adds no waiting):
-// - four NUB campus photos, two seconds each, changing
-//   with a soft diagonal sweep and a slow cinematic zoom,
+// - four NUB campus photos, 2.5 seconds each, changing
+//   with a gentle crossfade and a slow cinematic zoom,
 // - the sand panel changing colour to match each photo,
-// - the Nubify pyramid floating gently, with icons
+// - the Nubify pyramid floating gently, with icons slowly
 //   orbiting it like planets: chat, heart, group and cart
 //   side to side; AI, globe, microphone and graduation
 //   cap up and down,
 // - "Nubify", "Campus Social", "Powered by Digitaldoc"
 //   and a moving bar that fills across the whole show,
 // then everything fades into the app.
+//
+// Kept light to draw (the crossfade paints the photo with
+// transparency directly, no extra layers), so the orbits
+// never stutter while one photo changes to the next.
 //===================================================
 
 class NubifySplashGate extends StatefulWidget {
@@ -109,8 +113,6 @@ class _SplashPhoto {
     required this.alignment,
     required this.panel,
     required this.panelDeep,
-    required this.sweepFrom,
-    required this.sweepTo,
     required this.drift,
   });
 
@@ -122,10 +124,6 @@ class _SplashPhoto {
   /// Panel colour (top) and its deeper shade (bottom).
   final Color panel;
   final Color panelDeep;
-
-  /// Direction of the soft sweep that brings it in.
-  final Alignment sweepFrom;
-  final Alignment sweepTo;
 
   /// Slow sideways drift: 1 = to the left, -1 = right.
   final double drift;
@@ -139,8 +137,6 @@ const List<_SplashPhoto> _photos = <_SplashPhoto>[
     alignment: Alignment(-0.19, 0),
     panel: Color(0xFFF4ECDF),
     panelDeep: Color(0xFFEADCC6),
-    sweepFrom: Alignment.topLeft,
-    sweepTo: Alignment.bottomRight,
     drift: 1,
   ),
   // 2. The pyramid building and its gardens: soft sage.
@@ -149,8 +145,6 @@ const List<_SplashPhoto> _photos = <_SplashPhoto>[
     alignment: Alignment(0.26, 0),
     panel: Color(0xFFEAEEDC),
     panelDeep: Color(0xFFDCE3C9),
-    sweepFrom: Alignment.topLeft,
-    sweepTo: Alignment.bottomRight,
     drift: -1,
   ),
   // 3. Nahda University plaza: stone mist.
@@ -159,8 +153,6 @@ const List<_SplashPhoto> _photos = <_SplashPhoto>[
     alignment: Alignment(-0.07, 0),
     panel: Color(0xFFE7ECE8),
     panelDeep: Color(0xFFD5DFD9),
-    sweepFrom: Alignment.bottomCenter,
-    sweepTo: Alignment.topCenter,
     drift: 1,
   ),
   // 4. The pools from above: pale aqua.
@@ -169,8 +161,6 @@ const List<_SplashPhoto> _photos = <_SplashPhoto>[
     alignment: Alignment.center,
     panel: Color(0xFFDEEFF3),
     panelDeep: Color(0xFFC9E3EA),
-    sweepFrom: Alignment.topRight,
-    sweepTo: Alignment.bottomLeft,
     drift: -1,
   ),
 ];
@@ -203,12 +193,12 @@ class NubifySplash extends StatefulWidget {
   /// Called once the opening animation has played.
   final VoidCallback? onAppCanStart;
 
-  /// Each photo shows for two seconds.
-  static const double photoSeconds = 2;
+  /// Each photo shows for two and a half seconds.
+  static const double photoSeconds = 2.5;
 
   /// How long the splash shows before fading out
-  /// (four photos, two seconds each).
-  static const Duration showFor = Duration(seconds: 8);
+  /// (four photos, 2.5 seconds each).
+  static const Duration showFor = Duration(seconds: 10);
   static const Duration fadeOut = Duration(milliseconds: 550);
 
   @override
@@ -224,24 +214,25 @@ class _NubifySplashState extends State<NubifySplash>
   /// When the app may start loading underneath (seconds).
   static const double _appStartAt = 0.95;
 
-  /// How long each sweep from one photo to the next takes.
-  static const double _sweepSeconds = 0.8;
+  /// How long the crossfade from one photo to the next takes.
+  static const double _fadeSeconds = 1.0;
 
   late final AnimationController _timeline = AnimationController(
     vsync: this,
     duration: NubifySplash.showFor,
   );
 
-  // Endless: the side-to-side orbit and the gentle float.
+  // Endless: the side-to-side orbit (one slow, steady turn
+  // every 12 seconds) and the gentle float.
   late final AnimationController _orbit = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 7),
+    duration: const Duration(seconds: 12),
   );
 
-  // Endless: the up-and-down orbit, a little slower.
+  // Endless: the up-and-down orbit, slower still.
   late final AnimationController _orbitUpDown = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 9),
+    duration: const Duration(seconds: 15),
   );
 
   late final AnimationController _exit = AnimationController(
@@ -333,17 +324,17 @@ class _NubifySplashState extends State<NubifySplash>
     return curve.transform(t);
   }
 
-  /// How far photo [index] has swept in over the one
-  /// before it (index 1..3). Centred on its two-second mark.
-  double _sweep(int index) {
+  /// How far photo [index] has faded in over the one
+  /// before it (index 1..3). Centred on its 2.5-second mark.
+  double _fade(int index) {
     if (_calm) {
       return 0;
     }
     final double at = index * NubifySplash.photoSeconds;
     return _part(
-      at - _sweepSeconds / 2,
-      at + _sweepSeconds / 2,
-      Curves.easeInOutCubic,
+      at - _fadeSeconds / 2,
+      at + _fadeSeconds / 2,
+      Curves.easeInOutSine,
     );
   }
 
@@ -363,7 +354,7 @@ class _NubifySplashState extends State<NubifySplash>
         Color panel = _photos.first.panel;
         Color panelDeep = _photos.first.panelDeep;
         for (int i = 1; i < _photos.length; i++) {
-          final double t = _sweep(i);
+          final double t = _fade(i);
           panel = Color.lerp(panel, _photos[i].panel, t)!;
           panelDeep = Color.lerp(panelDeep, _photos[i].panelDeep, t)!;
         }
@@ -400,17 +391,21 @@ class _NubifySplashState extends State<NubifySplash>
       child: Stack(
         children: <Widget>[
           //===========================================
-          // CAMPUS PHOTOS (sweep + slow zoom)
+          // CAMPUS PHOTOS (crossfade + slow zoom)
           //===========================================
           Positioned(
             left: 0,
             right: 0,
             top: 0,
             height: photoHeight,
-            child: ClipRect(
-              child: Stack(
-                fit: StackFit.expand,
-                children: _photoLayers(),
+            // Its own layer, drawn apart from the orbits.
+            child: RepaintBoundary(
+              child: ClipRect(
+                child: Stack(
+                  key: const ValueKey<String>('splash-photos'),
+                  fit: StackFit.expand,
+                  children: _photoLayers(),
+                ),
               ),
             ),
           ),
@@ -474,7 +469,7 @@ class _NubifySplashState extends State<NubifySplash>
             right: 0,
             top: photoHeight * 0.42,
             height: photoHeight * 0.46,
-            child: _emblem(size.width),
+            child: RepaintBoundary(child: _emblem(size.width)),
           ),
 
           //===========================================
@@ -508,16 +503,16 @@ class _NubifySplashState extends State<NubifySplash>
   //===================================================
 
   /// The photos on screen right now: the current one and,
-  /// during a sweep, the next one coming in over it.
+  /// during a crossfade, the next one fading in over it.
   List<Widget> _photoLayers() {
     final List<Widget> layers = <Widget>[];
     for (int i = 0; i < _photos.length; i++) {
-      final double shown = i == 0 ? 1 : _sweep(i);
+      final double shown = i == 0 ? 1 : _fade(i);
       if (shown <= 0) {
         break;
       }
       // Fully covered by the next photo: skip it.
-      final bool covered = i + 1 < _photos.length && _sweep(i + 1) >= 1;
+      final bool covered = i + 1 < _photos.length && _fade(i + 1) >= 1;
       if (!covered) {
         layers.add(_photo(i));
       }
@@ -531,15 +526,25 @@ class _NubifySplashState extends State<NubifySplash>
 
     // Slow cinematic zoom out and drift, across the
     // photo's whole time on screen.
-    final double start = index == 0 ? 0 : at - _sweepSeconds / 2;
+    final double start = index == 0 ? 0 : at - _fadeSeconds / 2;
     final double life = _calm
         ? 0.5
-        : _part(start, at + NubifySplash.photoSeconds + 0.4, Curves.easeOutQuad);
+        : _part(
+            start,
+            at + NubifySplash.photoSeconds + _fadeSeconds / 2,
+            Curves.easeOutQuad,
+          );
     // Never below 1.04, so the drift never shows an edge.
     final double zoom = 1.14 - 0.1 * life;
     final double drift = photo.drift * (life - 0.5) * -16;
 
-    final Widget image = Transform.translate(
+    // The first photo fades in from the sand; each next one
+    // crossfades in over the one before. The image paints
+    // itself see-through (no extra layer), which keeps every
+    // frame light, so nothing stutters.
+    final double shown = index == 0 ? _part(0, 0.9) : _fade(index);
+
+    return Transform.translate(
       offset: Offset(drift, 0),
       child: Transform.scale(
         scale: zoom,
@@ -549,49 +554,9 @@ class _NubifySplashState extends State<NubifySplash>
           fit: BoxFit.cover,
           alignment: photo.alignment,
           gaplessPlayback: true,
+          opacity: shown >= 1 ? null : AlwaysStoppedAnimation<double>(shown),
         ),
       ),
-    );
-
-    if (index == 0) {
-      // The first photo fades in from the sand.
-      return Opacity(opacity: _part(0, 0.9), child: image);
-    }
-    return _softSweep(
-      image,
-      _sweep(index),
-      photo.sweepFrom,
-      photo.sweepTo,
-    );
-  }
-
-  /// Reveals [child] with a soft-edged line moving from
-  /// [from] to [to].
-  Widget _softSweep(Widget child, double t, Alignment from, Alignment to) {
-    if (t >= 1) {
-      return child;
-    }
-    const double soft = 0.35;
-    final double edge = -soft + t * (1 + soft);
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (Rect bounds) => LinearGradient(
-        begin: from,
-        end: to,
-        colors: const <Color>[
-          Color(0xFFFFFFFF),
-          Color(0xFFFFFFFF),
-          Color(0x00FFFFFF),
-          Color(0x00FFFFFF),
-        ],
-        stops: <double>[
-          0,
-          edge.clamp(0.0, 1.0),
-          (edge + soft).clamp(0.0, 1.0),
-          1,
-        ],
-      ).createShader(bounds),
-      child: child,
     );
   }
 
@@ -607,7 +572,9 @@ class _NubifySplashState extends State<NubifySplash>
 
     // Gentle float: up and down, a tiny tilt and breath.
     final double wave = _calm ? 0 : math.sin(_orbit.value * math.pi * 2 * 3);
-    final double pyramidWidth = math.min(width * 0.5, 230);
+    // About a fifth smaller than before, so it sits calmly
+    // in the photo instead of filling it.
+    final double pyramidWidth = math.min(width * 0.4, 180);
     final double pyramidHeight = pyramidWidth * 402 / 936;
 
     // A wide, flat ring tilted a little (side to side), and
@@ -709,7 +676,7 @@ class _NubifySplashState extends State<NubifySplash>
   Widget _planet(_Planet p) {
     // Far side: smaller and softer; near side: bigger.
     final double scale = 0.78 + (p.depth + 1) * 0.16;
-    final double size = 36 * scale;
+    final double size = 34 * scale;
     return Transform.translate(
       offset: p.at,
       child: Opacity(
@@ -762,7 +729,7 @@ class _NubifySplashState extends State<NubifySplash>
 
     final double tagline = _part(1.02, 1.7);
     // Fills across the whole show, one photo at a time.
-    final double bar = _part(1.3, 7.9, Curves.easeInOut);
+    final double bar = _part(1.3, 9.9, Curves.easeInOut);
     final double barWidth = math.min(width * 0.56, 260);
 
     return Column(
