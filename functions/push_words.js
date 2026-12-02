@@ -121,6 +121,17 @@ const ACTIONS = {
     yo: "{name} pín ìtàn rẹ",
     hi: "{name} ने आपकी स्टोरी शेयर की",
   },
+  gameInvite: {
+    en: "{name} invited you to a game of pool",
+    ar: ["{name} دعاك إلى لعبة بلياردو", "{name} دعتك إلى لعبة بلياردو"],
+    fr: "{name} vous invite à une partie de billard",
+    ha: [
+      "{name} ya gayyace ka wasan pool",
+      "{name} ta gayyace ka wasan pool",
+    ],
+    yo: "{name} pè ọ́ sí eré pool",
+    hi: "{name} ने आपको पूल गेम के लिए बुलाया",
+  },
 };
 
 // Chat messages that are not plain text.

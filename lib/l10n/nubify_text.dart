@@ -8,6 +8,7 @@ import 'translations/common.dart';
 import 'translations/egyptian_arabic.dart';
 import 'translations/faculties.dart';
 import 'translations/feed.dart';
+import 'translations/games.dart';
 import 'translations/huddles.dart';
 import 'translations/information.dart';
 import 'translations/marketplace.dart';
@@ -52,6 +53,7 @@ abstract final class NubifyText {
         notificationsTranslations,
         facultiesTranslations,
         egyptianArabicTranslations,
+        gamesTranslations,
       ]);
 
   static Map<String, Map<String, String>> _merge(

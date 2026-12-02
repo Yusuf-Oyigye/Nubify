@@ -2392,6 +2392,129 @@ match /calls/{callId} {
       }
     }
     //===================================================
+    // GAMES: TABLES (gameTables/{tableId})
+    //
+    // A host invites 2–5 players; each accepts (takes a
+    // seat) or declines. Public tables can be watched by
+    // anyone signed in; private ones only by the people on
+    // them (memberIds). During the game only seated players
+    // may change it.
+    //===================================================
+
+    match /gameTables/{tableId} {
+
+      allow read: if isSignedIn() &&
+          (
+            resource.data.visibility == 'public' ||
+            request.auth.uid in resource.data.memberIds
+          );
+
+      allow create: if isSignedIn() &&
+          request.resource.data.hostId == request.auth.uid &&
+          request.resource.data.players == [request.auth.uid] &&
+          request.resource.data.status == 'waiting' &&
+          request.resource.data.game in ['pool'] &&
+          request.resource.data.visibility in ['public', 'private'] &&
+          request.resource.data.seats is int &&
+          request.resource.data.seats >= 2 &&
+          request.resource.data.seats <= 5 &&
+          request.resource.data.invited is list &&
+          request.resource.data.invited.size() <=
+              request.resource.data.seats - 1 &&
+          request.auth.uid in request.resource.data.memberIds;
+
+      allow update: if isSignedIn() &&
+          request.resource.data.hostId == resource.data.hostId &&
+          (
+            // Host, before the start: invite more, start or
+            // cancel (the seated players stay the same).
+            (
+              resource.data.hostId == request.auth.uid &&
+              resource.data.status == 'waiting' &&
+              request.resource.data.status in
+                  ['waiting', 'playing', 'cancelled'] &&
+              request.resource.data.players == resource.data.players &&
+              request.resource.data.invited.size() <=
+                  resource.data.seats - 1 &&
+              changedOnly([
+                'invited', 'declined', 'memberIds', 'names', 'photos',
+                'status', 'state', 'lastShot', 'turnDeadline',
+                'startedAt', 'updatedAt'
+              ])
+            )
+
+            ||
+
+            // Invited: take a seat or say no (only yourself).
+            (
+              resource.data.status == 'waiting' &&
+              request.auth.uid in resource.data.invited &&
+              !(request.auth.uid in request.resource.data.invited) &&
+              request.resource.data.players.toSet()
+                  .difference(resource.data.players.toSet())
+                  .hasOnly([request.auth.uid]) &&
+              resource.data.players.toSet()
+                  .difference(request.resource.data.players.toSet())
+                  .size() == 0 &&
+              request.resource.data.players.size() <=
+                  resource.data.seats &&
+              changedOnly(['players', 'invited', 'declined', 'updatedAt'])
+            )
+
+            ||
+
+            // A seated player leaving before the start.
+            (
+              resource.data.status == 'waiting' &&
+              request.auth.uid in resource.data.players &&
+              request.auth.uid != resource.data.hostId &&
+              resource.data.players.toSet()
+                  .difference(request.resource.data.players.toSet())
+                  .hasOnly([request.auth.uid]) &&
+              request.resource.data.players.toSet()
+                  .difference(resource.data.players.toSet())
+                  .size() == 0 &&
+              changedOnly(['players', 'updatedAt'])
+            )
+
+            ||
+
+            // The players, during the game.
+            (
+              resource.data.status == 'playing' &&
+              request.auth.uid in resource.data.players &&
+              request.resource.data.status in ['playing', 'finished'] &&
+              changedOnly([
+                'state', 'lastShot', 'turnDeadline', 'updatedAt',
+                'status', 'winnerId', 'finishedAt', 'finalScores',
+                'emote'
+              ])
+            )
+
+            ||
+
+            // After the game: a rematch link, emojis.
+            (
+              resource.data.status == 'finished' &&
+              request.auth.uid in resource.data.players &&
+              changedOnly(['rematchTableId', 'emote'])
+            )
+          );
+
+      allow delete: if false;
+    }
+
+    //===================================================
+    // GAMES: LEADERBOARDS (gameStats/{game}_{uid})
+    // Written only by the server (functions/games.js).
+    //===================================================
+
+    match /gameStats/{statId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    //===================================================
     // STORIES
     //===================================================
 

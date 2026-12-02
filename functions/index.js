@@ -1588,3 +1588,6 @@ Object.assign(exports, require("./usernames"));
 //PHONE NOTIFICATIONS (pop-ups for notifications, chats, groups)
 Object.assign(exports, require("./push"));
 
+//GAMES (leaderboards when a game finishes)
+Object.assign(exports, require("./games"));
+

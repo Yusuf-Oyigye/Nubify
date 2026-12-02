@@ -1,0 +1,324 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../l10n/nubify_text.dart';
+import '../../models/games/game_table.dart';
+import '../../services/games/game_service.dart';
+import '../../widgets/games/games_style.dart';
+import 'games_hub_screen.dart';
+
+//===================================================
+// POOL LEADERBOARD
+//
+// Most wins first, then most points (points = your score
+// in each game + 10 for every win). All time or this week,
+// with a podium for the top three, rank tiers and win
+// streaks.
+//===================================================
+
+class GameLeaderboardScreen extends StatefulWidget {
+  const GameLeaderboardScreen({super.key, this.weekly = false});
+
+  final bool weekly;
+
+  @override
+  State<GameLeaderboardScreen> createState() => _GameLeaderboardScreenState();
+}
+
+class _GameLeaderboardScreenState extends State<GameLeaderboardScreen> {
+  final GameService _service = GameService();
+  late bool _weekly = widget.weekly;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: GamesColors.background,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(gradient: GamesColors.page),
+          child: SafeArea(
+            child: Column(
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+                  child: Row(
+                    children: <Widget>[
+                      IconButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back_rounded, color: GamesColors.ivory),
+                      ),
+                      Expanded(
+                        child: Text(
+                          context.tr('Pool Hall of Fame'),
+                          style: const TextStyle(
+                            color: GamesColors.ivory,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                  child: GameBoardSwitch(
+                    weekly: _weekly,
+                    onChanged: (bool v) => setState(() => _weekly = v),
+                  ),
+                ),
+                Expanded(
+                  child: StreamBuilder<List<GameStats>>(
+                    key: ValueKey<bool>(_weekly),
+                    stream: _service.watchLeaderboard(weekly: _weekly),
+                    builder: (BuildContext context, AsyncSnapshot<List<GameStats>> snap) {
+                      if (snap.connectionState == ConnectionState.waiting) {
+                        return const Center(
+                          child: CircularProgressIndicator(color: GamesColors.gold),
+                        );
+                      }
+                      final List<GameStats> rows = snap.data ?? const <GameStats>[];
+                      if (rows.isEmpty) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(30),
+                            child: Text(
+                              context.tr('No champions yet. Win a game to be the first.'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: GamesColors.muted, fontSize: 15),
+                            ),
+                          ),
+                        );
+                      }
+                      return ListView(
+                        padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
+                        children: <Widget>[
+                          _podium(rows.take(3).toList()),
+                          const SizedBox(height: 16),
+                          GamesPanel(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              children: <Widget>[
+                                for (int i = 0; i < rows.length; i++)
+                                  GameLeaderboardRow(
+                                    rank: i + 1,
+                                    stats: rows[i],
+                                    weekly: _weekly,
+                                    isMe: rows[i].uid == _service.currentUid,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            context.tr('Points: your score in each game, plus 10 for every win.'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: GamesColors.faint, fontSize: 12.5),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _podium(List<GameStats> top) {
+    Widget place(int rank, double height) {
+      if (rank > top.length) {
+        return const Expanded(child: SizedBox.shrink());
+      }
+      final GameStats s = top[rank - 1];
+      final Color c = GamesColors.rankColor(rank);
+      return Expanded(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: <Widget>[
+            if (rank == 1)
+              const Icon(Icons.workspace_premium_rounded, color: GamesColors.gold, size: 28),
+            GamesAvatar(
+              name: s.name,
+              photoUrl: s.photoUrl,
+              size: rank == 1 ? 68 : 56,
+              ring: c,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              s.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: GamesColors.ivory,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              context.tr('{count} wins', {'count': _weekly ? s.weekWins : s.wins}),
+              style: TextStyle(color: c, fontWeight: FontWeight.w800, fontSize: 12.5),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              height: height,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[c.withValues(alpha: 0.35), c.withValues(alpha: 0.06)],
+                ),
+                border: Border.all(color: c.withValues(alpha: 0.4)),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '$rank',
+                style: TextStyle(color: c, fontSize: 26, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 250,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[place(2, 70), place(1, 100), place(3, 54)],
+      ),
+    );
+  }
+}
+
+/// One line of the leaderboard.
+class GameLeaderboardRow extends StatelessWidget {
+  const GameLeaderboardRow({
+    super.key,
+    required this.rank,
+    required this.stats,
+    this.weekly = false,
+    this.isMe = false,
+  });
+
+  final int rank;
+  final GameStats stats;
+  final bool weekly;
+  final bool isMe;
+
+  @override
+  Widget build(BuildContext context) {
+    final int wins = weekly ? stats.weekWins : stats.wins;
+    final int points = weekly ? stats.weekPoints : stats.points;
+    final Color rankColour = GamesColors.rankColor(rank);
+
+    return Container(
+      color: isMe ? GamesColors.gold.withValues(alpha: 0.07) : null,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 30,
+            child: rank <= 3
+                ? Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: rankColour.withValues(alpha: 0.18),
+                      border: Border.all(color: rankColour),
+                    ),
+                    child: Text(
+                      '$rank',
+                      style: TextStyle(
+                        color: rankColour,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  )
+                : Text(
+                    '$rank',
+                    style: const TextStyle(
+                      color: GamesColors.muted,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 6),
+          GamesAvatar(name: stats.name, photoUrl: stats.photoUrl, size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        stats.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: GamesColors.ivory,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (stats.streak >= 2) ...<Widget>[
+                      const SizedBox(width: 6),
+                      Text(
+                        '🔥${stats.streak}',
+                        style: const TextStyle(fontSize: 12, color: GamesColors.goldSoft),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: <Widget>[
+                    Text(
+                      context.tr(stats.tier),
+                      style: TextStyle(
+                        color: GamesColors.tierColor(stats.tier),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      ' · ${context.tr('{count}% won', {'count': stats.winRate})}',
+                      style: const TextStyle(color: GamesColors.faint, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Text(
+                '$wins',
+                style: const TextStyle(
+                  color: GamesColors.ivory,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Text(
+                context.tr('{count} pts', {'count': points}),
+                style: const TextStyle(color: GamesColors.goldSoft, fontSize: 11.5),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

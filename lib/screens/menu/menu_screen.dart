@@ -17,6 +17,7 @@ import 'about_developer_screen.dart';
 import 'explore_nub_screen.dart';
 import 'nubify_support_screen.dart';
 import '../huddles/huddles_screen.dart';
+import '../games/games_hub_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../../services/notifications/push_notifications.dart';
 
@@ -893,12 +894,12 @@ class _MenuScreenState extends State<MenuScreen> {
         picture: 'assets/menu_icons/rocket_3d.png',
       ),
 
-      // Games will live here later.
+      // Pool first; more games to come.
       _MenuItem(
         'Game Hub',
         Symbols.stadia_controller_rounded,
         NubifyPalette.sapphire,
-        () => _unavailable('Games'),
+        () => _push(const GamesHubScreen()),
         picture: 'assets/menu_icons/video_game_3d.png',
       ),
 

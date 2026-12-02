@@ -3,6 +3,7 @@ import 'package:nubify/l10n/nubify_text.dart';
 import 'package:nubify/l10n/translations/chat.dart';
 import 'package:nubify/l10n/translations/egyptian_arabic.dart';
 import 'package:nubify/l10n/translations/faculties.dart';
+import 'package:nubify/l10n/translations/games.dart';
 import 'package:nubify/l10n/translations/huddles.dart';
 import 'package:nubify/l10n/translations/information.dart';
 import 'package:nubify/l10n/translations/marketplace.dart';
@@ -19,6 +20,7 @@ void main() {
       <String, Map<String, Map<String, String>>>{
         'chat': chatTranslations,
         'faculties': facultiesTranslations,
+        'games': gamesTranslations,
         'information': informationTranslations,
         'marketplace': marketplaceTranslations,
         'notifications': notificationsTranslations,

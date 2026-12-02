@@ -10,6 +10,7 @@ import '../feed/comment_screen.dart';
 import '../nubi/nubi_mindrush_screen.dart';
 import '../stories/story_viewer_screen.dart';
 import '../huddles/huddle_launcher.dart';
+import '../games/game_table_screen.dart';
 import '../../l10n/nubify_text.dart';
 
 //===================================================
@@ -249,6 +250,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     //===================================================
     // NUB HUDDLES
     //===================================================
+
+    //===================================================
+    // GAMES: an invite opens its table
+    //===================================================
+
+    if (type.startsWith('game')) {
+      final String tableId = (data['gameTableId'] ?? '').toString().trim();
+
+      if (tableId.isNotEmpty && mounted) {
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => GameTableScreen(tableId: tableId),
+          ),
+        );
+      }
+
+      return;
+    }
 
     if (type.startsWith('huddle')) {
       final String huddleId = (data['huddleId'] ?? '').toString().trim();
@@ -945,6 +965,9 @@ class _NotificationTile extends StatelessWidget {
       case 'huddleInvite':
       case 'huddleStarted':
         return Icons.graphic_eq_rounded;
+
+      case 'gameInvite':
+        return Icons.sports_esports_rounded;
       default:
         return Icons.notifications_rounded;
     }

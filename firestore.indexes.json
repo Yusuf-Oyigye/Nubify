@@ -213,7 +213,11 @@
       "collectionGroup": "players",
       "queryScope": "COLLECTION",
       "fields": [{"fieldPath":"faculty","order":"ASCENDING"},{"fieldPath":"xp","order":"DESCENDING"}]
-    }
+    },
+    {"collectionGroup":"gameTables","queryScope":"COLLECTION","fields":[{"fieldPath":"memberIds","arrayConfig":"CONTAINS"},{"fieldPath":"updatedAt","order":"DESCENDING"}]},
+    {"collectionGroup":"gameTables","queryScope":"COLLECTION","fields":[{"fieldPath":"visibility","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"updatedAt","order":"DESCENDING"}]},
+    {"collectionGroup":"gameStats","queryScope":"COLLECTION","fields":[{"fieldPath":"game","order":"ASCENDING"},{"fieldPath":"wins","order":"DESCENDING"},{"fieldPath":"points","order":"DESCENDING"}]},
+    {"collectionGroup":"gameStats","queryScope":"COLLECTION","fields":[{"fieldPath":"game","order":"ASCENDING"},{"fieldPath":"weekKey","order":"ASCENDING"},{"fieldPath":"weekWins","order":"DESCENDING"},{"fieldPath":"weekPoints","order":"DESCENDING"}]}
   ],
   "fieldOverrides": [
     {
