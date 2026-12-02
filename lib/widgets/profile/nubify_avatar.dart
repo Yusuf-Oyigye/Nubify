@@ -95,11 +95,19 @@ abstract final class NubifyAvatarColors {
 //===================================================
 
 class NubifyAvatarPainter extends CustomPainter {
-  const NubifyAvatarPainter({required this.style, required this.color});
+  const NubifyAvatarPainter({
+    required this.style,
+    required this.color,
+    this.square = false,
+  });
 
   /// One of [NubifyAvatarStyle].
   final String style;
   final Color color;
+
+  /// A rounded square (the profile screen) instead of a
+  /// circle.
+  final bool square;
 
   Color _shade(double amount) =>
       Color.lerp(color, Colors.black, amount) ?? color;
@@ -118,7 +126,11 @@ class NubifyAvatarPainter extends CustomPainter {
     final bool male = style == NubifyAvatarStyle.male;
 
     canvas.save();
-    canvas.clipPath(Path()..addOval(box));
+    canvas.clipPath(
+      square
+          ? (Path()..addRRect(RRect.fromRectAndRadius(box, Radius.circular(s * 0.28))))
+          : (Path()..addOval(box)),
+    );
 
     // Background: the faculty colour, lighter at the top.
     canvas.drawRect(
@@ -318,7 +330,9 @@ class NubifyAvatarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(NubifyAvatarPainter oldDelegate) =>
-      oldDelegate.style != style || oldDelegate.color != color;
+      oldDelegate.style != style ||
+      oldDelegate.color != color ||
+      oldDelegate.square != square;
 
   //===================================================
   // SAVE AS A PICTURE
@@ -360,7 +374,11 @@ class NubifyAvatar extends StatelessWidget {
     required this.style,
     required this.faculty,
     this.size = 120,
+    this.square = false,
   });
+
+  /// A rounded square instead of a circle.
+  final bool square;
 
   /// One of [NubifyAvatarStyle].
   final String style;
@@ -386,6 +404,7 @@ class NubifyAvatar extends StatelessWidget {
           painter: NubifyAvatarPainter(
             style: style,
             color: NubifyAvatarColors.forFaculty(faculty),
+            square: square,
           ),
         ),
       ),

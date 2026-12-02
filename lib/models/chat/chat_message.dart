@@ -39,6 +39,10 @@ class ChatMessage {
   final String productImageUrl;
   final String productPrice;
 
+  /// A game invite: the table and the game (pool modes).
+  final String gameTableId;
+  final String gameMode;
+
   final String replyToMessageId;
   final String replyToSenderId;
   final String replyToSenderName;
@@ -89,6 +93,8 @@ class ChatMessage {
     required this.productName,
     required this.productImageUrl,
     required this.productPrice,
+    this.gameTableId = '',
+    this.gameMode = '',
     required this.replyToMessageId,
     required this.replyToSenderId,
     required this.replyToSenderName,
@@ -266,6 +272,10 @@ class ChatMessage {
 
       productPrice: (data['productPrice'] ?? '').toString(),
 
+      gameTableId: (data['gameTableId'] ?? '').toString(),
+
+      gameMode: (data['gameMode'] ?? '').toString(),
+
       replyToMessageId: (data['replyToMessageId'] ?? '').toString(),
 
       replyToSenderId: (data['replyToSenderId'] ?? '').toString(),
@@ -352,6 +362,8 @@ class ChatMessage {
 
   bool get isProduct => type == 'product';
 
+  bool get isGameInvite => type == 'gameInvite';
+
   //===============================
   // DELIVERY
   //===============================
@@ -401,6 +413,9 @@ class ChatMessage {
 
       case 'product':
         return 'Shared a Marketplace product';
+
+      case 'gameInvite':
+        return 'Invited you to play pool';
 
       default:
         return text;

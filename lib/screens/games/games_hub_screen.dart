@@ -13,9 +13,13 @@ import 'game_table_screen.dart';
 //===================================================
 // GAME HUB (Menu → Game Hub)
 //
-// Pool first: create a table for 2–5, answer invites,
-// carry on your games, watch public ones live, and see who
-// tops the leaderboard (all time and this week).
+// Four tabs at the bottom:
+//   Games       your stats, invites and tables
+//   Create      a new pool table
+//   Live        open seats to join, games to watch
+//   Leaderboard the Hall of Fame
+// Every table is public (anyone can watch); up to five
+// players including the host.
 //===================================================
 
 class GamesHubScreen extends StatefulWidget {
@@ -32,7 +36,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
   late final Stream<List<GameTable>> _live = _service.watchLive();
   late final Stream<GameStats?> _myStats = _service.watchMyStats();
 
-  bool _weekly = false;
+  int _tab = 0;
 
   String get _me => _service.currentUid ?? '';
 
@@ -45,22 +49,11 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
     );
   }
 
-  Future<void> _create() async {
-    final String? id = await showCreateTableSheet(context);
-    if (id != null && mounted) {
-      _open(id);
-    }
-  }
-
-  Future<void> _answer(GameTable table, bool accept) async {
+  Future<void> _run(Future<void> Function() action, {String? openAfter}) async {
     try {
-      if (accept) {
-        await _service.accept(table);
-        if (mounted) {
-          _open(table.id);
-        }
-      } else {
-        await _service.decline(table);
+      await action();
+      if (openAfter != null && mounted) {
+        _open(openAfter);
       }
     } catch (error) {
       if (mounted) {
@@ -80,7 +73,9 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.light.copyWith(
+        systemNavigationBarColor: GamesColors.surface,
+      ),
       child: Scaffold(
         backgroundColor: GamesColors.background,
         body: DecoratedBox(
@@ -89,62 +84,138 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
             bottom: false,
             child: StreamBuilder<List<GameTable>>(
               stream: _mine,
-              builder: (BuildContext context, AsyncSnapshot<List<GameTable>> mineSnap) {
-                final List<GameTable> mine = mineSnap.data ?? const <GameTable>[];
-                final List<GameTable> invites = mine
-                    .where((GameTable t) => t.isWaiting && t.isInvited(_me))
-                    .toList();
-                final List<GameTable> ongoing = mine
-                    .where((GameTable t) => t.isOpen && t.isPlayer(_me))
-                    .toList();
-
-                return CustomScrollView(
-                  slivers: <Widget>[
-                    SliverToBoxAdapter(child: _top()),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(18, 4, 18, 40),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate(<Widget>[
-                          _poolHero(),
-                          if (invites.isNotEmpty) ...<Widget>[
-                            GamesSectionTitle(
-                              title: context.tr('Invites'),
-                              subtitle: context.tr('Accept to take your seat.'),
-                            ),
-                            for (final GameTable t in invites) _inviteCard(t),
-                          ],
-                          if (ongoing.isNotEmpty) ...<Widget>[
-                            GamesSectionTitle(title: context.tr('Your tables')),
-                            for (final GameTable t in ongoing) _tableRow(t, mine: true),
-                          ],
-                          _liveSection(),
-                          _leaderboardSection(),
-                          _comingSoon(),
-                        ]),
-                      ),
-                    ),
+              builder: (BuildContext context, AsyncSnapshot<List<GameTable>> snap) {
+                final List<GameTable> mine = snap.data ?? const <GameTable>[];
+                return IndexedStack(
+                  index: _tab,
+                  children: <Widget>[
+                    _homeTab(mine),
+                    _createTab(),
+                    _liveTab(),
+                    _leaderboardTab(),
                   ],
                 );
               },
             ),
           ),
         ),
+        bottomNavigationBar: StreamBuilder<List<GameTable>>(
+          stream: _mine,
+          builder: (BuildContext context, AsyncSnapshot<List<GameTable>> snap) {
+            final int invites = (snap.data ?? const <GameTable>[])
+                .where((GameTable t) => t.isWaiting && t.isInvited(_me))
+                .length;
+            return _bottomBar(invites);
+          },
+        ),
       ),
     );
   }
 
-  Widget _top() {
+  //===================================================
+  // BOTTOM BAR
+  //===================================================
+
+  Widget _bottomBar(int invites) {
+    Widget item(int index, IconData icon, IconData activeIcon, String label, {int badge = 0}) {
+      final bool on = _tab == index;
+      return Expanded(
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _tab = index);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: on ? GamesColors.gold.withValues(alpha: 0.16) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Icon(
+                        on ? activeIcon : icon,
+                        color: on ? GamesColors.goldSoft : GamesColors.muted,
+                        size: 24,
+                      ),
+                    ),
+                    if (badge > 0)
+                      Positioned(
+                        right: 8,
+                        top: -2,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: GamesColors.live,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$badge',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: on ? GamesColors.ivory : GamesColors.muted,
+                    fontSize: 11.5,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: GamesColors.surface,
+        border: Border(top: BorderSide(color: GamesColors.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: <Widget>[
+            item(0, Icons.sports_esports_outlined, Icons.sports_esports_rounded, context.tr('Games'), badge: invites),
+            item(1, Icons.add_circle_outline_rounded, Icons.add_circle_rounded, context.tr('Create')),
+            item(2, Icons.sensors_rounded, Icons.sensors_rounded, context.tr('Live')),
+            item(3, Icons.emoji_events_outlined, Icons.emoji_events_rounded, context.tr('Leaderboard')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _title(String text, {Widget? trailing, bool back = false}) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+      padding: EdgeInsets.fromLTRB(back ? 6 : 20, 6, 14, 6),
       child: Row(
         children: <Widget>[
-          IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_rounded, color: GamesColors.ivory),
-          ),
+          if (back)
+            IconButton(
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_rounded, color: GamesColors.ivory),
+            ),
           Expanded(
             child: Text(
-              context.tr('Game Hub'),
+              text,
               style: const TextStyle(
                 color: GamesColors.ivory,
                 fontSize: 26,
@@ -153,24 +224,51 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: context.tr('Leaderboard'),
-            onPressed: () => Navigator.push<void>(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => const GameLeaderboardScreen(),
-              ),
-            ),
-            icon: const Icon(Icons.emoji_events_outlined, color: GamesColors.gold),
-          ),
+          ?trailing,
         ],
       ),
     );
   }
 
   //===================================================
-  // POOL HERO
+  // TAB 1: GAMES (home)
   //===================================================
+
+  Widget _homeTab(List<GameTable> mine) {
+    final List<GameTable> invites = mine
+        .where((GameTable t) => t.isWaiting && t.isInvited(_me))
+        .toList();
+    final List<GameTable> ongoing = mine
+        .where((GameTable t) => t.isOpen && t.isPlayer(_me))
+        .toList();
+
+    return CustomScrollView(
+      slivers: <Widget>[
+        SliverToBoxAdapter(child: _title(context.tr('Game Hub'), back: true)),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate(<Widget>[
+              _poolHero(),
+              if (invites.isNotEmpty) ...<Widget>[
+                GamesSectionTitle(
+                  title: context.tr('Invites'),
+                  subtitle: context.tr('Accept to take your seat.'),
+                ),
+                for (final GameTable t in invites) _inviteCard(t),
+              ],
+              if (ongoing.isNotEmpty) ...<Widget>[
+                GamesSectionTitle(title: context.tr('Your tables')),
+                for (final GameTable t in ongoing)
+                  _tableRow(t, action: t.isPlaying ? context.tr('Play') : context.tr('Open')),
+              ],
+              _comingSoon(),
+            ]),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _poolHero() {
     return Container(
@@ -252,7 +350,15 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                   label: context.tr('Create a table'),
                   icon: Icons.add_rounded,
                   expand: true,
-                  onPressed: _create,
+                  onPressed: () => setState(() => _tab = 1),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GamesQuietButton(
+                  label: context.tr('Join a game'),
+                  icon: Icons.sensors_rounded,
+                  onPressed: () => setState(() => _tab = 2),
                 ),
               ),
             ],
@@ -278,11 +384,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
               value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: colour,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
+              style: TextStyle(color: colour, fontSize: 18, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 2),
             Text(
@@ -297,10 +399,6 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
       ),
     );
   }
-
-  //===================================================
-  // INVITES + TABLES
-  //===================================================
 
   Widget _inviteCard(GameTable table) {
     return Padding(
@@ -352,7 +450,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                     label: context.tr('Accept'),
                     icon: Icons.check_rounded,
                     expand: true,
-                    onPressed: () => _answer(table, true),
+                    onPressed: () => _run(() => _service.accept(table), openAfter: table.id),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -361,7 +459,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                     label: context.tr('Decline'),
                     icon: Icons.close_rounded,
                     color: GamesColors.danger,
-                    onPressed: () => _answer(table, false),
+                    onPressed: () => _run(() => _service.decline(table)),
                   ),
                 ),
               ],
@@ -372,12 +470,13 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
     );
   }
 
-  Widget _tableRow(GameTable table, {bool mine = false}) {
+  /// One table: players, game, seats and an action.
+  Widget _tableRow(GameTable table, {required String action, VoidCallback? onAction}) {
     final List<String> shown = table.players.take(4).toList();
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GamesPanel(
-        onTap: () => _open(table.id),
+        onTap: onAction ?? () => _open(table.id),
         padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
         child: Row(
           children: <Widget>[
@@ -406,9 +505,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                   Text(
                     table.players.length >= 2
                         ? table.players.take(2).map(table.nameOf).join(' vs ') +
-                              (table.players.length > 2
-                                  ? ' +${table.players.length - 2}'
-                                  : '')
+                              (table.players.length > 2 ? ' +${table.players.length - 2}' : '')
                         : table.nameOf(table.hostId),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -418,22 +515,38 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                       fontSize: 14.5,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 5),
                   Row(
                     children: <Widget>[
-                      Text(
-                        poolModeName(context, table.mode),
-                        style: const TextStyle(color: GamesColors.muted, fontSize: 12.5),
+                      Flexible(
+                        child: Text(
+                          poolModeName(context, table.mode),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: GamesColors.muted, fontSize: 12.5),
+                        ),
                       ),
                       const SizedBox(width: 8),
+                      // Seats: filled dots for players.
+                      for (int i = 0; i < table.seats; i++)
+                        Container(
+                          width: 7,
+                          height: 7,
+                          margin: const EdgeInsets.only(right: 3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i < table.players.length
+                                ? GamesColors.emerald
+                                : GamesColors.line,
+                          ),
+                        ),
+                      const SizedBox(width: 4),
                       if (table.isPlaying)
                         GamesTag(
                           label: context.tr('LIVE'),
                           color: GamesColors.live,
                           icon: Icons.circle,
-                        )
-                      else
-                        GamesTag(label: context.tr('WAITING')),
+                        ),
                     ],
                   ),
                 ],
@@ -441,9 +554,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
             ),
             const SizedBox(width: 8),
             Text(
-              mine
-                  ? (table.isPlaying ? context.tr('Play') : context.tr('Open'))
-                  : context.tr('Watch'),
+              action,
               style: const TextStyle(
                 color: GamesColors.goldSoft,
                 fontWeight: FontWeight.w800,
@@ -453,104 +564,6 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _liveSection() {
-    return StreamBuilder<List<GameTable>>(
-      stream: _live,
-      builder: (BuildContext context, AsyncSnapshot<List<GameTable>> snap) {
-        final List<GameTable> live = (snap.data ?? const <GameTable>[])
-            .where((GameTable t) => t.isPlaying && !t.isPlayer(_me))
-            .toList();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            GamesSectionTitle(
-              title: context.tr('Watch live'),
-              subtitle: context.tr('Public games happening now.'),
-            ),
-            if (live.isEmpty)
-              GamesPanel(
-                child: Row(
-                  children: <Widget>[
-                    const Icon(Icons.remove_red_eye_outlined, color: GamesColors.faint),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        context.tr('No public games right now. Start one and others can watch.'),
-                        style: const TextStyle(color: GamesColors.muted, fontSize: 13.5),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              for (final GameTable t in live) _tableRow(t),
-          ],
-        );
-      },
-    );
-  }
-
-  //===================================================
-  // LEADERBOARD PREVIEW
-  //===================================================
-
-  Widget _leaderboardSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        GamesSectionTitle(
-          title: context.tr('Leaderboard'),
-          subtitle: context.tr('Most wins, then most points.'),
-          trailing: TextButton(
-            onPressed: () => Navigator.push<void>(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => GameLeaderboardScreen(weekly: _weekly),
-              ),
-            ),
-            style: TextButton.styleFrom(foregroundColor: GamesColors.goldSoft),
-            child: Text(context.tr('See all')),
-          ),
-        ),
-        GameBoardSwitch(
-          weekly: _weekly,
-          onChanged: (bool weekly) => setState(() => _weekly = weekly),
-        ),
-        const SizedBox(height: 12),
-        GamesPanel(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: StreamBuilder<List<GameStats>>(
-            key: ValueKey<bool>(_weekly),
-            stream: _service.watchLeaderboard(weekly: _weekly),
-            builder: (BuildContext context, AsyncSnapshot<List<GameStats>> snap) {
-              final List<GameStats> rows = (snap.data ?? const <GameStats>[])
-                  .take(5)
-                  .toList();
-              if (rows.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Text(
-                    snap.connectionState == ConnectionState.waiting
-                        ? context.tr('Loading…')
-                        : context.tr('No champions yet. Win a game to be the first.'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: GamesColors.muted),
-                  ),
-                );
-              }
-              return Column(
-                children: <Widget>[
-                  for (int i = 0; i < rows.length; i++)
-                    GameLeaderboardRow(rank: i + 1, stats: rows[i], weekly: _weekly),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
     );
   }
 
@@ -598,6 +611,128 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
               ),
           ],
         ),
+      ],
+    );
+  }
+
+  //===================================================
+  // TAB 2: CREATE
+  //===================================================
+
+  Widget _createTab() {
+    return Column(
+      children: <Widget>[
+        _title(context.tr('Create')),
+        Expanded(
+          child: CreateTableForm(
+            onCreated: (String id) {
+              setState(() => _tab = 0);
+              _open(id);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  //===================================================
+  // TAB 3: LIVE
+  //===================================================
+
+  Widget _liveTab() {
+    return Column(
+      children: <Widget>[
+        _title(context.tr('Live')),
+        Expanded(
+          child: StreamBuilder<List<GameTable>>(
+            stream: _live,
+            builder: (BuildContext context, AsyncSnapshot<List<GameTable>> snap) {
+              final List<GameTable> all = snap.data ?? const <GameTable>[];
+              final List<GameTable> joinable = all
+                  .where(
+                    (GameTable t) =>
+                        t.isWaiting &&
+                        t.openToAll &&
+                        t.freeSeats > 0 &&
+                        !t.isPlayer(_me),
+                  )
+                  .toList();
+              final List<GameTable> playing = all
+                  .where((GameTable t) => t.isPlaying)
+                  .toList();
+
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 30),
+                children: <Widget>[
+                  GamesSectionTitle(
+                    title: context.tr('Open seats'),
+                    subtitle: context.tr('Take a free seat. No invite needed.'),
+                  ),
+                  if (joinable.isEmpty)
+                    _empty(
+                      Icons.event_seat_outlined,
+                      context.tr('No open seats right now. Create a table and others can join.'),
+                    )
+                  else
+                    for (final GameTable t in joinable)
+                      _tableRow(
+                        t,
+                        action: t.isInvited(_me) ? context.tr('Accept') : context.tr('Join'),
+                        onAction: () => _run(
+                          () => _service.join(t),
+                          openAfter: t.id,
+                        ),
+                      ),
+                  GamesSectionTitle(
+                    title: context.tr('Watch live'),
+                    subtitle: context.tr('Public games happening now.'),
+                  ),
+                  if (playing.isEmpty)
+                    _empty(
+                      Icons.remove_red_eye_outlined,
+                      context.tr('No public games right now. Start one and others can watch.'),
+                    )
+                  else
+                    for (final GameTable t in playing)
+                      _tableRow(
+                        t,
+                        action: t.isPlayer(_me) ? context.tr('Play') : context.tr('Watch'),
+                      ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _empty(IconData icon, String text) {
+    return GamesPanel(
+      child: Row(
+        children: <Widget>[
+          Icon(icon, color: GamesColors.faint),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(color: GamesColors.muted, fontSize: 13.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  //===================================================
+  // TAB 4: LEADERBOARD
+  //===================================================
+
+  Widget _leaderboardTab() {
+    return Column(
+      children: <Widget>[
+        _title(context.tr('Leaderboard')),
+        const Expanded(child: GameLeaderboardView()),
       ],
     );
   }
@@ -657,7 +792,7 @@ class GameBoardSwitch extends StatelessWidget {
   }
 }
 
-/// Reused by the full leaderboard.
+/// Reused text about the rules.
 String poolRulesLine(BuildContext context, String mode) => mode == PoolMode.points
     ? context.tr('Every ball scores its number. Most points wins.')
     : context.tr('Solids or stripes, then the black.');

@@ -7,6 +7,7 @@ import '../../models/chat/chat_message.dart';
 import 'chat_voice_message.dart';
 import 'chat_link_text.dart';
 import 'nubify_chat_style.dart';
+import 'chat_game_invite_card.dart';
 import 'chat_post_card.dart';
 import 'chat_story_card.dart';
 import 'nubify_shared_chat_card.dart';
@@ -331,6 +332,10 @@ class GroupMessageBubble extends StatelessWidget {
     //===========================================
     // SHARED CONTENT IN GROUP CHATS
     //===========================================
+
+    if (message.isGameInvite) {
+      return ChatGameInviteCard(message: message, mine: mine);
+    }
 
     // Stories show the story itself.
     if (message.isStoryShare || message.isStoryReply) {

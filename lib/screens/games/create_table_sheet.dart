@@ -10,11 +10,13 @@ import '../stories/story_people_picker_screen.dart';
 //===================================================
 // NEW POOL TABLE
 //
-// Game (8-Ball for 2, Points Pool for 2–5), seats, who can
-// watch (public: anyone; private: only the players), and
-// who to invite. Returns the new table's id.
+// Game (8-Ball for 2, Points Pool for 2–5 including you),
+// who can join (anyone, or only the people you invite),
+// and who to invite (optional when anyone can join).
+// Every table is public: anyone can watch.
 //===================================================
 
+/// As a sheet; returns the new table's id.
 Future<String?> showCreateTableSheet(BuildContext context) {
   return showModalBottomSheet<String>(
     context: context,
@@ -23,23 +25,41 @@ Future<String?> showCreateTableSheet(BuildContext context) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (_) => const _CreateTableSheet(),
+    builder: (BuildContext sheetContext) => SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        child: CreateTableForm(
+          showHandle: true,
+          onCreated: (String id) => Navigator.pop(sheetContext, id),
+        ),
+      ),
+    ),
   );
 }
 
-class _CreateTableSheet extends StatefulWidget {
-  const _CreateTableSheet();
+/// The form itself (also the Game Hub's Create tab).
+class CreateTableForm extends StatefulWidget {
+  const CreateTableForm({
+    super.key,
+    required this.onCreated,
+    this.showHandle = false,
+  });
+
+  final ValueChanged<String> onCreated;
+  final bool showHandle;
 
   @override
-  State<_CreateTableSheet> createState() => _CreateTableSheetState();
+  State<CreateTableForm> createState() => _CreateTableFormState();
 }
 
-class _CreateTableSheetState extends State<_CreateTableSheet> {
+class _CreateTableFormState extends State<CreateTableForm> {
   final GameService _service = GameService();
 
   String _mode = PoolMode.eightBall;
   int _seats = 2;
-  bool _public = true;
+  bool _anyone = true;
   final List<StoryPerson> _invitees = <StoryPerson>[];
   bool _creating = false;
 
@@ -48,20 +68,22 @@ class _CreateTableSheetState extends State<_CreateTableSheet> {
   void _setMode(String mode) {
     setState(() {
       _mode = mode;
-      _seats = mode == PoolMode.eightBall ? 2 : _seats.clamp(2, 5);
-      while (_invitees.length > _seats - 1) {
-        _invitees.removeLast();
-      }
+      _seats = mode == PoolMode.eightBall ? 2 : (_seats < 3 ? 4 : _seats).clamp(2, 5);
+      _trim();
     });
   }
 
   void _setSeats(int seats) {
     setState(() {
       _seats = seats.clamp(2, _maxSeats);
-      while (_invitees.length > _seats - 1) {
-        _invitees.removeLast();
-      }
+      _trim();
     });
+  }
+
+  void _trim() {
+    while (_invitees.length > _seats - 1) {
+      _invitees.removeLast();
+    }
   }
 
   Future<void> _pick() async {
@@ -85,7 +107,7 @@ class _CreateTableSheetState extends State<_CreateTableSheet> {
   }
 
   Future<void> _create() async {
-    if (_invitees.isEmpty) {
+    if (!_anyone && _invitees.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.tr('Invite at least one player.'))),
       );
@@ -96,11 +118,15 @@ class _CreateTableSheetState extends State<_CreateTableSheet> {
       final String id = await _service.createTable(
         mode: _mode,
         seats: _seats,
-        isPublic: _public,
+        openToAll: _anyone,
         invitees: _invitees,
       );
       if (mounted) {
-        Navigator.pop(context, id);
+        setState(() {
+          _creating = false;
+          _invitees.clear();
+        });
+        widget.onCreated(id);
       }
     } catch (error) {
       debugPrint('Create table error: $error');
@@ -115,73 +141,80 @@ class _CreateTableSheetState extends State<_CreateTableSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: GamesColors.line,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                context.tr('New pool table'),
-                style: const TextStyle(
-                  color: GamesColors.ivory,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              _label(context.tr('Game')),
-              Row(
-                children: <Widget>[
-                  _choice(
-                    selected: _mode == PoolMode.eightBall,
-                    title: context.tr('8-Ball Pool'),
-                    subtitle: context.tr('2 players'),
-                    onTap: () => _setMode(PoolMode.eightBall),
-                  ),
-                  const SizedBox(width: 10),
-                  _choice(
-                    selected: _mode == PoolMode.points,
-                    title: context.tr('Points Pool'),
-                    subtitle: context.tr('2 to 5 players'),
-                    onTap: () => _setMode(PoolMode.points),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-
-              _label(context.tr('Players')),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (widget.showHandle) ...<Widget>[
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
                 decoration: BoxDecoration(
-                  color: GamesColors.background.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: GamesColors.line),
+                  color: GamesColors.line,
+                  borderRadius: BorderRadius.circular(4),
                 ),
-                child: Row(
-                  children: <Widget>[
-                    IconButton(
-                      onPressed: _seats > 2 ? () => _setSeats(_seats - 1) : null,
-                      icon: const Icon(Icons.remove_rounded),
-                      color: GamesColors.ivory,
-                      disabledColor: GamesColors.faint,
-                    ),
-                    Expanded(
-                      child: Text(
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
+          Text(
+            context.tr('New pool table'),
+            style: const TextStyle(
+              color: GamesColors.ivory,
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.4,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.tr('Every table is public: anyone can watch it live.'),
+            style: const TextStyle(color: GamesColors.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 20),
+
+          _label(context.tr('Game')),
+          Row(
+            children: <Widget>[
+              _choice(
+                selected: _mode == PoolMode.eightBall,
+                title: context.tr('8-Ball Pool'),
+                subtitle: context.tr('2 players'),
+                onTap: () => _setMode(PoolMode.eightBall),
+              ),
+              const SizedBox(width: 10),
+              _choice(
+                selected: _mode == PoolMode.points,
+                title: context.tr('Points Pool'),
+                subtitle: context.tr('2 to 5 players'),
+                onTap: () => _setMode(PoolMode.points),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          _label(context.tr('Players (including you)')),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: GamesColors.background.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: GamesColors.line),
+            ),
+            child: Row(
+              children: <Widget>[
+                IconButton(
+                  onPressed: _seats > 2 ? () => _setSeats(_seats - 1) : null,
+                  icon: const Icon(Icons.remove_rounded),
+                  color: GamesColors.ivory,
+                  disabledColor: GamesColors.faint,
+                ),
+                Expanded(
+                  child: Column(
+                    children: <Widget>[
+                      Text(
                         context.tr('{count} seats', {'count': _seats}),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -190,86 +223,116 @@ class _CreateTableSheetState extends State<_CreateTableSheet> {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ),
-                    IconButton(
-                      onPressed: _seats < _maxSeats ? () => _setSeats(_seats + 1) : null,
-                      icon: const Icon(Icons.add_rounded),
-                      color: GamesColors.ivory,
-                      disabledColor: GamesColors.faint,
-                    ),
-                  ],
+                      const SizedBox(height: 5),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          for (int i = 0; i < 5; i++)
+                            Container(
+                              width: 8,
+                              height: 8,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: i < _seats
+                                    ? GamesColors.gold
+                                    : GamesColors.line,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
+                IconButton(
+                  onPressed: _seats < _maxSeats ? () => _setSeats(_seats + 1) : null,
+                  icon: const Icon(Icons.add_rounded),
+                  color: GamesColors.ivory,
+                  disabledColor: GamesColors.faint,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
 
-              _label(context.tr('Who can watch')),
-              Row(
-                children: <Widget>[
-                  _choice(
-                    selected: _public,
-                    icon: Icons.visibility_rounded,
-                    title: context.tr('Public'),
-                    subtitle: context.tr('Anyone can watch'),
-                    onTap: () => setState(() => _public = true),
-                  ),
-                  const SizedBox(width: 10),
-                  _choice(
-                    selected: !_public,
-                    icon: Icons.lock_rounded,
-                    title: context.tr('Private'),
-                    subtitle: context.tr('Only the players'),
-                    onTap: () => setState(() => _public = false),
-                  ),
-                ],
+          _label(context.tr('Who can join')),
+          Row(
+            children: <Widget>[
+              _choice(
+                selected: _anyone,
+                icon: Icons.public_rounded,
+                title: context.tr('Anyone'),
+                subtitle: context.tr('Free seats are open to all'),
+                onTap: () => setState(() => _anyone = true),
               ),
-              const SizedBox(height: 18),
-
-              _label(
-                context.tr('Invite ({count} of {max})', {
-                  'count': _invitees.length,
-                  'max': _seats - 1,
-                }),
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  for (final StoryPerson p in _invitees)
-                    InputChip(
-                      avatar: GamesAvatar(name: p.displayName, photoUrl: p.photoUrl, size: 24),
-                      label: Text(p.displayName),
-                      labelStyle: const TextStyle(color: GamesColors.ivory),
-                      backgroundColor: GamesColors.surfaceHigh,
-                      side: const BorderSide(color: GamesColors.line),
-                      deleteIconColor: GamesColors.muted,
-                      onDeleted: () => setState(() => _invitees.remove(p)),
-                    ),
-                  ActionChip(
-                    avatar: const Icon(Icons.person_add_alt_1_rounded, color: GamesColors.goldSoft, size: 18),
-                    label: Text(
-                      _invitees.isEmpty ? context.tr('Choose players') : context.tr('Change'),
-                    ),
-                    labelStyle: const TextStyle(
-                      color: GamesColors.goldSoft,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    backgroundColor: GamesColors.surfaceHigh,
-                    side: BorderSide(color: GamesColors.gold.withValues(alpha: 0.4)),
-                    onPressed: _pick,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 26),
-              GamesGoldButton(
-                label: context.tr('Create table & send invites'),
-                icon: Icons.send_rounded,
-                busy: _creating,
-                expand: true,
-                onPressed: _create,
+              const SizedBox(width: 10),
+              _choice(
+                selected: !_anyone,
+                icon: Icons.mail_outline_rounded,
+                title: context.tr('Invite only'),
+                subtitle: context.tr('Only the people you invite'),
+                onTap: () => setState(() => _anyone = false),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 18),
+
+          _label(
+            _anyone
+                ? context.tr('Invite (optional) · {count} of {max}', {
+                    'count': _invitees.length,
+                    'max': _seats - 1,
+                  })
+                : context.tr('Invite ({count} of {max})', {
+                    'count': _invitees.length,
+                    'max': _seats - 1,
+                  }),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final StoryPerson p in _invitees)
+                InputChip(
+                  avatar: GamesAvatar(name: p.displayName, photoUrl: p.photoUrl, size: 24),
+                  label: Text(p.displayName),
+                  labelStyle: const TextStyle(color: GamesColors.ivory),
+                  backgroundColor: GamesColors.surfaceHigh,
+                  side: const BorderSide(color: GamesColors.line),
+                  deleteIconColor: GamesColors.muted,
+                  onDeleted: () => setState(() => _invitees.remove(p)),
+                ),
+              ActionChip(
+                avatar: const Icon(Icons.person_add_alt_1_rounded, color: GamesColors.goldSoft, size: 18),
+                label: Text(
+                  _invitees.isEmpty ? context.tr('Choose players') : context.tr('Change'),
+                ),
+                labelStyle: const TextStyle(
+                  color: GamesColors.goldSoft,
+                  fontWeight: FontWeight.w700,
+                ),
+                backgroundColor: GamesColors.surfaceHigh,
+                side: BorderSide(color: GamesColors.gold.withValues(alpha: 0.4)),
+                onPressed: _pick,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            context.tr('Invites arrive as a notification and in their chat.'),
+            style: const TextStyle(color: GamesColors.faint, fontSize: 12),
+          ),
+          const SizedBox(height: 24),
+          GamesGoldButton(
+            label: _invitees.isEmpty
+                ? context.tr('Create table')
+                : context.tr('Create table & send invites'),
+            icon: Icons.sports_esports_rounded,
+            busy: _creating,
+            expand: true,
+            onPressed: _create,
+          ),
+        ],
       ),
     );
   }

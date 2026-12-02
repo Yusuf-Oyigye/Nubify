@@ -37,6 +37,7 @@ class GameTable {
     required this.invited,
     required this.declined,
     required this.isPublic,
+    this.openToAll = false,
     required this.status,
     required this.names,
     required this.photos,
@@ -73,6 +74,15 @@ class GameTable {
   final List<String> declined;
 
   final bool isPublic;
+
+  /// Anyone can take a free seat (no invite needed).
+  final bool openToAll;
+
+  /// Seats nobody has taken or been invited to.
+  int get freeSeats {
+    final int free = seats - players.length - invited.length;
+    return free < 0 ? 0 : free;
+  }
 
   final String status;
 
@@ -141,6 +151,7 @@ class GameTable {
       invited: strings(data['invited']),
       declined: strings(data['declined']),
       isPublic: data['visibility'] != 'private',
+      openToAll: data['open'] == true,
       status: (data['status'] ?? GameStatus.waiting).toString(),
       names: stringMap(data['names']),
       photos: stringMap(data['photos']),

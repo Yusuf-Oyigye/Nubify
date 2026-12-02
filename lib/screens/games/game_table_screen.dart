@@ -513,20 +513,21 @@ class _GameTableScreenState extends State<GameTableScreen>
                 Wrap(
                   spacing: 6,
                   children: <Widget>[
-                    if (table.isPlaying && table.isPublic)
+                    if (table.isPlaying)
                       GamesTag(
                         label: context.tr('LIVE'),
                         color: GamesColors.live,
                         icon: Icons.circle,
                       ),
-                    GamesTag(
-                      label: table.isPublic
-                          ? context.tr('PUBLIC')
-                          : context.tr('PRIVATE'),
-                      icon: table.isPublic
-                          ? Icons.visibility_rounded
-                          : Icons.lock_rounded,
-                    ),
+                    if (table.isWaiting)
+                      GamesTag(
+                        label: table.openToAll
+                            ? context.tr('OPEN TO ALL')
+                            : context.tr('INVITE ONLY'),
+                        icon: table.openToAll
+                            ? Icons.public_rounded
+                            : Icons.mail_outline_rounded,
+                      ),
                     if (!table.isPlayer(_me) && table.isPlaying)
                       GamesTag(
                         label: context.tr('WATCHING'),
@@ -593,7 +594,8 @@ class _GameTableScreenState extends State<GameTableScreen>
     final int max = PoolMode.maxPlayers(table.mode);
     final bool canStart =
         table.players.length >= min && table.players.length <= max;
-    final int free = table.seats - table.players.length - table.invited.length;
+    final int free = table.freeSeats;
+    final bool canJoin = !seated && !invited && table.openToAll && free > 0;
 
     final List<Widget> seats = <Widget>[];
     for (final String uid in table.players) {
@@ -618,7 +620,15 @@ class _GameTableScreenState extends State<GameTableScreen>
       );
     }
     for (int i = 0; i < free; i++) {
-      seats.add(_emptySeat(host ? () => _invite(table) : null));
+      seats.add(
+        _emptySeat(
+          host
+              ? () => _invite(table)
+              : canJoin
+              ? () => _run(() => _service.join(table))
+              : null,
+        ),
+      );
     }
 
     return ListView(
@@ -757,9 +767,25 @@ class _GameTableScreenState extends State<GameTableScreen>
             textAlign: TextAlign.center,
             style: const TextStyle(color: GamesColors.muted, fontSize: 14),
           )
-        else if (!invited)
+        else if (canJoin) ...<Widget>[
+          GamesGoldButton(
+            label: context.tr('Join table'),
+            icon: Icons.event_seat_rounded,
+            busy: _busy,
+            expand: true,
+            onPressed: () => _run(() => _service.join(table)),
+          ),
+          const SizedBox(height: 10),
           Text(
-            context.tr('The game has not started yet. You can watch once it does.'),
+            context.tr('This table is open to all. Take a free seat.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: GamesColors.muted, fontSize: 13),
+          ),
+        ] else if (!invited)
+          Text(
+            table.openToAll
+                ? context.tr('This table is full. You can watch once the game starts.')
+                : context.tr('This table is invite only. You can watch once the game starts.'),
             textAlign: TextAlign.center,
             style: const TextStyle(color: GamesColors.muted, fontSize: 14),
           ),

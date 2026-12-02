@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/games/game_table.dart';
 import '../../models/stories/story.dart';
+import '../chat/chat_sevice.dart';
 import 'pool/pool_engine.dart';
 import 'pool/pool_rules.dart';
 
@@ -28,7 +29,7 @@ class GameService {
   final FirebaseAuth _auth;
 
   /// Each shot must be taken within this time.
-  static const Duration turnTime = Duration(seconds: 60);
+  static const Duration turnTime = Duration(seconds: 30);
 
   CollectionReference<Map<String, dynamic>> get _tables =>
       _firestore.collection('gameTables');
@@ -150,12 +151,14 @@ class GameService {
   }
 
   /// A new table with you as host and seat 1; everyone in
-  /// [invitees] gets an invite.
+  /// [invitees] gets an invite (notification + chat). Every
+  /// table is public (anyone can watch); with [openToAll]
+  /// anyone can also take a free seat without an invite.
   Future<String> createTable({
     String game = GameIds.pool,
     required String mode,
     required int seats,
-    required bool isPublic,
+    required bool openToAll,
     required List<StoryPerson> invitees,
   }) async {
     final String uid = _uid;
@@ -178,7 +181,8 @@ class GameService {
       'invited': invited,
       'declined': <String>[],
       'memberIds': <String>[uid, ...invited],
-      'visibility': isPublic ? 'public' : 'private',
+      'visibility': 'public',
+      'open': openToAll,
       'status': GameStatus.waiting,
       'names': <String, String>{
         uid: me['name'] ?? '',
@@ -246,7 +250,19 @@ class GameService {
   }) async {
     final String uid = _uid;
     final String gameName = mode == PoolMode.points ? 'Points Pool' : '8-Ball Pool';
+    final ChatService chat = ChatService();
     for (final String receiver in receivers) {
+      // In their chat too: a card that opens the table.
+      try {
+        await chat.sendGameInvite(
+          receiverId: receiver,
+          tableId: tableId,
+          mode: mode,
+          text: 'Join my $gameName table',
+        );
+      } catch (error) {
+        debugPrint('Game invite chat error: $error');
+      }
       try {
         final DocumentReference<Map<String, dynamic>> ref = _firestore
             .collection('notifications')
@@ -293,6 +309,41 @@ class GameService {
       tx.update(_tables.doc(table.id), <String, dynamic>{
         'players': FieldValue.arrayUnion(<String>[uid]),
         'invited': FieldValue.arrayRemove(<String>[uid]),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  /// Take a free seat at a table open to anyone.
+  Future<void> join(GameTable table) async {
+    final String uid = _uid;
+    if (table.isInvited(uid)) {
+      await accept(table);
+      return;
+    }
+    final Map<String, String> me = await _me();
+    await _firestore.runTransaction((Transaction tx) async {
+      final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(
+        _tables.doc(table.id),
+      );
+      final GameTable now = GameTable.fromDoc(snap);
+      if (!now.isWaiting) {
+        throw StateError('This table has already started.');
+      }
+      if (!now.openToAll) {
+        throw StateError('This table is invite only.');
+      }
+      if (now.players.contains(uid)) {
+        return;
+      }
+      if (now.players.length + now.invited.length >= now.seats) {
+        throw StateError('This table is full.');
+      }
+      tx.update(_tables.doc(table.id), <String, dynamic>{
+        'players': FieldValue.arrayUnion(<String>[uid]),
+        'memberIds': FieldValue.arrayUnion(<String>[uid]),
+        'names.$uid': me['name'] ?? '',
+        'photos.$uid': me['photo'] ?? '',
         'updatedAt': FieldValue.serverTimestamp(),
       });
     });
@@ -488,7 +539,7 @@ class GameService {
       game: table.game,
       mode: table.mode,
       seats: table.seats,
-      isPublic: table.isPublic,
+      openToAll: false,
       invitees: others,
     );
     try {

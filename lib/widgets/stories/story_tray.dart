@@ -716,12 +716,11 @@ class _StoryTrayState extends State<StoryTray> {
               3,
             ),
             child:
+            // Full name (the @username only when there is no name).
             Text(
-              group.owner.username
-                  .trim()
-                  .isNotEmpty
-                  ? UsernameRules.at(group.owner.username)
-                  : group.owner.displayName,
+              group.owner.fullName.trim().isNotEmpty
+                  ? group.owner.fullName.trim()
+                  : UsernameRules.at(group.owner.username),
               maxLines:
               1,
               overflow:

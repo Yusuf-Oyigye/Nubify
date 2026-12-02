@@ -16,18 +16,10 @@ import 'games_hub_screen.dart';
 // streaks.
 //===================================================
 
-class GameLeaderboardScreen extends StatefulWidget {
+class GameLeaderboardScreen extends StatelessWidget {
   const GameLeaderboardScreen({super.key, this.weekly = false});
 
   final bool weekly;
-
-  @override
-  State<GameLeaderboardScreen> createState() => _GameLeaderboardScreenState();
-}
-
-class _GameLeaderboardScreenState extends State<GameLeaderboardScreen> {
-  final GameService _service = GameService();
-  late bool _weekly = widget.weekly;
 
   @override
   Widget build(BuildContext context) {
@@ -61,71 +53,96 @@ class _GameLeaderboardScreenState extends State<GameLeaderboardScreen> {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                  child: GameBoardSwitch(
-                    weekly: _weekly,
-                    onChanged: (bool v) => setState(() => _weekly = v),
-                  ),
-                ),
-                Expanded(
-                  child: StreamBuilder<List<GameStats>>(
-                    key: ValueKey<bool>(_weekly),
-                    stream: _service.watchLeaderboard(weekly: _weekly),
-                    builder: (BuildContext context, AsyncSnapshot<List<GameStats>> snap) {
-                      if (snap.connectionState == ConnectionState.waiting) {
-                        return const Center(
-                          child: CircularProgressIndicator(color: GamesColors.gold),
-                        );
-                      }
-                      final List<GameStats> rows = snap.data ?? const <GameStats>[];
-                      if (rows.isEmpty) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(30),
-                            child: Text(
-                              context.tr('No champions yet. Win a game to be the first.'),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: GamesColors.muted, fontSize: 15),
-                            ),
-                          ),
-                        );
-                      }
-                      return ListView(
-                        padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
-                        children: <Widget>[
-                          _podium(rows.take(3).toList()),
-                          const SizedBox(height: 16),
-                          GamesPanel(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Column(
-                              children: <Widget>[
-                                for (int i = 0; i < rows.length; i++)
-                                  GameLeaderboardRow(
-                                    rank: i + 1,
-                                    stats: rows[i],
-                                    weekly: _weekly,
-                                    isMe: rows[i].uid == _service.currentUid,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            context.tr('Points: your score in each game, plus 10 for every win.'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: GamesColors.faint, fontSize: 12.5),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
+                Expanded(child: GameLeaderboardView(weekly: weekly)),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The leaderboard itself: All time | This week, the
+/// podium and the list (also the Game Hub's tab).
+class GameLeaderboardView extends StatefulWidget {
+  const GameLeaderboardView({super.key, this.weekly = false});
+
+  final bool weekly;
+
+  @override
+  State<GameLeaderboardView> createState() => _GameLeaderboardViewState();
+}
+
+class _GameLeaderboardViewState extends State<GameLeaderboardView> {
+  final GameService _service = GameService();
+  late bool _weekly = widget.weekly;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: GameBoardSwitch(
+            weekly: _weekly,
+            onChanged: (bool v) => setState(() => _weekly = v),
+          ),
+        ),
+        Expanded(
+          child: StreamBuilder<List<GameStats>>(
+            key: ValueKey<bool>(_weekly),
+            stream: _service.watchLeaderboard(weekly: _weekly),
+            builder: (BuildContext context, AsyncSnapshot<List<GameStats>> snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const Center(
+                  child: CircularProgressIndicator(color: GamesColors.gold),
+                );
+              }
+              final List<GameStats> rows = snap.data ?? const <GameStats>[];
+              if (rows.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(30),
+                    child: Text(
+                      context.tr('No champions yet. Win a game to be the first.'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: GamesColors.muted, fontSize: 15),
+                    ),
+                  ),
+                );
+              }
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
+                children: <Widget>[
+                  _podium(rows.take(3).toList()),
+                  const SizedBox(height: 16),
+                  GamesPanel(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      children: <Widget>[
+                        for (int i = 0; i < rows.length; i++)
+                          GameLeaderboardRow(
+                            rank: i + 1,
+                            stats: rows[i],
+                            weekly: _weekly,
+                            isMe: rows[i].uid == _service.currentUid,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    context.tr('Points: your score in each game, plus 10 for every win.'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: GamesColors.faint, fontSize: 12.5),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

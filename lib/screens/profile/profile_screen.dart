@@ -20,6 +20,7 @@ import 'user_connections_screen.dart';
 import '../../widgets/profile/report_user_dialog.dart';
 import '../../widgets/links/universal_link_text.dart';
 import '../../widgets/common/translatable_text.dart';
+import '../../widgets/profile/nubify_avatar.dart';
 import '../../widgets/profile/nubify_profile_grid.dart';
 import '../../widgets/profile/profile_market_tab.dart';
 import '../../widgets/profile/profile_vertical_feed.dart';
@@ -332,8 +333,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   Future<void> _showFullProfilePhoto({
     required String photoUrl,
     required String displayName,
+    Widget? avatar,
   }) async {
-    if (photoUrl.trim().isEmpty) {
+    if (photoUrl.trim().isEmpty && avatar == null) {
       return;
     }
 
@@ -378,7 +380,7 @@ class _ProfileScreenState extends State<ProfileScreen>
 
                         maxScale: 5,
 
-                        child: Image.network(
+                        child: avatar ?? Image.network(
                           photoUrl,
 
                           width: double.infinity,
@@ -912,6 +914,11 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     final NubifyFaculty facultyStyle = NubifyFacultyCatalog.displayFor(faculty);
 
+    // No photo of their own: the faculty avatar, drawn here
+    // as a rounded square to match the profile shape.
+    final bool avatarPhoto = data['avatarPhoto'] == true || photoUrl.isEmpty;
+    final String avatarStyle = NubifyAvatarStyle.fromProfile(data);
+
     final String hobbies = (data['hobbies'] ?? '').toString().trim();
 
     final String favoriteQuote = (data['favoriteQuote'] ?? '')
@@ -950,13 +957,22 @@ class _ProfileScreenState extends State<ProfileScreen>
               //===================================================
 
               GestureDetector(
-                onTap: photoUrl.isEmpty
+                onTap: photoUrl.isEmpty && !avatarPhoto
                     ? null
                     : () {
                         _showFullProfilePhoto(
                           photoUrl: photoUrl,
 
                           displayName: displayName,
+
+                          avatar: avatarPhoto
+                              ? NubifyAvatar(
+                                  style: avatarStyle,
+                                  faculty: faculty,
+                                  size: 300,
+                                  square: true,
+                                )
+                              : null,
                         );
                       },
 
@@ -968,14 +984,19 @@ class _ProfileScreenState extends State<ProfileScreen>
                     width: 86,
                     height: 86,
                     color: _blue.withValues(alpha: 0.15),
-                    child: photoUrl.isNotEmpty
-                        ? Image.network(
+                    child: avatarPhoto
+                        ? NubifyAvatar(
+                            style: avatarStyle,
+                            faculty: faculty,
+                            size: 86,
+                            square: true,
+                          )
+                        : Image.network(
                             photoUrl,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) =>
                                 const Icon(Icons.person_rounded, size: 45),
-                          )
-                        : const Icon(Icons.person_rounded, size: 45),
+                          ),
                   ),
                 ),
               ),

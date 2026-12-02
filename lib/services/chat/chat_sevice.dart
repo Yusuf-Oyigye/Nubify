@@ -95,6 +95,9 @@ class ChatService {
     String fileName = '',
     int durationMs = 0,
 
+    String gameTableId = '',
+    String gameMode = '',
+
     String storyId = '',
     String storyOwnerId = '',
     String storyUsername = '',
@@ -212,6 +215,10 @@ class ChatService {
       'productImageUrl': productImageUrl,
 
       'productPrice': productPrice,
+
+      'gameTableId': gameTableId,
+
+      'gameMode': gameMode,
 
       'replyToMessageId': replyToMessageId,
 
@@ -429,6 +436,28 @@ class ChatService {
       preview: 'Sticker',
 
       text: sticker,
+    );
+  }
+
+  //===============================
+  // GAME INVITE
+  //
+  // A card in the chat that opens the pool table.
+  //===============================
+
+  Future<void> sendGameInvite({
+    required String receiverId,
+    required String tableId,
+    required String mode,
+    required String text,
+  }) async {
+    await _sendDirectMessage(
+      receiverId: receiverId,
+      type: 'gameInvite',
+      preview: '🎱 $text',
+      text: text,
+      gameTableId: tableId,
+      gameMode: mode,
     );
   }
 

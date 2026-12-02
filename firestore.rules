@@ -2463,6 +2463,39 @@ match /calls/{callId} {
 
             ||
 
+            // Anyone, at a table open to all: take a free seat
+            // (only yourself, only your own name and photo).
+            (
+              resource.data.status == 'waiting' &&
+              resource.data.get('open', false) == true &&
+              !(request.auth.uid in resource.data.players) &&
+              request.resource.data.players.toSet()
+                  .difference(resource.data.players.toSet())
+                  .hasOnly([request.auth.uid]) &&
+              resource.data.players.toSet()
+                  .difference(request.resource.data.players.toSet())
+                  .size() == 0 &&
+              request.resource.data.players.size() +
+                  request.resource.data.invited.size() <=
+                  resource.data.seats &&
+              request.resource.data.memberIds.toSet()
+                  .difference(resource.data.memberIds.toSet())
+                  .hasOnly([request.auth.uid]) &&
+              request.resource.data.get('names', {})
+                  .diff(resource.data.get('names', {}))
+                  .affectedKeys()
+                  .hasOnly([request.auth.uid]) &&
+              request.resource.data.get('photos', {})
+                  .diff(resource.data.get('photos', {}))
+                  .affectedKeys()
+                  .hasOnly([request.auth.uid]) &&
+              changedOnly([
+                'players', 'memberIds', 'names', 'photos', 'updatedAt'
+              ])
+            )
+
+            ||
+
             // A seated player leaving before the start.
             (
               resource.data.status == 'waiting' &&
