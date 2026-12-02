@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../feed/post.dart' show taggedIdsFrom;
+
 class NubuzzVideo {
   final String postId;
   final String uid;
@@ -15,6 +17,9 @@ class NubuzzVideo {
   final int shareCount;
   final int viewCount;
 
+  /// Everyone tagged in the video.
+  final List<String> taggedUserIds;
+
   const NubuzzVideo({
     required this.postId,
     required this.uid,
@@ -29,6 +34,7 @@ class NubuzzVideo {
     required this.repostCount,
     required this.shareCount,
     required this.viewCount,
+    this.taggedUserIds = const <String>[],
   });
 
   factory NubuzzVideo.fromFirestore(
@@ -136,6 +142,8 @@ class NubuzzVideo {
 
       viewCount:
       _toInt(data['viewCount']),
+
+      taggedUserIds: taggedIdsFrom(data),
     );
   }
 

@@ -20,6 +20,7 @@ import '../../screens/chat/chat_forward_screen.dart';
 import '../links/universal_link_text.dart';
 import '../common/nubify_reactions.dart';
 import '../feed/reaction_summary.dart';
+import '../feed/tagged_people.dart';
 import '../common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
 
@@ -2066,6 +2067,22 @@ class _NubuzzCardState extends State<NubuzzCard>
             ),
           ],
         ),
+
+        //============================
+        // TAGGED PEOPLE UNDER THE VIEWS
+        // (only when someone is tagged)
+        //============================
+        if (widget.video.taggedUserIds.isNotEmpty)
+          Transform.translate(
+            // Line the icon up with the eye above it.
+            offset: const Offset(-6, 0),
+            child: TaggedPeopleButton(
+              uids: widget.video.taggedUserIds,
+              color: Colors.white70,
+              iconSize: 15,
+              fontSize: 11,
+            ),
+          ),
         if (_caption.trim().isNotEmpty) ...<Widget>[
           const SizedBox(height: 9),
 

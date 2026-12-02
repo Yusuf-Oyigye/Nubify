@@ -221,6 +221,8 @@ feedTranslations = <String, Map<String, String>>{
     'Reactions': 'التفاعلات',
     '{name} and 1 other': '{name} وشخص آخر',
     '{name} and {count} others': '{name} و{count} آخرون',
+    'Tagged people': 'الأشخاص المُشار إليهم',
+    'These people are no longer on Nubify.': 'هؤلاء الأشخاص لم يعودوا على Nubify.',
   },
   'fr': <String, String>{
     'You commented on this post.': 'Vous avez commenté cette publication.',
@@ -460,6 +462,8 @@ feedTranslations = <String, Map<String, String>>{
     'Reactions': 'Réactions',
     '{name} and 1 other': '{name} et 1 autre personne',
     '{name} and {count} others': '{name} et {count} autres personnes',
+    'Tagged people': 'Personnes identifiées',
+    'These people are no longer on Nubify.': 'Ces personnes ne sont plus sur Nubify.',
   },
   'ha': <String, String>{
     'You commented on this post.': 'Ka yi sharhi a kan wannan rubutu.',
@@ -689,6 +693,8 @@ feedTranslations = <String, Map<String, String>>{
     'Reactions': 'Martani',
     '{name} and 1 other': '{name} da wani 1',
     '{name} and {count} others': '{name} da wasu {count}',
+    'Tagged people': 'Mutanen da aka yiwa alama',
+    'These people are no longer on Nubify.': 'Waɗannan mutanen ba sa kan Nubify kuma.',
   },
   'yo': <String, String>{
     'You commented on this post.': 'O sọ̀rọ̀ lórí ìfìwéránṣẹ́ yìí.',
@@ -920,6 +926,8 @@ feedTranslations = <String, Map<String, String>>{
     'Reactions': 'Àwọn ìfèsì',
     '{name} and 1 other': '{name} àti ẹnìkan míì',
     '{name} and {count} others': '{name} àti àwọn {count} míì',
+    'Tagged people': 'Àwọn ènìyàn tí a fi àmì sí',
+    'These people are no longer on Nubify.': 'Àwọn ènìyàn wọ̀nyí kò sí lórí Nubify mọ́.',
   },
   'hi': <String, String>{
     'You commented on this post.': 'आपने इस पोस्ट पर कमेंट किया।',
@@ -1143,5 +1151,7 @@ feedTranslations = <String, Map<String, String>>{
     'Reactions': 'प्रतिक्रियाएँ',
     '{name} and 1 other': '{name} और 1 अन्य',
     '{name} and {count} others': '{name} और {count} अन्य',
+    'Tagged people': 'टैग किए गए लोग',
+    'These people are no longer on Nubify.': 'ये लोग अब Nubify पर नहीं हैं।',
   },
 };

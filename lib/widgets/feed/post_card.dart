@@ -22,6 +22,7 @@ import 'post_media_carousel.dart';
 import '../../screens/chat/chat_forward_screen.dart';
 import '../common/nubify_reactions.dart';
 import 'reaction_summary.dart';
+import 'tagged_people.dart';
 import '../common/translatable_text.dart';
 import '../links/universal_link_text.dart';
 
@@ -3082,68 +3083,6 @@ class _PostCardState extends State<PostCard> {
   }
 
   //===================================================
-  // SHOW TAGGED USERS
-  //===================================================
-
-  void _showTaggedUsers() {
-    if (widget.post.taggedUsers.isEmpty) {
-      return;
-    }
-
-    showModalBottomSheet<void>(
-      context: context,
-
-      showDragHandle: true,
-
-      builder: (BuildContext sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-
-            children: <Widget>[
-              Padding(
-                padding: EdgeInsets.all(14),
-
-                child: Text(context.tr('Tagged users'),
-
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-              ),
-
-              ...widget.post.taggedUsers.map(
-                (TaggedUser user) => ListTile(
-                  leading: CircleAvatar(
-                    backgroundImage: user.photoUrl.trim().isNotEmpty
-                        ? NetworkImage(user.photoUrl)
-                        : null,
-
-                    child: user.photoUrl.trim().isEmpty
-                        ? const Icon(Icons.person)
-                        : null,
-                  ),
-
-                  title: Text('@${user.username}'),
-
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-
-                    if (user.uid.trim().isNotEmpty) {
-                      Navigator.of(
-                        context,
-                      ).pushNamed('/profile', arguments: user.uid);
-                    }
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    );
-  }
-  //===================================================
   // HOME / FEED ACTIONS
   //
   // LIKE | COMMENT | REPOST | ARROW SHARE
@@ -3245,23 +3184,6 @@ class _PostCardState extends State<PostCard> {
               count: _shareCount,
             ),
           ),
-          //===================================================
-          // SPACE BEFORE TAG ICON
-          //===================================================
-
-          const Spacer(),
-
-          //===================================================
-          // TAGGED USERS
-          // ===================================================
-          if (widget.post.taggedUsers.isNotEmpty)
-            IconButton(
-              tooltip: context.tr('Tagged users'),
-
-              onPressed: _showTaggedUsers,
-
-              icon: const Icon(Icons.person_pin_outlined, size: 25),
-            ),
         ],
       ),
     );
@@ -3352,6 +3274,14 @@ class _PostCardState extends State<PostCard> {
   //===================================================
 
   Widget _buildViews() {
+    final Color grey = Colors.grey.shade600;
+
+    // Everyone tagged in this post.
+    final List<String> tagged = <String>{
+      ...widget.post.taggedUserIds,
+      ...widget.post.taggedUsers.map((TaggedUser user) => user.uid),
+    }.map((String id) => id.trim()).where((String id) => id.isNotEmpty).toList();
+
     return Padding(
       padding: const EdgeInsets.only(left: 8, bottom: 4),
       child: Row(
@@ -3359,15 +3289,23 @@ class _PostCardState extends State<PostCard> {
           Icon(
             Icons.visibility_outlined,
             size: 16,
-            color: Colors.grey.shade600,
+            color: grey,
           ),
 
           const SizedBox(width: 4),
 
           Text(
             '$_viewCount ${_viewCount == 1 ? 'view' : 'views'}',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+            style: TextStyle(color: grey, fontSize: 12),
           ),
+
+          //===================================================
+          // TAGGED PEOPLE (only when someone is tagged)
+          //===================================================
+          if (tagged.isNotEmpty) ...<Widget>[
+            const SizedBox(width: 8),
+            TaggedPeopleButton(uids: tagged, color: grey),
+          ],
         ],
       ),
     );

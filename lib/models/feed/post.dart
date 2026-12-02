@@ -192,11 +192,7 @@ class Post {
           ? Map<String, dynamic>.from(data['poll'] as Map)
           : null,
 
-      taggedUsers: taggedData.whereType<Map>().map((
-        dynamic item,
-      ) {
-        return TaggedUser.fromMap(Map<String, dynamic>.from(item as Map));
-      }).toList(),
+      taggedUsers: _taggedUsersFrom(taggedData, data['taggedUserIds']),
 
       taggedUserIds: data['taggedUserIds'] is List
           ? List<String>.from(
@@ -511,6 +507,50 @@ class TaggedUser {
       'photoUrl': photoUrl,
     };
   }
+}
+
+//===================================================
+// WHO IS TAGGED
+//===================================================
+
+/// Everyone tagged in a post (or NUBuzz), from `taggedUserIds`
+/// and any `taggedUsers` entries that carry a uid.
+List<String> taggedIdsFrom(Map<String, dynamic> data) {
+  final Set<String> ids = <String>{};
+  final dynamic rawIds = data['taggedUserIds'];
+  if (rawIds is List) {
+    for (final dynamic id in rawIds) {
+      ids.add(id.toString().trim());
+    }
+  }
+  final dynamic rawUsers = data['taggedUsers'];
+  if (rawUsers is List) {
+    for (final dynamic user in rawUsers) {
+      if (user is Map) {
+        ids.add((user['uid'] ?? '').toString().trim());
+      }
+    }
+  }
+  ids.remove('');
+  return ids.toList();
+}
+
+/// `taggedUsers` as maps ({uid, username, photoUrl}) or as plain
+/// usernames that line up with `taggedUserIds`.
+List<TaggedUser> _taggedUsersFrom(List<dynamic> raw, dynamic rawIds) {
+  final List<String> ids = rawIds is List
+      ? rawIds.map((dynamic id) => id.toString()).toList()
+      : <String>[];
+  final List<TaggedUser> users = <TaggedUser>[];
+  for (int i = 0; i < raw.length; i++) {
+    final dynamic item = raw[i];
+    if (item is Map) {
+      users.add(TaggedUser.fromMap(Map<String, dynamic>.from(item)));
+    } else if (item is String && i < ids.length) {
+      users.add(TaggedUser(uid: ids[i], username: item, photoUrl: ''));
+    }
+  }
+  return users;
 }
 
 //===================================================

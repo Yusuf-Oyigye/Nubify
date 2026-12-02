@@ -69,7 +69,7 @@ Map<String, String> reactionsFrom(Map<String, dynamic> data) {
 // NAMES (remembered, so each person is read once)
 //===================================================
 
-class _People {
+class FeedPeople {
   static final Map<String, Future<Map<String, dynamic>>> _cache =
       <String, Future<Map<String, dynamic>>>{};
 
@@ -202,7 +202,7 @@ class ReactionSummary extends StatelessWidget {
                 child: iReacted
                     ? _line(context, context.tr('You'), others, color)
                     : FutureBuilder<Map<String, dynamic>>(
-                        future: _People.of(shownUid),
+                        future: FeedPeople.of(shownUid),
                         builder: (
                           BuildContext context,
                           AsyncSnapshot<Map<String, dynamic>> snapshot,
@@ -217,7 +217,7 @@ class ReactionSummary extends StatelessWidget {
                           }
                           return _line(
                             context,
-                            _People.name(context, data),
+                            FeedPeople.name(context, data),
                             others,
                             color,
                           );
@@ -287,7 +287,7 @@ class _ReactorsSheetState extends State<_ReactorsSheet> {
       .take(300)
       .toList();
 
-  late final Future<Map<String, Map<String, dynamic>>> _people = _People.many(
+  late final Future<Map<String, Map<String, dynamic>>> _people = FeedPeople.many(
     _uids,
   );
 
@@ -446,7 +446,7 @@ class _ReactorsSheetState extends State<_ReactorsSheet> {
         ],
       ),
       title: Text(
-        _People.name(context, data),
+        FeedPeople.name(context, data),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontWeight: FontWeight.w700),
