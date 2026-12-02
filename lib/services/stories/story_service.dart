@@ -810,7 +810,7 @@ class StoryService {
   }
 
   //===================================================
-  // REACT TO A STORY (🩵 🔥 😂 🥲 😍)
+  // REACT TO A STORY (🩵 🔥 😂 🥲 😍 🚀)
   //
   // null = take the reaction back (unlike). The like is
   // likedUserIds / likeCount as before; the emoji is saved

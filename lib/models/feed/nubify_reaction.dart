@@ -2,7 +2,7 @@
 // NUBIFY REACTION
 //
 // What a person reacted with on a post, NUBuzz video or
-// story: 🩵 🔥 😂 🥲 😍. Saved as `reactions.{uid}` (the like
+// story: 🩵 🔥 😂 🥲 😍 🚀. Saved as `reactions.{uid}` (the like
 // itself still lives in likes / likedUserIds).
 //===================================================
 
@@ -11,7 +11,8 @@ enum NubifyReaction {
   fire('fire', '🔥', 'Fire'),
   laugh('laugh', '😂', 'Haha'),
   tear('tear', '🥲', 'Touched'),
-  love('love', '😍', 'Love');
+  love('love', '😍', 'Love'),
+  rocket('rocket', '🚀', 'Rocket');
 
   const NubifyReaction(this.key, this.emoji, this.label);
 
@@ -33,7 +34,7 @@ enum NubifyReaction {
   }
 
   /// The next one for a double tap: 🩵 → 🔥 → 😂 → 🥲 → 😍
-  /// → 🩵 …
+  /// → 🚀 → 🩵 …
   NubifyReaction get next => values[(index + 1) % values.length];
 
   /// What a double tap gives when the current reaction is

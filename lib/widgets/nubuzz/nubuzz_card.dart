@@ -19,6 +19,7 @@ import '../../utils/common/nubify_time.dart';
 import '../../screens/chat/chat_forward_screen.dart';
 import '../links/universal_link_text.dart';
 import '../common/nubify_reactions.dart';
+import '../feed/reaction_summary.dart';
 import '../common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
 
@@ -89,6 +90,12 @@ class _NubuzzCardState extends State<NubuzzCard>
 
   // Reaction saves, one after another, in tap order.
   Future<void> _reactionWrites = Future<void>.value();
+
+  // Everyone who reacted (oldest first) and their reaction,
+  // for "🔥😂 oyi and 17 others".
+  List<String> _likerIds = <String>[];
+
+  Map<String, String> _reactionsMap = <String, String>{};
 
   int _pendingReactionWrites = 0;
 
@@ -198,6 +205,12 @@ class _NubuzzCardState extends State<NubuzzCard>
                       .contains(uid);
 
               _reaction = NubifyReaction.of(data, uid, liked: _isLiked);
+            }
+
+            if (!_likeActionLocked) {
+              _likerIds = likerIdsFrom(data);
+
+              _reactionsMap = reactionsFrom(data);
             }
           });
         });
@@ -496,11 +509,11 @@ class _NubuzzCardState extends State<NubuzzCard>
   }
 
   //===================================================
-  // REACTIONS (🩵 🔥 😂 🥲 😍)
+  // REACTIONS (🩵 🔥 😂 🥲 😍 🚀)
   //
   // Tap: the sky-blue heart, or take the reaction back.
   // Long-press: pick one. Double-tap the video: 🩵, then
-  // 🔥, 😂, 🥲, 😍 and round again.
+  // 🔥, 😂, 🥲, 😍, 🚀 and round again.
   //===================================================
 
   Future<void> _toggleLike() async {
@@ -576,6 +589,15 @@ class _NubuzzCardState extends State<NubuzzCard>
       } else if (!_isLiked && oldLiked && _likeCount > 0) {
         _likeCount--;
       }
+
+      // "You and … others" updates at once too.
+      _likerIds = List<String>.from(_likerIds)..remove(user.uid);
+      _reactionsMap = Map<String, String>.from(_reactionsMap)
+        ..remove(user.uid);
+      if (target != null) {
+        _likerIds.add(user.uid);
+        _reactionsMap[user.uid] = target.key;
+      }
     });
 
     // The live listener must not undo this while it saves.
@@ -640,6 +662,10 @@ class _NubuzzCardState extends State<NubuzzCard>
         _reaction = NubifyReaction.of(data, uid, liked: liked);
 
         _likeCount = _toInt(data['likeCount']);
+
+        _likerIds = likerIdsFrom(data);
+
+        _reactionsMap = reactionsFrom(data);
       });
     } catch (error) {
       debugPrint('NUBuzz like refresh error: $error');
@@ -2059,6 +2085,15 @@ class _NubuzzCardState extends State<NubuzzCard>
             ),
           ),
         ],
+
+        // "🔥😂🩵 oyi and 17 others": tap to see who reacted.
+        ReactionSummary(
+          likerIds: _likerIds,
+          reactions: _reactionsMap,
+          likeCount: _likeCount,
+          textColor: Colors.white,
+          padding: const EdgeInsets.only(top: 6),
+        ),
       ],
     );
   }
@@ -2075,7 +2110,7 @@ class _NubuzzCardState extends State<NubuzzCard>
         // LIKE
         //===================================================
 
-        // Tap: heart. Long-press: 🩵 🔥 😂 🥲 😍.
+        // Tap: heart. Long-press: 🩵 🔥 😂 🥲 😍 🚀.
         Builder(
           builder: (BuildContext anchor) => _actionButton(
             icon: Icons.favorite_border,

@@ -4,14 +4,14 @@ import 'package:nubify/widgets/common/nubify_reactions.dart';
 
 void main() {
   group('NubifyReaction', () {
-    test('double taps go 🩵 🔥 😂 🥲 😍 and round again', () {
+    test('double taps go 🩵 🔥 😂 🥲 😍 🚀 and round again', () {
       final List<String> seen = <String>[];
       NubifyReaction? current;
-      for (int i = 0; i < 6; i++) {
+      for (int i = 0; i < 7; i++) {
         current = NubifyReaction.afterDoubleTap(current);
         seen.add(current.emoji);
       }
-      expect(seen, <String>['🩵', '🔥', '😂', '🥲', '😍', '🩵']);
+      expect(seen, <String>['🩵', '🔥', '😂', '🥲', '😍', '🚀', '🩵']);
     });
 
     test('reads a person\'s reaction from post or story data', () {
@@ -53,7 +53,7 @@ void main() {
     expect(find.text('😂'), findsOneWidget);
   });
 
-  testWidgets('long-press picker: five reactions, returns the one picked', (
+  testWidgets('long-press picker: six reactions, returns the one picked', (
     WidgetTester tester,
   ) async {
     NubifyReaction? picked;
@@ -84,9 +84,9 @@ void main() {
     await tester.longPress(find.text('LIKE'));
     await tester.pumpAndSettle();
 
-    // The heart (as the sky-blue icon) and the four emoji.
+    // The heart (as the sky-blue icon) and the five emoji.
     expect(find.byIcon(Icons.favorite), findsOneWidget);
-    for (final String emoji in <String>['🔥', '😂', '🥲', '😍']) {
+    for (final String emoji in <String>['🔥', '😂', '🥲', '😍', '🚀']) {
       expect(find.text(emoji), findsOneWidget);
     }
 

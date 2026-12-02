@@ -14,9 +14,9 @@ export '../../models/feed/nubify_reaction.dart';
 // Like Facebook, on posts, NUBuzz and stories:
 // - tap the like button: the normal sky-blue heart (tap
 //   again to take it back),
-// - long-press it: pick 🩵 🔥 😂 🥲 😍,
+// - long-press it: pick 🩵 🔥 😂 🥲 😍 🚀,
 // - double-tap the post / video / story: 1st 🩵, 2nd 🔥,
-//   3rd 😂, 4th 🥲, 5th 😍, then round again.
+//   3rd 😂, 4th 🥲, 5th 😍, 6th 🚀, then round again.
 //
 // Saved as `reactions.{uid}` on the post or story (the
 // like itself still lives in likes / likedUserIds, so the
@@ -130,7 +130,7 @@ class ReactionBurst extends StatelessWidget {
 //===================================================
 // LONG-PRESS PICKER
 //
-// A small bubble with the five reactions, just above the
+// A small bubble with the six reactions, just above the
 // like button (below it when there is no room). Returns the
 // one picked, or null when dismissed.
 //===================================================
@@ -205,9 +205,15 @@ class _ReactionPickerState extends State<_ReactionPicker>
     final EdgeInsets safe = MediaQuery.paddingOf(context);
     final bool dark = Theme.of(context).brightness == Brightness.dark;
 
-    const int count = 5;
-    const double width = _item * count + _padding * 2;
-    const double height = _item + _padding * 2;
+    // Each option is 50 wide, a little less on very narrow
+    // phones so all six always fit on screen.
+    final int count = NubifyReaction.values.length;
+    final double item = math.min(
+      _item,
+      (screen.width - 16 - _padding * 2) / count,
+    );
+    final double width = item * count + _padding * 2;
+    final double height = item + _padding * 2;
 
     // Centred on the button, kept on screen.
     final double left = (widget.anchor.center.dx - width / 2).clamp(
@@ -238,7 +244,7 @@ class _ReactionPickerState extends State<_ReactionPicker>
                 builder: (BuildContext context, _) => Row(
                   children: <Widget>[
                     for (final NubifyReaction reaction in NubifyReaction.values)
-                      _option(reaction),
+                      _option(reaction, item),
                   ],
                 ),
               ),
@@ -249,7 +255,7 @@ class _ReactionPickerState extends State<_ReactionPicker>
     );
   }
 
-  Widget _option(NubifyReaction reaction) {
+  Widget _option(NubifyReaction reaction, double item) {
     // Each one pops in a moment after the one before.
     final double start = reaction.index * 0.1;
     final double t = ((_pop.value - start) / 0.6).clamp(0.0, 1.0);
@@ -267,11 +273,14 @@ class _ReactionPickerState extends State<_ReactionPicker>
         onTapCancel: () => setState(() => _pressed = null),
         onTap: () => _pick(reaction),
         child: SizedBox(
-          width: _item,
-          height: _item,
+          width: item,
+          height: item,
           child: Center(
             child: Transform.scale(
-              scale: pop * (pressed ? 1.35 : (selected ? 1.12 : 1)),
+              scale:
+                  pop *
+                  (pressed ? 1.35 : (selected ? 1.12 : 1)) *
+                  (item / _item),
               child: Container(
                 width: 42,
                 height: 42,

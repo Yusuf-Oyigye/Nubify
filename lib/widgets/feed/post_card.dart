@@ -21,6 +21,7 @@ import '../../utils/common/nubify_time.dart';
 import 'post_media_carousel.dart';
 import '../../screens/chat/chat_forward_screen.dart';
 import '../common/nubify_reactions.dart';
+import 'reaction_summary.dart';
 import '../common/translatable_text.dart';
 import '../links/universal_link_text.dart';
 
@@ -137,6 +138,12 @@ class _PostCardState extends State<PostCard> {
 
   // Reaction saves, one after another, in tap order.
   Future<void> _reactionWrites = Future<void>.value();
+
+  // Everyone who reacted (oldest first) and their reaction,
+  // for "🔥😂 oyi and 17 others".
+  List<String> _likerIds = <String>[];
+
+  Map<String, String> _reactionsMap = <String, String>{};
 
   int _pendingReactionWrites = 0;
 
@@ -369,6 +376,12 @@ class _PostCardState extends State<PostCard> {
                 liked: _isLiked,
               );
             }
+
+            if (!_likeActionLocked) {
+              _likerIds = likerIdsFrom(data);
+
+              _reactionsMap = reactionsFrom(data);
+            }
           });
         });
   }
@@ -475,11 +488,11 @@ class _PostCardState extends State<PostCard> {
   }
 
   //===================================================
-  // REACTIONS (🩵 🔥 😂 🥲 😍)
+  // REACTIONS (🩵 🔥 😂 🥲 😍 🚀)
   //
   // Tap: the sky-blue heart, or take the reaction back.
   // Long-press: pick one. Double-tap the post: 🩵, then 🔥,
-  // 😂, 🥲, 😍 and round again.
+  // 😂, 🥲, 😍, 🚀 and round again.
   //===================================================
 
   Future<void> _toggleLike() async {
@@ -555,6 +568,15 @@ class _PostCardState extends State<PostCard> {
       } else if (!_isLiked && oldLiked && _likeCount > 0) {
         _likeCount--;
       }
+
+      // "You and … others" updates at once too.
+      _likerIds = List<String>.from(_likerIds)..remove(user.uid);
+      _reactionsMap = Map<String, String>.from(_reactionsMap)
+        ..remove(user.uid);
+      if (target != null) {
+        _likerIds.add(user.uid);
+        _reactionsMap[user.uid] = target.key;
+      }
     });
 
     // The live listener must not undo this while it saves.
@@ -619,6 +641,10 @@ class _PostCardState extends State<PostCard> {
         _reaction = NubifyReaction.of(data, uid, liked: liked);
 
         _likeCount = _toInt(data['likeCount']);
+
+        _likerIds = likerIdsFrom(data);
+
+        _reactionsMap = reactionsFrom(data);
       });
     } catch (error) {
       debugPrint('Like refresh error: $error');
@@ -3128,6 +3154,23 @@ class _PostCardState extends State<PostCard> {
   //===================================================
 
   Widget _buildActions() {
+    // "🔥😂🩵 oyi and 17 others" above the buttons, for
+    // everyone; tap it to see who reacted with what.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        ReactionSummary(
+          likerIds: _likerIds,
+          reactions: _reactionsMap,
+          likeCount: _likeCount,
+        ),
+        _buildActionButtons(),
+      ],
+    );
+  }
+
+  Widget _buildActionButtons() {
     const double actionSlotWidth = 58;
 
     return Padding(
@@ -3140,7 +3183,7 @@ class _PostCardState extends State<PostCard> {
           // LIKE
           //===================================================
 
-          // Tap: heart. Long-press: 🩵 🔥 😂 🥲 😍.
+          // Tap: heart. Long-press: 🩵 🔥 😂 🥲 😍 🚀.
           SizedBox(
             width: actionSlotWidth,
             child: Builder(

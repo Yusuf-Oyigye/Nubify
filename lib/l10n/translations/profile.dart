@@ -141,6 +141,9 @@ const Map<String, Map<String, String>> profileTranslations =
         'Could not follow. Please try again.': 'تعذّرت المتابعة. حاول مرة أخرى.',
         'Start using Nubify': 'ابدأ استخدام Nubify',
         'Follow people from your campus. You can find more anytime in Menu.': 'تابع أشخاصًا من حرمك الجامعي. يمكنك العثور على المزيد في أي وقت من القائمة.',
+        'No items for sale yet': 'لا توجد منتجات للبيع بعد',
+        'Items you list on the Marketplace will appear here.': 'ستظهر هنا المنتجات التي تعرضها في السوق.',
+        'Items this person lists on the Marketplace will appear here.': 'ستظهر هنا المنتجات التي يعرضها هذا الشخص في السوق.',
       },
       'fr': <String, String>{
         'Unable to load your profile.': 'Impossible de charger votre profil.',
@@ -280,6 +283,9 @@ const Map<String, Map<String, String>> profileTranslations =
         'Could not follow. Please try again.': 'Impossible de suivre. Réessayez.',
         'Start using Nubify': 'Commencer à utiliser Nubify',
         'Follow people from your campus. You can find more anytime in Menu.': 'Suivez des personnes de votre campus. Vous en trouverez d\'autres à tout moment dans le Menu.',
+        'No items for sale yet': 'Aucun article à vendre pour le moment',
+        'Items you list on the Marketplace will appear here.': 'Les articles que vous publiez sur le Marketplace apparaîtront ici.',
+        'Items this person lists on the Marketplace will appear here.': 'Les articles que cette personne publie sur le Marketplace apparaîtront ici.',
       },
       'ha': <String, String>{
         'Unable to load your profile.': 'Ba a iya loda bayananka ba.',
@@ -419,6 +425,9 @@ const Map<String, Map<String, String>> profileTranslations =
         'Could not follow. Please try again.': 'Ba a iya bi ba. Sake gwadawa.',
         'Start using Nubify': 'Fara amfani da Nubify',
         'Follow people from your campus. You can find more anytime in Menu.': 'Bi mutane daga jami’arka. Za ka iya samun ƙari kowane lokaci a Menu.',
+        'No items for sale yet': 'Babu kayan sayarwa tukuna',
+        'Items you list on the Marketplace will appear here.': 'Kayan da ka saka a Marketplace za su bayyana a nan.',
+        'Items this person lists on the Marketplace will appear here.': 'Kayan da wannan mutumin ya saka a Marketplace za su bayyana a nan.',
       },
       'yo': <String, String>{
         'Unable to load your profile.': 'Kò ṣeé gbé profaili rẹ wá.',
@@ -558,6 +567,9 @@ const Map<String, Map<String, String>> profileTranslations =
         'Could not follow. Please try again.': 'A kò lè tẹ̀lé. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.',
         'Start using Nubify': 'Bẹ̀rẹ̀ sí lo Nubify',
         'Follow people from your campus. You can find more anytime in Menu.': 'Tẹ̀lé àwọn ènìyàn láti ilé ẹ̀kọ́ rẹ. O lè rí àwọn míì nígbàkígbà nínú Menu.',
+        'No items for sale yet': 'Kò sí ọjà fún títà síbẹ̀',
+        'Items you list on the Marketplace will appear here.': 'Àwọn ọjà tí o fi sí Marketplace yóò hàn níbí.',
+        'Items this person lists on the Marketplace will appear here.': 'Àwọn ọjà tí ẹni yìí fi sí Marketplace yóò hàn níbí.',
       },
       'hi': <String, String>{
         'Unable to load your profile.': 'आपकी प्रोफ़ाइल लोड नहीं हो सकी।',
@@ -697,5 +709,8 @@ const Map<String, Map<String, String>> profileTranslations =
         'Could not follow. Please try again.': 'फ़ॉलो नहीं हो सका। कृपया फिर से कोशिश करें।',
         'Start using Nubify': 'Nubify इस्तेमाल करना शुरू करें',
         'Follow people from your campus. You can find more anytime in Menu.': 'अपने कैंपस के लोगों को फ़ॉलो करें। आप कभी भी मेन्यू में और लोग ढूँढ सकते हैं।',
+        'No items for sale yet': 'अभी बिक्री के लिए कोई चीज़ नहीं',
+        'Items you list on the Marketplace will appear here.': 'Marketplace पर आपकी डाली गई चीज़ें यहाँ दिखेंगी।',
+        'Items this person lists on the Marketplace will appear here.': 'इस व्यक्ति की Marketplace पर डाली गई चीज़ें यहाँ दिखेंगी।',
       },
     };

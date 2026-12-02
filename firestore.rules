@@ -638,11 +638,11 @@ match /calls/{callId} {
     }
 
     //===================================================
-    // REACTIONS (🩵 🔥 😂 🥲 😍)
+    // REACTIONS (🩵 🔥 😂 🥲 😍 🚀)
     //
     // reactions.{uid} on a post or story: anyone may set or
     // remove their OWN reaction, never someone else's, and
-    // only to one of the five.
+    // only to one of the six.
     //===================================================
 
     function onlyOwnReactionChanged() {
@@ -660,7 +660,7 @@ match /calls/{callId} {
             (
               !(request.auth.uid in request.resource.data.reactions) ||
               request.resource.data.reactions[request.auth.uid] in
-                  ['heart', 'fire', 'laugh', 'tear', 'love']
+                  ['heart', 'fire', 'laugh', 'tear', 'love', 'rocket']
             )
           );
     }

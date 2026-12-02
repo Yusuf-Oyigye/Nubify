@@ -21,6 +21,7 @@ import '../../widgets/profile/report_user_dialog.dart';
 import '../../widgets/links/universal_link_text.dart';
 import '../../widgets/common/translatable_text.dart';
 import '../../widgets/profile/nubify_profile_grid.dart';
+import '../../widgets/profile/profile_market_tab.dart';
 import '../../widgets/profile/profile_vertical_feed.dart';
 import '../../l10n/nubify_text.dart';
 
@@ -182,7 +183,8 @@ class _ProfileScreenState extends State<ProfileScreen>
   void _configureProfile() {
     final String uid = _profileUid;
 
-    _tabController = TabController(length: _isOwner ? 5 : 2, vsync: this);
+    // Posts, Reposts, Market (+ Saved, Comments, Likes for you).
+    _tabController = TabController(length: _isOwner ? 6 : 3, vsync: this);
 
     if (uid.isEmpty) {
       _userStream = null;
@@ -1332,6 +1334,17 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
 
         //===================================================
+        // MARKET (their items for sale; everyone sees it)
+        //===================================================
+        Tab(
+          height: 49,
+          icon: Tooltip(
+            message: context.tr('Market'),
+            child: const Icon(Icons.shopping_cart_outlined),
+          ),
+        ),
+
+        //===================================================
         // SAVED
         //===================================================
         if (_isOwner)
@@ -1884,6 +1897,14 @@ class _ProfileScreenState extends State<ProfileScreen>
                                       ),
 
                                       _buildRepostsTab(allPosts),
+
+                                      ProfileMarketTab(
+                                        key: ValueKey<String>(
+                                          'market-$_profileUid',
+                                        ),
+                                        uid: _profileUid,
+                                        isOwner: _isOwner,
+                                      ),
 
                                       if (_isOwner) _buildSavedTab(),
 

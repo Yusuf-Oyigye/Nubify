@@ -217,6 +217,10 @@ feedTranslations = <String, Map<String, String>>{
     'Haha': 'هاها',
     'Touched': 'متأثر',
     'Love': 'أحببته',
+    'Rocket': 'صاروخ',
+    'Reactions': 'التفاعلات',
+    '{name} and 1 other': '{name} وشخص آخر',
+    '{name} and {count} others': '{name} و{count} آخرون',
   },
   'fr': <String, String>{
     'You commented on this post.': 'Vous avez commenté cette publication.',
@@ -452,6 +456,10 @@ feedTranslations = <String, Map<String, String>>{
     'Haha': 'Haha',
     'Touched': 'Ému',
     'Love': 'J’adore',
+    'Rocket': 'Fusée',
+    'Reactions': 'Réactions',
+    '{name} and 1 other': '{name} et 1 autre personne',
+    '{name} and {count} others': '{name} et {count} autres personnes',
   },
   'ha': <String, String>{
     'You commented on this post.': 'Ka yi sharhi a kan wannan rubutu.',
@@ -677,6 +685,10 @@ feedTranslations = <String, Map<String, String>>{
     'Haha': 'Haha',
     'Touched': 'Ya taɓa zuciya',
     'Love': 'Ina so',
+    'Rocket': 'Roka',
+    'Reactions': 'Martani',
+    '{name} and 1 other': '{name} da wani 1',
+    '{name} and {count} others': '{name} da wasu {count}',
   },
   'yo': <String, String>{
     'You commented on this post.': 'O sọ̀rọ̀ lórí ìfìwéránṣẹ́ yìí.',
@@ -904,6 +916,10 @@ feedTranslations = <String, Map<String, String>>{
     'Haha': 'Haha',
     'Touched': 'Ó wọ̀ mí lọ́kàn',
     'Love': 'Mo nífẹ̀ẹ́ rẹ̀',
+    'Rocket': 'Rọ́kẹ́ẹ̀tì',
+    'Reactions': 'Àwọn ìfèsì',
+    '{name} and 1 other': '{name} àti ẹnìkan míì',
+    '{name} and {count} others': '{name} àti àwọn {count} míì',
   },
   'hi': <String, String>{
     'You commented on this post.': 'आपने इस पोस्ट पर कमेंट किया।',
@@ -1123,5 +1139,9 @@ feedTranslations = <String, Map<String, String>>{
     'Haha': 'हाहा',
     'Touched': 'भावुक',
     'Love': 'बहुत पसंद',
+    'Rocket': 'रॉकेट',
+    'Reactions': 'प्रतिक्रियाएँ',
+    '{name} and 1 other': '{name} और 1 अन्य',
+    '{name} and {count} others': '{name} और {count} अन्य',
   },
 };

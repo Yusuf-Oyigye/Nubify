@@ -243,7 +243,7 @@ class LikeService {
   }
 
   //===================================================
-  // REACT TO A POST / REPOST / NUBUZZ (🩵 🔥 😂 🥲 😍)
+  // REACT TO A POST / REPOST / NUBUZZ (🩵 🔥 😂 🥲 😍 🚀)
   //
   // null = take the reaction back (unlike). The like itself
   // is likePost / unlikePost as before (so the like count,

@@ -839,11 +839,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   //===================================================
-  // REACTIONS (🩵 🔥 😂 🥲 😍)
+  // REACTIONS (🩵 🔥 😂 🥲 😍 🚀)
   //
   // Tap: the sky-blue heart, or take the reaction back.
   // Long-press: pick one. Double-tap the story: 🩵, then
-  // 🔥, 😂, 🥲, 😍 and round again. Not on your own story.
+  // 🔥, 😂, 🥲, 😍, 🚀 and round again. Not on your own story.
   //===================================================
 
   NubifyReaction? _reactionIn(NubifyStory story) {
@@ -2068,7 +2068,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
           const SizedBox(width: 10),
 
-          // Tap: heart. Long-press: 🩵 🔥 😂 🥲 😍.
+          // Tap: heart. Long-press: 🩵 🔥 😂 🥲 😍 🚀.
           Builder(
             builder: (BuildContext anchor) => GestureDetector(
             behavior: HitTestBehavior.opaque,
