@@ -5,4 +5,8 @@
 
     <!-- Nubify blue for the logo and name on notifications. -->
     <color name="nubify_notification">#1546C9</color>
+
+    <!-- Warm sand of the Nubify splash. The phone's own start screen uses it
+         (with no icon), so it blends straight into the animated splash. -->
+    <color name="splash_sand">#F4ECDF</color>
 </resources>

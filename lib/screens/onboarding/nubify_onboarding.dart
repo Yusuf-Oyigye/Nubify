@@ -90,7 +90,14 @@ class _NubifyOnboardingGateState extends State<NubifyOnboardingGate> {
 
         final DocumentSnapshot<Map<String, dynamic>>? doc = snapshot.data;
         if (doc == null || !doc.exists) {
-          return _waitedTooLong ? widget.child : const _SettingUp();
+          if (_waitedTooLong) {
+            return widget.child;
+          }
+          // "Setting up your account…" only when the server says the
+          // profile isn't there yet (a brand-new account still saving).
+          // While an existing profile is loading, just a quiet spinner.
+          final bool newAccount = doc != null && !doc.metadata.isFromCache;
+          return _SettingUp(showMessage: newAccount);
         }
 
         if (doc.data()?['onboardingDone'] == false) {
@@ -105,7 +112,10 @@ class _NubifyOnboardingGateState extends State<NubifyOnboardingGate> {
 }
 
 class _SettingUp extends StatelessWidget {
-  const _SettingUp();
+  const _SettingUp({required this.showMessage});
+
+  /// Only for a brand-new account whose profile is still saving.
+  final bool showMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -115,8 +125,10 @@ class _SettingUp extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             const CircularProgressIndicator(color: Color(0xFF29B6F6)),
-            const SizedBox(height: 16),
-            Text(context.tr('Setting up your account…')),
+            if (showMessage) ...<Widget>[
+              const SizedBox(height: 16),
+              Text(context.tr('Setting up your account…')),
+            ],
           ],
         ),
       ),
@@ -179,7 +191,7 @@ class _NubifyOnboardingFlowState extends State<NubifyOnboardingFlow> {
       future: _developer,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const _SettingUp();
+          return const _SettingUp(showMessage: true);
         }
 
         final DeveloperProfile? developer = snapshot.data;
