@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/feed/post.dart';
@@ -728,6 +729,69 @@ class ProfileService {
     } catch (error) {
       debugPrint('Avatar photo not added: $error');
     }
+  }
+
+  //===================================================
+  // COVER PHOTO
+  //
+  // The wide picture at the top of the profile. Every new
+  // cover gets its own file (so nobody sees an old cached
+  // one) and the previous file is deleted. Pass null to
+  // remove the cover. Returns the new picture's address.
+  //===================================================
+
+  Future<String> setCoverPhoto(
+    Uint8List? image, {
+    String contentType = 'image/jpeg',
+  }) async {
+    final User? authUser = _auth.currentUser;
+
+    if (authUser == null) {
+      throw Exception('Please log in again.');
+    }
+
+    final DocumentReference<Map<String, dynamic>> userRef = _firestore
+        .collection('users')
+        .doc(authUser.uid);
+
+    final String oldPath =
+        ((await userRef.get()).data()?['coverPath'] ?? '').toString().trim();
+
+    String url = '';
+    String path = '';
+
+    if (image != null) {
+      final String extension = contentType.endsWith('png')
+          ? 'png'
+          : contentType.endsWith('webp')
+          ? 'webp'
+          : 'jpg';
+
+      path =
+          'coverPics/${authUser.uid}/${DateTime.now().millisecondsSinceEpoch}.$extension';
+
+      final Reference ref = FirebaseStorage.instance.ref(path);
+
+      await ref.putData(image, SettableMetadata(contentType: contentType));
+
+      url = await ref.getDownloadURL();
+    }
+
+    await userRef.update(<String, dynamic>{
+      'coverUrl': url,
+      'coverPath': path,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    if (oldPath.isNotEmpty && oldPath != path) {
+      try {
+        await FirebaseStorage.instance.ref(oldPath).delete();
+      } catch (error) {
+        debugPrint('Old cover not deleted: $error');
+      }
+    }
+
+    return url;
   }
 
   //===================================================

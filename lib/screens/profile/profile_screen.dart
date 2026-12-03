@@ -22,6 +22,7 @@ import '../../widgets/links/universal_link_text.dart';
 import '../../widgets/common/translatable_text.dart';
 import '../../widgets/profile/nubify_avatar.dart';
 import '../../widgets/profile/nubify_profile_grid.dart';
+import '../../widgets/profile/profile_cover.dart';
 import '../../widgets/profile/profile_market_tab.dart';
 import '../../widgets/profile/profile_vertical_feed.dart';
 import '../../l10n/nubify_text.dart';
@@ -71,6 +72,21 @@ class _ProfileScreenState extends State<ProfileScreen>
   //===================================================
 
   TabController? _tabController;
+
+  //===================================================
+  // SCROLL (the header scrolls away, the tabs stay)
+  //===================================================
+
+  final ScrollController _outerScroll = ScrollController();
+
+  //===================================================
+  // COVER PHOTO UPLOAD
+  //===================================================
+
+  /// The new cover, shown while it uploads.
+  Uint8List? _pendingCover;
+
+  bool _coverBusy = false;
 
   //===================================================
   // STABLE STREAMS
@@ -324,6 +340,85 @@ class _ProfileScreenState extends State<ProfileScreen>
     Navigator.of(
       context,
     ).pushNamedAndRemoveUntil('/home', (Route<dynamic> route) => false);
+  }
+
+  //===================================================
+  // ADD / CHANGE / REMOVE THE COVER PHOTO
+  //===================================================
+
+  Future<void> _editCover({required bool hasCover}) async {
+    if (_coverBusy) {
+      return;
+    }
+
+    final String? choice = await showProfileCoverOptions(
+      context,
+      hasCover: hasCover,
+    );
+
+    if (choice == null || !mounted) {
+      return;
+    }
+
+    if (choice == 'remove') {
+      setState(() => _coverBusy = true);
+      try {
+        await _profileService.setCoverPhoto(null);
+        if (mounted) {
+          _showMessage(context.tr('Cover photo removed.'));
+        }
+      } catch (error) {
+        debugPrint('Cover remove error: $error');
+        if (mounted) {
+          _showMessage(context.tr("Couldn't update your cover photo. Please try again."));
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _coverBusy = false);
+        }
+      }
+      return;
+    }
+
+    final PickedCover? picked = await pickCoverImage();
+
+    if (picked == null || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _pendingCover = picked.bytes;
+      _coverBusy = true;
+    });
+
+    try {
+      final String url = await _profileService.setCoverPhoto(
+        picked.bytes,
+        contentType: picked.contentType,
+      );
+
+      // Load the uploaded picture before swapping it in, so the
+      // cover never flashes.
+      if (mounted && url.isNotEmpty) {
+        await precacheImage(NetworkImage(url), context);
+      }
+
+      if (mounted) {
+        _showMessage(context.tr('Cover photo updated.'));
+      }
+    } catch (error) {
+      debugPrint('Cover upload error: $error');
+      if (mounted) {
+        _showMessage(context.tr("Couldn't update your cover photo. Please try again."));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _pendingCover = null;
+          _coverBusy = false;
+        });
+      }
+    }
   }
 
   //===================================================
@@ -901,14 +996,42 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   //===================================================
   // PROFILE HEADER
+  //
+  // The cover photo runs across the top (under the status
+  // bar), the profile photo rests on its bottom edge with
+  // the numbers beside it, then name, details and buttons.
+  // It all scrolls away; the tabs stay under the top bar.
   //===================================================
 
-  Widget _buildProfileHeader(Map<String, dynamic> data) {
+  // Cover height below the status bar.
+  static const double _coverBody = 150;
+
+  static const double _avatarSize = 96;
+
+  // How far the profile photo hangs below the cover.
+  static const double _avatarDrop = 50;
+
+  double _coverHeight(BuildContext context) =>
+      MediaQuery.paddingOf(context).top + _coverBody;
+
+  String _displayName(Map<String, dynamic> data) {
     final String fullName = (data['fullName'] ?? '').toString().trim();
 
     final String username = (data['username'] ?? '').toString().trim();
 
+    return fullName.isNotEmpty
+        ? fullName
+        : username.isNotEmpty
+        ? username
+        : context.tr('Nubify User');
+  }
+
+  Widget _buildProfileHeader(Map<String, dynamic> data) {
+    final String username = (data['username'] ?? '').toString().trim();
+
     final String photoUrl = (data['photoUrl'] ?? '').toString().trim();
+
+    final String coverUrl = (data['coverUrl'] ?? '').toString().trim();
 
     final String faculty = (data['faculty'] ?? '').toString().trim();
 
@@ -937,124 +1060,223 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     final bool isFollowing = followers.contains(currentUid);
 
-    final String displayName = fullName.isNotEmpty
-        ? fullName
-        : username.isNotEmpty
-        ? username
-        : context.tr('Nubify User');
+    final String displayName = _displayName(data);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+    final ThemeData theme = Theme.of(context);
 
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final Color pageColor = theme.scaffoldBackgroundColor;
 
-        children: <Widget>[
-          Row(
+    final double coverHeight = _coverHeight(context);
+
+    final bool hasCover = coverUrl.isNotEmpty;
+
+    const double photoInner = _avatarSize - 8;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+
+      children: <Widget>[
+        SizedBox(
+          height: coverHeight + _avatarDrop + 8,
+
+          child: Stack(
+            clipBehavior: Clip.none,
+
             children: <Widget>[
               //===================================================
-              // PROFILE PHOTO
+              // COVER PHOTO
               //===================================================
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: coverHeight,
 
-              GestureDetector(
-                onTap: photoUrl.isEmpty && !avatarPhoto
-                    ? null
-                    : () {
-                        _showFullProfilePhoto(
-                          photoUrl: photoUrl,
+                child: GestureDetector(
+                  onTap: _pendingCover != null
+                      ? null
+                      : hasCover
+                      ? () => showProfileCoverViewer(
+                          context,
+                          image: NetworkImage(coverUrl),
+                        )
+                      : _isOwner
+                      ? () => _editCover(hasCover: false)
+                      : null,
 
-                          displayName: displayName,
-
-                          avatar: avatarPhoto
-                              ? NubifyAvatar(
-                                  style: avatarStyle,
-                                  faculty: faculty,
-                                  size: 300,
-                                  square: true,
-                                )
-                              : null,
-                        );
-                      },
-
-                // Rounded square (not a circle), same size as before.
-                child: ClipRRect(
-                  key: const ValueKey<String>('profile-photo'),
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    width: 86,
-                    height: 86,
-                    color: _blue.withValues(alpha: 0.15),
-                    child: avatarPhoto
-                        ? NubifyAvatar(
-                            style: avatarStyle,
-                            faculty: faculty,
-                            size: 86,
-                            square: true,
-                          )
-                        : Image.network(
-                            photoUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                const Icon(Icons.person_rounded, size: 45),
-                          ),
+                  child: ProfileCover(
+                    key: const ValueKey<String>('profile-cover'),
+                    coverUrl: coverUrl,
+                    pending: _pendingCover,
+                    accent: facultyStyle.color,
+                    fadeTo: pageColor,
+                    busy: _coverBusy,
                   ),
                 ),
               ),
 
-              const SizedBox(width: 16),
+              //===================================================
+              // ADD / EDIT COVER (owner only)
+              //===================================================
+              if (_isOwner)
+                Positioned(
+                  right: 14,
+                  top: coverHeight - 46,
+
+                  child: ProfileCoverEditButton(
+                    hasCover: hasCover,
+                    busy: _coverBusy,
+                    onTap: () => _editCover(hasCover: hasCover),
+                  ),
+                ),
+
+              //===================================================
+              // PROFILE PHOTO (rounded square on the cover's edge)
+              //===================================================
+              Positioned(
+                left: 16,
+                top: coverHeight + _avatarDrop - _avatarSize,
+
+                child: GestureDetector(
+                  onTap: photoUrl.isEmpty && !avatarPhoto
+                      ? null
+                      : () {
+                          _showFullProfilePhoto(
+                            photoUrl: photoUrl,
+
+                            displayName: displayName,
+
+                            avatar: avatarPhoto
+                                ? NubifyAvatar(
+                                    style: avatarStyle,
+                                    faculty: faculty,
+                                    size: 300,
+                                    square: true,
+                                  )
+                                : null,
+                          );
+                        },
+
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+
+                    decoration: BoxDecoration(
+                      color: pageColor,
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.22),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+
+                    child: ClipRRect(
+                      key: const ValueKey<String>('profile-photo'),
+                      borderRadius: BorderRadius.circular(24),
+                      child: Container(
+                        width: photoInner,
+                        height: photoInner,
+                        color: _blue.withValues(alpha: 0.15),
+                        child: avatarPhoto
+                            ? NubifyAvatar(
+                                style: avatarStyle,
+                                faculty: faculty,
+                                size: photoInner,
+                                square: true,
+                              )
+                            : Image.network(
+                                photoUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    const Icon(Icons.person_rounded, size: 45),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
 
               //===================================================
               // FOLLOWING / FOLLOWERS / LIKES RECEIVED
               //===================================================
-              Expanded(
+              Positioned(
+                left: 16 + _avatarSize + 6,
+                right: 6,
+                top: coverHeight + 4,
+                bottom: 0,
+
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-
                   children: <Widget>[
-                    _ProfileStat(
-                      value: _compactNumber(following.length),
+                    Expanded(
+                      child: _ProfileStat(
+                        value: _compactNumber(following.length),
 
-                      label: context.tr('Following'),
+                        label: context.tr('Following'),
 
-                      onTap: () {
-                        _openConnections(initialIndex: 1);
-                      },
+                        onTap: () {
+                          _openConnections(initialIndex: 1);
+                        },
+                      ),
                     ),
 
-                    _ProfileStat(
-                      value: _compactNumber(followers.length),
+                    Expanded(
+                      child: _ProfileStat(
+                        value: _compactNumber(followers.length),
 
-                      label: context.tr('Followers'),
+                        label: context.tr('Followers'),
 
-                      onTap: () {
-                        _openConnections(initialIndex: 0);
-                      },
+                        onTap: () {
+                          _openConnections(initialIndex: 0);
+                        },
+                      ),
                     ),
 
-                    StreamBuilder<int>(
-                      stream: _likesReceivedStream,
+                    Expanded(
+                      child: StreamBuilder<int>(
+                        stream: _likesReceivedStream,
 
-                      builder:
-                          (BuildContext context, AsyncSnapshot<int> snapshot) {
-                            return _ProfileStat(
-                              value: _compactNumber(snapshot.data ?? 0),
+                        builder:
+                            (BuildContext context, AsyncSnapshot<int> snapshot) {
+                              return _ProfileStat(
+                                value: _compactNumber(snapshot.data ?? 0),
 
-                              label: context.tr('Likes'),
-                            );
-                          },
+                                label: context.tr('Likes'),
+                              );
+                            },
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
+        ),
 
-          const SizedBox(height: 13),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
 
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+
+            children: <Widget>[
+          //===================================================
+          // NAME
+          //===================================================
           Text(
             displayName,
 
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            maxLines: 2,
+
+            overflow: TextOverflow.ellipsis,
+
+            style: const TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+              height: 1.2,
+            ),
           ),
 
           if (username.isNotEmpty) ...<Widget>[
@@ -1062,6 +1284,10 @@ class _ProfileScreenState extends State<ProfileScreen>
 
             Text(
               '@$username',
+
+              maxLines: 1,
+
+              overflow: TextOverflow.ellipsis,
 
               style: TextStyle(
                 color: Colors.grey.shade500,
@@ -1170,42 +1396,36 @@ class _ProfileScreenState extends State<ProfileScreen>
           // BUTTONS
           //===================================================
           if (_isOwner)
-            OutlinedButton.icon(
-              onPressed: _openEditProfile,
-
-              icon: const Icon(Icons.edit_outlined),
-
-              label: Text(context.tr('Edit Profile')),
-
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-
-                foregroundColor: _blue,
-
-                side: const BorderSide(color: _blue),
-              ),
-            )
-          else
             Row(
               children: <Widget>[
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      _openChat(data);
-                    },
+                  child: FilledButton.icon(
+                    onPressed: _openEditProfile,
 
-                    icon: const Icon(Icons.chat_bubble_outline_rounded),
+                    icon: const Icon(Icons.edit_outlined, size: 19),
 
-                    label: Text(context.tr('Message')),
-
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
+                    label: Text(
+                      context.tr('Edit Profile'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
+
+                    style: _primaryButtonStyle(),
                   ),
                 ),
 
                 const SizedBox(width: 8),
 
+                _ProfileSquareButton(
+                  icon: Icons.share_outlined,
+                  tooltip: context.tr('Share profile'),
+                  onTap: () => _shareProfile(username),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: <Widget>[
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: _followLoading ? null : _toggleFollow,
@@ -1226,15 +1446,38 @@ class _ProfileScreenState extends State<ProfileScreen>
                             isFollowing
                                 ? Icons.person_remove_outlined
                                 : Icons.person_add_alt_1_rounded,
+                            size: 19,
                           ),
 
-                    label: Text(isFollowing ? context.tr('Unfollow') : context.tr('Follow')),
-
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _blue,
-
-                      minimumSize: const Size.fromHeight(44),
+                    label: Text(
+                      isFollowing ? context.tr('Unfollow') : context.tr('Follow'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
+
+                    style: isFollowing
+                        ? _quietButtonStyle()
+                        : _primaryButtonStyle(),
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      _openChat(data);
+                    },
+
+                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
+
+                    label: Text(
+                      context.tr('Message'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+
+                    style: _quietButtonStyle(),
                   ),
                 ),
               ],
@@ -1244,8 +1487,196 @@ class _ProfileScreenState extends State<ProfileScreen>
           // HEART-SHAPED STORY HIGHLIGHTS (like Instagram)
           //===================================================
           ProfileHighlightsRow(uid: _profileUid, isOwner: _isOwner),
-        ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  ButtonStyle _primaryButtonStyle() {
+    return FilledButton.styleFrom(
+      backgroundColor: _blue,
+      foregroundColor: Colors.white,
+      minimumSize: const Size.fromHeight(44),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    );
+  }
+
+  ButtonStyle _quietButtonStyle() {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return FilledButton.styleFrom(
+      backgroundColor: colors.onSurface.withValues(alpha: 0.08),
+      foregroundColor: colors.onSurface,
+      minimumSize: const Size.fromHeight(44),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    );
+  }
+
+  //===================================================
+  // TOP BAR
+  //
+  // Clear over the cover (white buttons on soft circles);
+  // turns solid with the person's name once the cover has
+  // scrolled under it.
+  //===================================================
+
+  Widget _buildTopBar(
+    Map<String, dynamic> data, {
+    required double barHeight,
+    required double topInset,
+  }) {
+    final String title = _displayName(data);
+
+    final double coverHeight = topInset + _coverBody;
+
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: barHeight,
+
+      child: AnimatedBuilder(
+        animation: _outerScroll,
+
+        builder: (BuildContext context, Widget? child) {
+          final double offset = _outerScroll.hasClients
+              ? _outerScroll.offset
+              : 0;
+
+          // 0 over the cover, 1 once the cover is under the bar.
+          final double solid =
+              ((offset - (coverHeight - barHeight - 36)) / 36).clamp(0.0, 1.0);
+
+          // The name shows once the name below has gone by.
+          final double named =
+              ((offset - (coverHeight + _avatarDrop + 24 - barHeight)) / 28)
+                  .clamp(0.0, 1.0);
+
+          final ThemeData theme = Theme.of(context);
+
+          final bool lightIcons =
+              theme.brightness == Brightness.dark || solid < 0.5;
+
+          final Color ink = Color.lerp(
+            Colors.white,
+            theme.colorScheme.onSurface,
+            solid,
+          )!;
+
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: lightIcons
+                  ? Brightness.light
+                  : Brightness.dark,
+              statusBarBrightness: lightIcons
+                  ? Brightness.dark
+                  : Brightness.light,
+            ),
+
+            child: Stack(
+              fit: StackFit.expand,
+
+              children: <Widget>[
+                IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.scaffoldBackgroundColor.withValues(
+                        alpha: solid,
+                      ),
+                      border: Border(
+                        bottom: BorderSide(
+                          color: theme.dividerColor.withValues(
+                            alpha: 0.35 * named,
+                          ),
+                          width: 0.6,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                Padding(
+                  padding: EdgeInsets.fromLTRB(8, topInset, 8, 0),
+
+                  child: Row(
+                    children: <Widget>[
+                      _ProfileBarButton(
+                        icon: Icons.arrow_back_rounded,
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).backButtonTooltip,
+                        color: ink,
+                        shade: 1 - solid,
+                        onTap: _goBack,
+                      ),
+
+                      const SizedBox(width: 8),
+
+                      Expanded(
+                        child: IgnorePointer(
+                          child: Opacity(
+                            opacity: named,
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: theme.colorScheme.onSurface,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(width: 8),
+
+                      _ProfileBarButton(
+                        icon: Icons.more_vert_rounded,
+                        tooltip: context.tr('More options'),
+                        color: ink,
+                        shade: 1 - solid,
+                        onTap: _menuLoading
+                            ? null
+                            : () {
+                                _showProfileMenu(data);
+                              },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
+    );
+  }
+
+  /// How far the top bar covers the tabs: 0 until the header
+  /// has nearly scrolled away, then the bar's height, so the
+  /// tabs stop right under the bar.
+  double _bodyOverlap(double barHeight) {
+    if (!_outerScroll.hasClients) {
+      return 0;
+    }
+
+    final ScrollPosition position = _outerScroll.position;
+
+    if (!position.hasContentDimensions || !position.hasPixels) {
+      return 0;
+    }
+
+    return (barHeight - (position.maxScrollExtent - position.pixels)).clamp(
+      0.0,
+      barHeight,
     );
   }
 
@@ -1627,7 +2058,12 @@ class _ProfileScreenState extends State<ProfileScreen>
     required String title,
     required String subtitle,
   }) {
-    return Center(
+    // Scrollable, so a drag here still moves the header.
+    return CustomScrollView(
+      slivers: <Widget>[
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
 
@@ -1659,6 +2095,9 @@ class _ProfileScreenState extends State<ProfileScreen>
           ],
         ),
       ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1851,45 +2290,41 @@ class _ProfileScreenState extends State<ProfileScreen>
                         ? _postsFromSnapshot(postsSnapshot.data!)
                         : <Post>[];
 
+                    final double topInset = MediaQuery.paddingOf(
+                      context,
+                    ).top;
+
+                    final double barHeight = topInset + kToolbarHeight;
+
                     return Scaffold(
-                      appBar: AppBar(
-                        leading: IconButton(
-                          onPressed: _goBack,
-
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-
-                        //===================================================
-                        // PROFILE TITLE
-                        //===================================================
-                        title: Text(context.tr('Profile'),
-
-                          maxLines: 1,
-
-                          overflow: TextOverflow.ellipsis,
-
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-
-                        actions: <Widget>[
-                          IconButton(
-                            onPressed: _menuLoading
-                                ? null
-                                : () {
-                                    _showProfileMenu(data);
-                                  },
-
-                            icon: const Icon(Icons.more_vert_rounded),
-                          ),
-                        ],
-                      ),
-
-                      body: Column(
+                      body: Stack(
                         children: <Widget>[
-                          _buildProfileHeader(data),
+                          NestedScrollView(
+                            controller: _outerScroll,
 
-                          const Divider(height: 1),
+                            headerSliverBuilder:
+                                (BuildContext context, bool innerBoxIsScrolled) {
+                                  return <Widget>[
+                                    SliverToBoxAdapter(
+                                      child: _buildProfileHeader(data),
+                                    ),
+                                  ];
+                                },
 
+                            body: AnimatedBuilder(
+                              animation: _outerScroll,
+
+                              builder: (BuildContext context, Widget? child) {
+                                return Padding(
+                                  padding: EdgeInsets.only(
+                                    top: _bodyOverlap(barHeight),
+                                  ),
+                                  child: child,
+                                );
+                              },
+
+                              child: Column(
+                        children: <Widget>[
                           //===================================================
                           // ALL TABS VISIBLE ON ONE ROW
                           //===================================================
@@ -1937,6 +2372,19 @@ class _ProfileScreenState extends State<ProfileScreen>
                           ),
                         ],
                       ),
+                            ),
+                          ),
+
+                          //===================================================
+                          // TOP BAR (back, name, menu)
+                          //===================================================
+                          _buildTopBar(
+                            data,
+                            barHeight: barHeight,
+                            topInset: topInset,
+                          ),
+                        ],
+                      ),
                     );
                   },
             );
@@ -1965,6 +2413,8 @@ class _ProfileScreenState extends State<ProfileScreen>
   @override
   void dispose() {
     _tabController?.dispose();
+
+    _outerScroll.dispose();
 
     super.dispose();
   }
@@ -2024,6 +2474,90 @@ class _ProfileTab extends StatelessWidget {
 }
 
 //===================================================
+// TOP BAR BUTTON (soft dark circle over the cover)
+//===================================================
+
+class _ProfileBarButton extends StatelessWidget {
+  const _ProfileBarButton({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.shade,
+    required this.onTap,
+  });
+
+  final IconData icon;
+
+  final String tooltip;
+
+  final Color color;
+
+  /// 1 over the cover (dark circle), 0 on the solid bar.
+  final double shade;
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.34 * shade),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(icon, color: color, size: 22),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+//===================================================
+// SQUARE ICON BUTTON (beside Edit Profile)
+//===================================================
+
+class _ProfileSquareButton extends StatelessWidget {
+  const _ProfileSquareButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+
+  final String tooltip;
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: colors.onSurface.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: SizedBox(
+            width: 48,
+            height: 44,
+            child: Icon(icon, size: 20, color: colors.onSurface),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+//===================================================
 // PROFILE STAT
 //===================================================
 
@@ -2045,23 +2579,31 @@ class _ProfileStat extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: Colors.grey.shade500,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

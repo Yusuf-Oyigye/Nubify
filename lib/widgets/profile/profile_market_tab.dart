@@ -256,7 +256,12 @@ class _ProfileMarketTabState extends State<ProfileMarketTab>
     String? subtitle,
     Widget? action,
   }) {
-    return Center(
+    // Scrollable, so a drag here still moves the profile header.
+    return CustomScrollView(
+      slivers: <Widget>[
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
         child: Column(
@@ -284,6 +289,9 @@ class _ProfileMarketTabState extends State<ProfileMarketTab>
           ],
         ),
       ),
+          ),
+        ),
+      ],
     );
   }
 }

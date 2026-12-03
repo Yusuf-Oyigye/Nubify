@@ -14,6 +14,7 @@ import '../../utils/profile/username_rules.dart';
 import '../../widgets/faculties/faculty_selector.dart';
 import '../../widgets/common/dispose_when_closed.dart';
 import '../../widgets/profile/nubify_avatar.dart';
+import '../../widgets/profile/profile_cover.dart';
 import '../../widgets/profile/username_field.dart';
 import '../../l10n/nubify_text.dart';
 
@@ -97,6 +98,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _removePhoto = false;
 
   //===================================================
+  // COVER PHOTO (saved with the rest on Save)
+  //===================================================
+
+  String _currentCoverUrl = '';
+
+  PickedCover? _newCover;
+
+  bool _removeCover = false;
+
+  //===================================================
   // STATE
   //===================================================
 
@@ -160,6 +171,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _quoteController.text = (data['favoriteQuote'] ?? '').toString();
 
       _currentPhotoUrl = (data['photoUrl'] ?? '').toString();
+
+      _currentCoverUrl = (data['coverUrl'] ?? '').toString().trim();
 
       _avatarStyle = NubifyAvatarStyle.fromProfile(data);
 
@@ -412,6 +425,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ? null
             : _avatarStyle,
       );
+
+      //===================================================
+      // COVER PHOTO
+      //===================================================
+      final PickedCover? cover = _newCover;
+
+      if (cover != null) {
+        await _profileService.setCoverPhoto(
+          cover.bytes,
+          contentType: cover.contentType,
+        );
+      } else if (_removeCover && _currentCoverUrl.isNotEmpty) {
+        await _profileService.setCoverPhoto(null);
+      }
 
       if (phone.isEmpty) {
         await _privateProfileService.clearPhone();
@@ -897,6 +924,85 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
+  //===================================================
+  // COVER PHOTO
+  //===================================================
+
+  bool get _hasCover =>
+      _newCover != null || (!_removeCover && _currentCoverUrl.isNotEmpty);
+
+  Future<void> _showCoverOptions() async {
+    final String? choice = await showProfileCoverOptions(
+      context,
+      hasCover: _hasCover,
+    );
+
+    if (choice == null || !mounted) {
+      return;
+    }
+
+    if (choice == 'remove') {
+      setState(() {
+        _newCover = null;
+        _removeCover = true;
+      });
+      return;
+    }
+
+    final PickedCover? picked = await pickCoverImage();
+
+    if (picked == null || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _newCover = picked;
+      _removeCover = false;
+    });
+  }
+
+  static const double _coverPreviewHeight = 128;
+
+  Widget _buildCover() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+
+      child: SizedBox(
+        height: _coverPreviewHeight,
+
+        child: Stack(
+          fit: StackFit.expand,
+
+          children: <Widget>[
+            GestureDetector(
+              onTap: _saving ? null : _showCoverOptions,
+
+              child: ProfileCover(
+                coverUrl: _removeCover ? '' : _currentCoverUrl,
+                pending: _newCover?.bytes,
+                accent: NubifyFacultyCatalog.displayFor(
+                  _facultyController.text,
+                ).color,
+                topShade: false,
+              ),
+            ),
+
+            Positioned(
+              right: 10,
+              top: 10,
+
+              child: ProfileCoverEditButton(
+                hasCover: _hasCover,
+                busy: _saving,
+                onTap: _showCoverOptions,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildPhoto() {
     ImageProvider<Object>? imageProvider;
 
@@ -914,23 +1020,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           //===================================================
           // PROFILE IMAGE
           //===================================================
+          Container(
+            padding: const EdgeInsets.all(4),
 
-          if (imageProvider == null)
-            ClipOval(
-              child: NubifyAvatar(
-                style: _avatarStyle,
-                faculty: _facultyController.text,
-                size: 116,
-              ),
-            )
-          else
-            CircleAvatar(
-              radius: 58,
-
-              backgroundColor: _blue.withValues(alpha: 0.20),
-
-              backgroundImage: imageProvider,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Theme.of(context).scaffoldBackgroundColor,
             ),
+
+            child: imageProvider == null
+                ? ClipOval(
+                    child: NubifyAvatar(
+                      style: _avatarStyle,
+                      faculty: _facultyController.text,
+                      size: 116,
+                    ),
+                  )
+                : CircleAvatar(
+                    radius: 58,
+
+                    backgroundColor: _blue.withValues(alpha: 0.20),
+
+                    backgroundImage: imageProvider,
+                  ),
+          ),
 
           //===================================================
           // CHANGE PHOTO BUTTON
@@ -1063,7 +1176,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   // PHOTO
                   //===================================================
 
-                  _buildPhoto(),
+                  //===================================================
+                  // COVER, WITH THE PHOTO ON ITS EDGE
+                  //===================================================
+                  SizedBox(
+                    height: _coverPreviewHeight + 66,
+
+                    child: Stack(
+                      clipBehavior: Clip.none,
+
+                      children: <Widget>[
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: _buildCover(),
+                        ),
+
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: _coverPreviewHeight - 58,
+                          child: _buildPhoto(),
+                        ),
+                      ],
+                    ),
+                  ),
 
                   // Default picture choice (adds its own space).
                   _buildAvatarChoice(),

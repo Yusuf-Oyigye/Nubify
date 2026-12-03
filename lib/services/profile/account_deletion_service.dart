@@ -46,6 +46,18 @@ class AccountDeletionService {
       if (error.code != 'object-not-found') rethrow;
     }
 
+    // Cover photos (best effort: never blocks deleting the account).
+    try {
+      final ListResult covers = await _storage
+          .ref()
+          .child('coverPics')
+          .child(uid)
+          .listAll();
+      for (final Reference cover in covers.items) {
+        await cover.delete();
+      }
+    } catch (_) {}
+
     //===================================================
     // 3. DELETE PRIVATE DETAILS (PHONE NUMBER)
     //===================================================
