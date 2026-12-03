@@ -34,16 +34,17 @@ class UserConnectionsScreen extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w800),
           ),
           bottom: TabBar(
+            // Following on the left, Followers on the right.
             tabs: <Widget>[
-              Tab(text: context.tr('Followers')),
               Tab(text: context.tr('Following')),
+              Tab(text: context.tr('Followers')),
             ],
           ),
         ),
         body: TabBarView(
           children: <Widget>[
-            _ConnectionList(userId: userId, field: 'followers'),
             _ConnectionList(userId: userId, field: 'following'),
+            _ConnectionList(userId: userId, field: 'followers'),
           ],
         ),
       ),

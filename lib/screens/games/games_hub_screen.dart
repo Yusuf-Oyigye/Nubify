@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
+import '../../services/games/game_catalog.dart';
 import '../../services/games/game_service.dart';
 import '../../services/games/pool/pool_rules.dart';
 import '../../widgets/games/games_style.dart';
@@ -23,47 +24,12 @@ import 'game_table_screen.dart';
 // players including the host.
 //===================================================
 
-/// One game in the hub. Only Pool is playable for now; the
-/// others show as coming soon and can already be searched.
-class _HubGame {
-  const _HubGame(
-    this.name,
-    this.icon,
-    this.keywords, {
-    this.available = false,
-  });
-
-  final String name;
-
-  final IconData icon;
-
-  final List<String> keywords;
-
-  final bool available;
-
-  bool matches(BuildContext context, String query) {
-    if (query.isEmpty) {
-      return true;
-    }
-    return name.toLowerCase().contains(query) ||
-        context.tr(name).toLowerCase().contains(query) ||
-        keywords.any((String word) => word.contains(query));
-  }
-}
-
-const List<_HubGame> _games = <_HubGame>[
-  _HubGame(
-    'Pool',
-    Icons.sports_baseball_rounded,
-    <String>['pool', '8-ball', '8 ball', 'billiards', 'snooker', 'points'],
-    available: true,
-  ),
-  _HubGame('Ludo', Icons.casino_outlined, <String>['ludo', 'dice', 'board']),
-  _HubGame('Chess', Icons.extension_outlined, <String>['chess', 'board', 'strategy']),
-  _HubGame('Whot!', Icons.style_outlined, <String>['whot', 'cards', 'card']),
-  _HubGame('Draughts', Icons.grid_on_rounded, <String>['draughts', 'checkers', 'board']),
-  _HubGame('X & O', Icons.tag_rounded, <String>['x & o', 'xo', 'tic tac toe', 'tic-tac-toe', 'noughts']),
-];
+/// Does [game] match what was typed in the search?
+bool _matches(BuildContext context, GameInfo game, String query) =>
+    query.isEmpty ||
+    game.name.toLowerCase().contains(query) ||
+    context.tr(game.name).toLowerCase().contains(query) ||
+    game.keywords.any((String word) => word.contains(query));
 
 class GamesHubScreen extends StatefulWidget {
   const GamesHubScreen({super.key});
@@ -103,8 +69,8 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
     );
   }
 
-  Future<void> _createTable() async {
-    final String? id = await showCreateTableSheet(context);
+  Future<void> _createTable(String game) async {
+    final String? id = await showCreateTableSheet(context, game: game);
     if (id != null && mounted) {
       _open(id);
     }
@@ -309,11 +275,9 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
         .where((GameTable t) => t.isOpen && t.isPlayer(_me))
         .toList();
     final bool searching = _query.isNotEmpty;
-    final List<_HubGame> found = _games
-        .where((_HubGame g) => g.matches(context, _query))
+    final List<GameInfo> found = GameCatalog.all
+        .where((GameInfo g) => _matches(context, g, _query))
         .toList();
-    final List<_HubGame> playable = found.where((_HubGame g) => g.available).toList();
-    final List<_HubGame> soon = found.where((_HubGame g) => !g.available).toList();
 
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -352,13 +316,8 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                   context.tr('No games match "{query}".', {'query': _search.text.trim()}),
                 ),
 
-              for (final _HubGame game in playable)
-                if (game.name == 'Pool') _poolHero(),
-
-              if (soon.isNotEmpty) ...<Widget>[
-                if (playable.isNotEmpty) const SizedBox(height: 16),
-                _comingSoonGrid(soon),
-              ],
+              for (final GameInfo game in found)
+                game.isPool ? _poolHero() : _gameCard(game),
             ]),
           ),
         ),
@@ -482,7 +441,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                   label: context.tr('Create table'),
                   icon: Icons.add_rounded,
                   expand: true,
-                  onPressed: _createTable,
+                  onPressed: () => _createTable(GameIds.pool),
                 ),
               ),
               const SizedBox(width: 10),
@@ -495,7 +454,26 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
               ),
             ],
           ),
+          _howToPlay(GameCatalog.pool),
         ],
+      ),
+    );
+  }
+
+  Widget _howToPlay(GameInfo info) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: () => showGameRules(context, info),
+        style: TextButton.styleFrom(
+          foregroundColor: GamesColors.goldSoft,
+          padding: const EdgeInsets.only(top: 10),
+        ),
+        icon: const Icon(Icons.menu_book_rounded, size: 18),
+        label: Text(
+          context.tr('How to play'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
     );
   }
@@ -534,68 +512,116 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
     );
   }
 
-  /// Games on the way: two to a row.
-  Widget _comingSoonGrid(List<_HubGame> games) {
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final double width = (constraints.maxWidth - 10) / 2;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
+  /// One game (other than Pool): what it is, how many
+  /// play, create a table, how to play.
+  Widget _gameCard(GameInfo info) {
+    final String players = info.minPlayers == info.maxPlayers
+        ? context.tr('{count} players', {'count': info.minPlayers})
+        : context.tr('{min} to {max} players', {
+            'min': info.minPlayers,
+            'max': info.maxPlayers,
+          });
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[
+              Color.lerp(info.color, Colors.white, 0.04)!,
+              Color.lerp(info.color, GamesColors.background, 0.62)!,
+            ],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: info.color.withValues(alpha: 0.22),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(18, 18, 16, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            for (final _HubGame game in games)
-              SizedBox(
-                width: width,
-                child: Container(
-                  padding: const EdgeInsets.all(14),
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
-                    color: GamesColors.surface,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: GamesColors.line),
+                    color: Colors.black.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Row(
+                  child: Center(
+                    child: GameGlyph(info: info, size: 30, color: GamesColors.goldSoft),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: GamesColors.surfaceHigh,
-                          borderRadius: BorderRadius.circular(12),
+                      Text(
+                        info.name,
+                        style: const TextStyle(
+                          color: GamesColors.ivory,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
                         ),
-                        child: Icon(game.icon, color: GamesColors.goldSoft, size: 22),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              game.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: GamesColors.ivory,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              context.tr('Coming soon'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: GamesColors.faint, fontSize: 12),
-                            ),
-                          ],
+                      const SizedBox(height: 2),
+                      Text(
+                        players,
+                        style: const TextStyle(
+                          color: GamesColors.goldSoft,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.tr(info.tagline),
+              style: TextStyle(
+                color: GamesColors.ivory.withValues(alpha: 0.8),
+                fontSize: 14,
+                height: 1.35,
               ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: GamesGoldButton(
+                    label: context.tr('Create table'),
+                    icon: Icons.add_rounded,
+                    expand: true,
+                    onPressed: () => _createTable(info.id),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GamesQuietButton(
+                    label: context.tr('Open seats'),
+                    icon: Icons.event_seat_rounded,
+                    onPressed: () => setState(() => _tab = 1),
+                  ),
+                ),
+              ],
+            ),
+            _howToPlay(info),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -633,7 +659,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${poolModeName(context, table.mode)} · ${context.tr('{count} seats', {'count': table.seats})}',
+                        '${gameTitle(context, table.game, table.mode)} · ${context.tr('{count} seats', {'count': table.seats})}',
                         style: const TextStyle(color: GamesColors.muted, fontSize: 13),
                       ),
                     ],
@@ -719,7 +745,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                     children: <Widget>[
                       Flexible(
                         child: Text(
-                          poolModeName(context, table.mode),
+                          gameTitle(context, table.game, table.mode),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: GamesColors.muted, fontSize: 12.5),
@@ -805,10 +831,10 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                     ),
                     const SizedBox(height: 14),
                     GamesGoldButton(
-                      label: context.tr('Create table'),
-                      icon: Icons.add_rounded,
+                      label: context.tr('Choose a game'),
+                      icon: Icons.sports_esports_rounded,
                       expand: true,
-                      onPressed: _createTable,
+                      onPressed: () => setState(() => _tab = 0),
                     ),
                   ] else
                     for (final GameTable t in joinable)

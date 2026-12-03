@@ -1,0 +1,329 @@
+import 'package:flutter/material.dart';
+
+import '../../l10n/nubify_text.dart';
+import '../../models/games/game_table.dart';
+import 'pool/pool_rules.dart';
+import 'turn/chess_game.dart';
+import 'turn/draughts_game.dart';
+import 'turn/ludo_game.dart';
+import 'turn/turn_game.dart';
+import 'turn/whot_game.dart';
+import 'turn/xo_game.dart';
+
+//===================================================
+// EVERY GAME IN THE GAME HUB
+//
+// Names, colours, how many play, the rules (shown in
+// "How to play") and the engine that checks the moves.
+// Pool has its own physics engine; the others are turn
+// games (see turn/turn_game.dart).
+//===================================================
+
+class GameInfo {
+  const GameInfo({
+    required this.id,
+    required this.name,
+    required this.tagline,
+    required this.minPlayers,
+    required this.maxPlayers,
+    required this.color,
+    required this.rules,
+    this.icon,
+    this.glyph,
+    this.keywords = const <String>[],
+  });
+
+  final String id;
+
+  /// English name (brand-like; shown as is in every language
+  /// except Pool's modes).
+  final String name;
+
+  final String tagline;
+
+  final int minPlayers;
+
+  final int maxPlayers;
+
+  final Color color;
+
+  /// English rule lines (translated where shown).
+  final List<String> rules;
+
+  final IconData? icon;
+
+  /// A character used as the icon (chess has no Material icon).
+  final String? glyph;
+
+  final List<String> keywords;
+
+  bool get isPool => id == GameIds.pool;
+
+  /// The single way to play the turn games.
+  static const String classic = 'classic';
+}
+
+class GameCatalog {
+  GameCatalog._();
+
+  static const GameInfo pool = GameInfo(
+    id: GameIds.pool,
+    name: 'Pool',
+    tagline: '8-Ball for two, or Points Pool for up to five.',
+    minPlayers: 2,
+    maxPlayers: 5,
+    color: Color(0xFF0E6B4F),
+    icon: Icons.sports_baseball_rounded,
+    keywords: <String>['pool', '8-ball', '8 ball', 'billiards', 'snooker', 'points'],
+    rules: <String>[
+      'Pick 8-Ball (2 players) or Points Pool (2 to 5 players).',
+      '8-Ball: pot all your solids or stripes, then the black 8 to win.',
+      'Points Pool: every ball scores its number; the most points when the table is clear wins.',
+      'Pot the white or miss every ball and the next player gets the white in hand.',
+      'Drag to aim, pull the power bar and let go to shoot.',
+      'Run out of time and your turn passes.',
+    ],
+  );
+
+  static const GameInfo xo = GameInfo(
+    id: 'xo',
+    name: 'X & O',
+    tagline: 'Three in a row wins. Quick and sharp.',
+    minPlayers: 2,
+    maxPlayers: 2,
+    color: Color(0xFF6C5CE7),
+    icon: Icons.tag_rounded,
+    keywords: <String>['x & o', 'xo', 'tic tac toe', 'tic-tac-toe', 'noughts', 'crosses'],
+    rules: <String>[
+      'Two players take turns; X goes first.',
+      'Put three of your marks in a row, a column or a diagonal to win.',
+      'A full grid with no line is a draw.',
+      'Run out of time and a move is made for you; three times in a row and you are out.',
+    ],
+  );
+
+  static const GameInfo ludo = GameInfo(
+    id: 'ludo',
+    name: 'Ludo',
+    tagline: 'Race your four tokens home.',
+    minPlayers: 2,
+    maxPlayers: 4,
+    color: Color(0xFFD84343),
+    icon: Icons.casino_outlined,
+    keywords: <String>['ludo', 'dice', 'board', 'tokens'],
+    rules: <String>[
+      'Roll a 6 to bring a token out of your yard.',
+      'Go once round the board, then up your home column; you need the exact number to get home.',
+      'Land on an opponent to send them back to their yard. Start squares and stars are safe.',
+      'A 6, a capture or a token reaching home gives you another roll. Three 6s in a row end your turn.',
+      'The first player with all four tokens home wins.',
+      'Run out of time and a move is made for you; three times in a row and you are out.',
+    ],
+  );
+
+  static const GameInfo whot = GameInfo(
+    id: 'whot',
+    name: 'Whot!',
+    tagline: 'The Naija card game.',
+    minPlayers: 2,
+    maxPlayers: 5,
+    color: Color(0xFF8C2433),
+    icon: Icons.style_outlined,
+    keywords: <String>['whot', 'cards', 'card', 'naija'],
+    rules: <String>[
+      'Everyone gets 5 cards. Play a card that matches the shape or the number on top, or go to market.',
+      '1 Hold On: play again. 8 Suspension: the next player misses a turn.',
+      '2 Pick Two and 5 Pick Three: the next player picks, unless they play the same number to pass it on.',
+      '14 General Market: everyone else picks one card and you play again.',
+      '20 Whot: plays on anything, and you ask for the next shape.',
+      'The first player to finish their cards wins. If the market runs out, the lowest hand wins.',
+      'Run out of time and a move is made for you; three times in a row and you are out.',
+    ],
+  );
+
+  static const GameInfo draughts = GameInfo(
+    id: 'draughts',
+    name: 'Draughts',
+    tagline: 'Jump, capture and crown your kings.',
+    minPlayers: 2,
+    maxPlayers: 2,
+    color: Color(0xFF9A5B2E),
+    icon: Icons.grid_on_rounded,
+    keywords: <String>['draughts', 'draft', 'checkers', 'dame', 'board'],
+    rules: <String>[
+      'International rules on a 10×10 board. White moves first.',
+      'Men move one square diagonally forward and capture by jumping, forwards or backwards.',
+      'Captures are compulsory, and you must take the most pieces you can.',
+      'A man that ends its move on the far row becomes a king and flies any distance along a diagonal.',
+      'You win when your opponent has no pieces or no moves left.',
+      'Run out of time and a move is made for you; three times in a row and you are out.',
+    ],
+  );
+
+  static const GameInfo chess = GameInfo(
+    id: 'chess',
+    name: 'Chess',
+    tagline: 'The classic battle of minds.',
+    minPlayers: 2,
+    maxPlayers: 2,
+    color: Color(0xFF3D4F63),
+    glyph: '♞',
+    keywords: <String>['chess', 'board', 'strategy', 'king'],
+    rules: <String>[
+      'Standard chess rules. White moves first.',
+      'Castling, en passant and promotion are all allowed.',
+      'You can never leave your king in check.',
+      'Checkmate wins. Stalemate, 50 moves without a capture or pawn move, or too few pieces to mate is a draw.',
+      'Run out of time and a move is made for you; three times in a row and you are out.',
+    ],
+  );
+
+  static const List<GameInfo> all = <GameInfo>[pool, ludo, whot, chess, draughts, xo];
+
+  static GameInfo of(String id) =>
+      all.firstWhere((GameInfo g) => g.id == id, orElse: () => pool);
+
+  /// The rules engine of a turn game (null for Pool).
+  static TurnGame? engine(String id) => switch (id) {
+    'xo' => const XoGame(),
+    'ludo' => const LudoGame(),
+    'whot' => const WhotGame(),
+    'draughts' => const DraughtsGame(),
+    'chess' => const ChessGame(),
+    _ => null,
+  };
+
+  static int minPlayers(String game, String mode) =>
+      game == GameIds.pool ? PoolMode.minPlayers(mode) : of(game).minPlayers;
+
+  static int maxPlayers(String game, String mode) =>
+      game == GameIds.pool ? PoolMode.maxPlayers(mode) : of(game).maxPlayers;
+
+  /// Time for one move.
+  static Duration turnTime(String game) =>
+      engine(game)?.turnTime ?? const Duration(seconds: 30);
+
+  /// English name of what is played at a table (invites).
+  static String englishTitle(String game, String mode) => game == GameIds.pool
+      ? (mode == PoolMode.points ? 'Points Pool' : '8-Ball Pool')
+      : of(game).name;
+}
+
+/// What is played at a table, in the reader's language.
+String gameTitle(BuildContext context, String game, String mode) {
+  if (game == GameIds.pool) {
+    return mode == PoolMode.points ? context.tr('Points Pool') : context.tr('8-Ball Pool');
+  }
+  return GameCatalog.of(game).name;
+}
+
+/// A game's icon (or glyph) in a given colour and size.
+class GameGlyph extends StatelessWidget {
+  const GameGlyph({super.key, required this.info, this.size = 22, this.color});
+
+  final GameInfo info;
+
+  final double size;
+
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color c = color ?? IconTheme.of(context).color ?? Colors.white;
+    if (info.glyph != null) {
+      return SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: Text(
+            '${info.glyph}︎',
+            style: TextStyle(fontSize: size * 0.95, color: c, height: 1),
+          ),
+        ),
+      );
+    }
+    return Icon(info.icon, size: size, color: c);
+  }
+}
+
+/// "How to play" for any game.
+Future<void> showGameRules(BuildContext context, GameInfo info) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: const Color(0xFF111A2B),
+    builder: (BuildContext sheetContext) {
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.8,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: info.color.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Center(
+                      child: GameGlyph(info: info, size: 24, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      context.tr('How to play {game}', {'game': info.name}),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              for (final String rule in info.rules)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Container(
+                        margin: const EdgeInsets.only(top: 7),
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: info.color == GameCatalog.chess.color
+                              ? const Color(0xFFE9C46A)
+                              : info.color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          context.tr(rule),
+                          style: const TextStyle(
+                            color: Color(0xFFD9DEE7),
+                            fontSize: 15,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}

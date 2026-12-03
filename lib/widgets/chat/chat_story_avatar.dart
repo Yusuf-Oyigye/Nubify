@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/stories/story.dart';
+import '../../screens/profile/profile_screen.dart';
 import '../../screens/stories/story_viewer_screen.dart';
 import '../common/full_photo_viewer.dart';
 import 'nubify_chat_style.dart';
@@ -32,6 +33,70 @@ NubifyStoryRing storyRingFor(List<NubifyStory> stories, String uid) {
   }
 
   return hasStory ? NubifyStoryRing.viewed : NubifyStoryRing.none;
+}
+
+//===================================================
+// STORY OR PROFILE?
+//
+// Tapping a photo with a story ring asks which one to
+// open: the story, or the profile (or the photo).
+//===================================================
+
+Future<void> showStoryOrProfile(
+  BuildContext context, {
+  required String name,
+  required VoidCallback onStory,
+  required VoidCallback onProfile,
+  String? profileLabel,
+}) async {
+  final String? choice = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (BuildContext sheetContext) {
+      return SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (name.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ListTile(
+              leading: const Icon(
+                Icons.amp_stories_outlined,
+                color: NubifyChatStyle.sky,
+              ),
+              title: Text(context.tr('View story')),
+              onTap: () => Navigator.pop(sheetContext, 'story'),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.account_circle_outlined,
+                color: NubifyChatStyle.sky,
+              ),
+              title: Text(profileLabel ?? context.tr('View profile')),
+              onTap: () => Navigator.pop(sheetContext, 'profile'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
+    },
+  );
+  if (choice == 'story') {
+    onStory();
+  } else if (choice == 'profile') {
+    onProfile();
+  }
 }
 
 //===================================================
@@ -95,6 +160,13 @@ class NubifyChatStoryAvatar extends StatelessWidget {
     );
   }
 
+  void _openProfile(BuildContext context) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => ProfileScreen(userId: uid)),
+    );
+  }
+
   void _openPhoto(BuildContext context) {
     Navigator.push<void>(
       context,
@@ -119,7 +191,12 @@ class NubifyChatStoryAvatar extends StatelessWidget {
           if (ring == NubifyStoryRing.none) {
             _openPhoto(context);
           } else {
-            _openStories(context);
+            showStoryOrProfile(
+              context,
+              name: name,
+              onStory: () => _openStories(context),
+              onProfile: () => _openProfile(context),
+            );
           }
         },
         child: NubifyChatAvatar(

@@ -122,15 +122,15 @@ const ACTIONS = {
     hi: "{name} ने आपकी स्टोरी शेयर की",
   },
   gameInvite: {
-    en: "{name} invited you to a game of pool",
-    ar: ["{name} دعاك إلى لعبة بلياردو", "{name} دعتك إلى لعبة بلياردو"],
-    fr: "{name} vous invite à une partie de billard",
+    en: "{name} invited you to play a game",
+    ar: ["{name} دعاك إلى لعبة", "{name} دعتك إلى لعبة"],
+    fr: "{name} vous invite à jouer",
     ha: [
-      "{name} ya gayyace ka wasan pool",
-      "{name} ta gayyace ka wasan pool",
+      "{name} ya gayyace ka wasa",
+      "{name} ta gayyace ka wasa",
     ],
-    yo: "{name} pè ọ́ sí eré pool",
-    hi: "{name} ने आपको पूल गेम के लिए बुलाया",
+    yo: "{name} pè ọ́ sí eré kan",
+    hi: "{name} ने आपको खेलने के लिए बुलाया",
   },
 };
 

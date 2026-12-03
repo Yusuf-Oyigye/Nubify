@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
+import '../../models/games/game_table.dart';
 import '../../models/stories/story.dart';
+import '../../services/games/game_catalog.dart';
 import '../../services/games/game_service.dart';
 import '../../services/games/pool/pool_rules.dart';
 import '../../widgets/games/games_style.dart';
@@ -17,7 +19,10 @@ import '../stories/story_people_picker_screen.dart';
 //===================================================
 
 /// As a sheet; returns the new table's id.
-Future<String?> showCreateTableSheet(BuildContext context) {
+Future<String?> showCreateTableSheet(
+  BuildContext context, {
+  String game = GameIds.pool,
+}) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
@@ -31,6 +36,7 @@ Future<String?> showCreateTableSheet(BuildContext context) {
           bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
         ),
         child: CreateTableForm(
+          game: game,
           showHandle: true,
           onCreated: (String id) => Navigator.pop(sheetContext, id),
         ),
@@ -45,10 +51,14 @@ class CreateTableForm extends StatefulWidget {
     super.key,
     required this.onCreated,
     this.showHandle = false,
+    this.game = GameIds.pool,
   });
 
   final ValueChanged<String> onCreated;
   final bool showHandle;
+
+  /// Which game the table is for.
+  final String game;
 
   @override
   State<CreateTableForm> createState() => _CreateTableFormState();
@@ -57,13 +67,21 @@ class CreateTableForm extends StatefulWidget {
 class _CreateTableFormState extends State<CreateTableForm> {
   final GameService _service = GameService();
 
-  String _mode = PoolMode.eightBall;
-  int _seats = 2;
+  bool get _isPool => widget.game == GameIds.pool;
+
+  GameInfo get _info => GameCatalog.of(widget.game);
+
+  late String _mode = _isPool ? PoolMode.eightBall : GameInfo.classic;
+
+  // Ludo and Whot! start with four seats; two-player games with two.
+  late int _seats = _isPool ? 2 : (_info.maxPlayers >= 4 ? 4 : _info.minPlayers);
   bool _anyone = true;
   final List<StoryPerson> _invitees = <StoryPerson>[];
   bool _creating = false;
 
-  int get _maxSeats => PoolMode.maxPlayers(_mode);
+  int get _minSeats => GameCatalog.minPlayers(widget.game, _mode);
+
+  int get _maxSeats => GameCatalog.maxPlayers(widget.game, _mode);
 
   void _setMode(String mode) {
     setState(() {
@@ -75,7 +93,7 @@ class _CreateTableFormState extends State<CreateTableForm> {
 
   void _setSeats(int seats) {
     setState(() {
-      _seats = seats.clamp(2, _maxSeats);
+      _seats = seats.clamp(_minSeats, _maxSeats);
       _trim();
     });
   }
@@ -116,6 +134,7 @@ class _CreateTableFormState extends State<CreateTableForm> {
     setState(() => _creating = true);
     try {
       final String id = await _service.createTable(
+        game: widget.game,
         mode: _mode,
         seats: _seats,
         openToAll: _anyone,
@@ -160,7 +179,9 @@ class _CreateTableFormState extends State<CreateTableForm> {
             const SizedBox(height: 18),
           ],
           Text(
-            context.tr('New pool table'),
+            _isPool
+                ? context.tr('New pool table')
+                : context.tr('New {game} table', {'game': _info.name}),
             style: const TextStyle(
               color: GamesColors.ivory,
               fontSize: 24,
@@ -175,25 +196,56 @@ class _CreateTableFormState extends State<CreateTableForm> {
           ),
           const SizedBox(height: 20),
 
-          _label(context.tr('Game')),
-          Row(
-            children: <Widget>[
-              _choice(
-                selected: _mode == PoolMode.eightBall,
-                title: context.tr('8-Ball Pool'),
-                subtitle: context.tr('2 players'),
-                onTap: () => _setMode(PoolMode.eightBall),
+          if (_isPool) ...<Widget>[
+            _label(context.tr('Game')),
+            Row(
+              children: <Widget>[
+                _choice(
+                  selected: _mode == PoolMode.eightBall,
+                  title: context.tr('8-Ball Pool'),
+                  subtitle: context.tr('2 players'),
+                  onTap: () => _setMode(PoolMode.eightBall),
+                ),
+                const SizedBox(width: 10),
+                _choice(
+                  selected: _mode == PoolMode.points,
+                  title: context.tr('Points Pool'),
+                  subtitle: context.tr('2 to 5 players'),
+                  onTap: () => _setMode(PoolMode.points),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ] else ...<Widget>[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _info.color.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _info.color.withValues(alpha: 0.45)),
               ),
-              const SizedBox(width: 10),
-              _choice(
-                selected: _mode == PoolMode.points,
-                title: context.tr('Points Pool'),
-                subtitle: context.tr('2 to 5 players'),
-                onTap: () => _setMode(PoolMode.points),
+              child: Row(
+                children: <Widget>[
+                  GameGlyph(info: _info, size: 30, color: GamesColors.goldSoft),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      context.tr(_info.tagline),
+                      style: const TextStyle(color: GamesColors.ivory, fontSize: 13.5, height: 1.3),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => showGameRules(context, _info),
+                    child: Text(
+                      context.tr('How to play'),
+                      style: const TextStyle(color: GamesColors.goldSoft, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 18),
+            ),
+            const SizedBox(height: 18),
+          ],
 
           _label(context.tr('Players (including you)')),
           Container(
@@ -206,7 +258,7 @@ class _CreateTableFormState extends State<CreateTableForm> {
             child: Row(
               children: <Widget>[
                 IconButton(
-                  onPressed: _seats > 2 ? () => _setSeats(_seats - 1) : null,
+                  onPressed: _seats > _minSeats ? () => _setSeats(_seats - 1) : null,
                   icon: const Icon(Icons.remove_rounded),
                   color: GamesColors.ivory,
                   disabledColor: GamesColors.faint,
@@ -227,7 +279,7 @@ class _CreateTableFormState extends State<CreateTableForm> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
-                          for (int i = 0; i < 5; i++)
+                          for (int i = 0; i < _maxSeats; i++)
                             Container(
                               width: 8,
                               height: 8,

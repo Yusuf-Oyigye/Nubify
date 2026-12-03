@@ -275,12 +275,6 @@ class NubifyChatAvatar extends StatelessWidget {
   final bool online;
   final bool group;
 
-  static const LinearGradient _storyBlue = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: <Color>[NubifyChatStyle.sky, NubifyChatStyle.royal],
-  );
-
   @override
   Widget build(BuildContext context) {
     final bool dark = NubifyChatStyle.isDark(context);
@@ -303,16 +297,16 @@ class NubifyChatAvatar extends StatelessWidget {
     final bool hasStory = story != NubifyStoryRing.none;
 
     // The ring space is always kept, so photos line up
-    // whether or not a ring is showing.
+    // whether or not a ring is showing. Sky blue = a story
+    // you haven't seen, grey = seen, nothing = no story.
     final Widget avatar = Container(
-      padding: const EdgeInsets.all(2.4),
+      padding: const EdgeInsets.all(3.2),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: story == NubifyStoryRing.unviewed ? _storyBlue : null,
-        color: story == NubifyStoryRing.viewed
-            ? (dark
-                  ? Colors.white.withValues(alpha: 0.30)
-                  : const Color(0xFFB4BFCD))
+        color: story == NubifyStoryRing.unviewed
+            ? NubifyChatStyle.sky
+            : story == NubifyStoryRing.viewed
+            ? (dark ? const Color(0xFF7D8590) : const Color(0xFF9AA3AE))
             : null,
       ),
       child: Container(

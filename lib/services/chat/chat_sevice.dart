@@ -454,7 +454,7 @@ class ChatService {
     await _sendDirectMessage(
       receiverId: receiverId,
       type: 'gameInvite',
-      preview: '🎱 $text',
+      preview: '🎮 $text',
       text: text,
       gameTableId: tableId,
       gameMode: mode,

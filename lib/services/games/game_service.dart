@@ -7,8 +7,10 @@ import 'package:flutter/foundation.dart';
 import '../../models/games/game_table.dart';
 import '../../models/stories/story.dart';
 import '../chat/chat_sevice.dart';
+import 'game_catalog.dart';
 import 'pool/pool_engine.dart';
 import 'pool/pool_rules.dart';
+import 'turn/turn_game.dart';
 
 //===================================================
 // NUBIFY GAMES: TABLES, INVITES, SHOTS, LEADERBOARDS
@@ -30,6 +32,10 @@ class GameService {
 
   /// Each shot must be taken within this time.
   static const Duration turnTime = Duration(seconds: 30);
+
+  /// Time for one move in [game] (Pool 30 s; others vary).
+  static Duration turnTimeFor(String game) =>
+      game == GameIds.pool ? turnTime : GameCatalog.turnTime(game);
 
   CollectionReference<Map<String, dynamic>> get _tables =>
       _firestore.collection('gameTables');
@@ -71,7 +77,7 @@ class GameService {
   }
 
   /// Public tables waiting or playing now, to watch.
-  Stream<List<GameTable>> watchLive({String game = GameIds.pool}) => _tables
+  Stream<List<GameTable>> watchLive({String? game}) => _tables
       .where('visibility', isEqualTo: 'public')
       .where('status', whereIn: <String>[GameStatus.waiting, GameStatus.playing])
       .orderBy('updatedAt', descending: true)
@@ -80,7 +86,7 @@ class GameService {
       .map(
         (QuerySnapshot<Map<String, dynamic>> q) => _tablesFrom(
           q,
-        ).where((GameTable t) => t.game == game).toList(),
+        ).where((GameTable t) => game == null || t.game == game).toList(),
       );
 
   List<GameTable> _tablesFrom(QuerySnapshot<Map<String, dynamic>> query) =>
@@ -249,7 +255,7 @@ class GameService {
     required List<String> receivers,
   }) async {
     final String uid = _uid;
-    final String gameName = mode == PoolMode.points ? 'Points Pool' : '8-Ball Pool';
+    final String gameName = GameCatalog.englishTitle(game, mode);
     final ChatService chat = ChatService();
     for (final String receiver in receivers) {
       // In their chat too: a card that opens the table.
@@ -367,10 +373,24 @@ class GameService {
     if (table.hostId != uid) {
       throw StateError('Only the host can start the game.');
     }
-    final int min = PoolMode.minPlayers(table.mode);
-    final int max = PoolMode.maxPlayers(table.mode);
+    final int min = GameCatalog.minPlayers(table.game, table.mode);
+    final int max = GameCatalog.maxPlayers(table.game, table.mode);
     if (table.players.length < min || table.players.length > max) {
       throw StateError('Not enough players yet.');
+    }
+    final TurnGame? engine = GameCatalog.engine(table.game);
+    if (engine != null) {
+      await _tables.doc(table.id).update(<String, dynamic>{
+        'status': GameStatus.playing,
+        'state': engine.start(table.players, math.Random().nextInt(1 << 30)),
+        'lastShot': <String, dynamic>{'seq': 0},
+        'turnDeadline': Timestamp.fromDate(
+          DateTime.now().add(turnTimeFor(table.game)),
+        ),
+        'startedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return;
     }
     final PoolGameState state = PoolGameState.start(
       mode: table.mode,
@@ -422,6 +442,14 @@ class GameService {
       );
       final GameTable now = GameTable.fromDoc(snap);
       if (!now.isPlaying || now.state == null) {
+        return;
+      }
+      final TurnGame? engine = GameCatalog.engine(now.game);
+      if (engine != null) {
+        tx.update(
+          _tables.doc(table.id),
+          _turnUpdate(now, engine, engine.remove(now.state!, uid), by: uid),
+        );
         return;
       }
       final PoolGameState next = PoolGameState.fromMap(
@@ -486,9 +514,60 @@ class GameService {
           DateTime.now().isBefore(deadline)) {
         return;
       }
+      final TurnGame? engine = GameCatalog.engine(now.game);
+      if (engine != null) {
+        tx.update(
+          _tables.doc(table.id),
+          _turnUpdate(now, engine, engine.timeout(now.state!)),
+        );
+        return;
+      }
       final PoolGameState next = PoolGameState.fromMap(now.state!).skipTurn();
       tx.update(_tables.doc(table.id), _stateUpdate(now, next));
     });
+  }
+
+  /// A move in a turn game (X & O, Ludo, Whot!, Draughts,
+  /// Chess). The rules are checked again inside the
+  /// transaction, on the latest table.
+  Future<void> submitMove(GameTable table, Map<String, dynamic> move) async {
+    final String uid = _uid;
+    await _firestore.runTransaction((Transaction tx) async {
+      final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(
+        _tables.doc(table.id),
+      );
+      final GameTable now = GameTable.fromDoc(snap);
+      final TurnGame? engine = GameCatalog.engine(now.game);
+      if (engine == null || !now.isPlaying || now.state == null) {
+        throw StateError('This game has ended.');
+      }
+      final Map<String, dynamic> next = engine.play(now.state!, uid, move);
+      tx.update(_tables.doc(table.id), _turnUpdate(now, engine, next, by: uid));
+    });
+  }
+
+  Map<String, dynamic> _turnUpdate(
+    GameTable table,
+    TurnGame engine,
+    Map<String, dynamic> next, {
+    String by = '',
+  }) {
+    final Map<String, dynamic> update = <String, dynamic>{
+      'state': next,
+      'lastShot': <String, dynamic>{'seq': table.lastShotSeq + 1, 'by': by},
+      'updatedAt': FieldValue.serverTimestamp(),
+      'turnDeadline': Timestamp.fromDate(
+        DateTime.now().add(turnTimeFor(table.game)),
+      ),
+    };
+    if (TurnState.over(next)) {
+      final String winner = TurnState.winner(next);
+      update['status'] = GameStatus.finished;
+      update['winnerId'] = winner.isEmpty ? null : winner;
+      update['finishedAt'] = FieldValue.serverTimestamp();
+      update['finalScores'] = engine.scores(next);
+    }
+    return update;
   }
 
   Map<String, dynamic> _stateUpdate(GameTable table, PoolGameState next) {

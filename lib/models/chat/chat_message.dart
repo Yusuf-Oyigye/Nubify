@@ -415,7 +415,7 @@ class ChatMessage {
         return 'Shared a Marketplace product';
 
       case 'gameInvite':
-        return 'Invited you to play pool';
+        return 'Invited you to play';
 
       default:
         return text;

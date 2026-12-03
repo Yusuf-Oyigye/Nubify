@@ -8,12 +8,14 @@ import 'package:flutter/services.dart';
 import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
 import '../../models/stories/story.dart';
+import '../../services/games/game_catalog.dart';
 import '../../services/games/game_service.dart';
 import '../../services/games/pool/pool_engine.dart';
 import '../../services/games/pool/pool_rules.dart';
 import '../../widgets/games/games_style.dart';
 import '../../widgets/games/pool_table_view.dart';
 import '../stories/story_people_picker_screen.dart';
+import 'turn_game_view.dart';
 
 //===================================================
 // A GAME TABLE: waiting room → pool → result
@@ -130,7 +132,7 @@ class _GameTableScreenState extends State<GameTableScreen>
     _table = table;
     _loaded = true;
 
-    final Map<String, dynamic>? map = table.state;
+    final Map<String, dynamic>? map = table.game == GameIds.pool ? table.state : null;
     if (map != null) {
       final PoolGameState state = PoolGameState.fromMap(map);
       final int seq = table.lastShotSeq;
@@ -241,7 +243,9 @@ class _GameTableScreenState extends State<GameTableScreen>
   //===================================================
 
   PoolGameState? get _state =>
-      _table?.state == null ? null : PoolGameState.fromMap(_table!.state!);
+      _table?.state == null || _table?.game != GameIds.pool
+      ? null
+      : PoolGameState.fromMap(_table!.state!);
 
   bool get _myTurn {
     final GameTable? table = _table;
@@ -476,7 +480,9 @@ class _GameTableScreenState extends State<GameTableScreen>
                                 )
                               : table.isWaiting
                               ? _lobby(table)
-                              : _game(table),
+                              : table.game == GameIds.pool
+                              ? _game(table)
+                              : TurnGameView(table: table),
                         ),
                       ),
                     ],
@@ -502,7 +508,7 @@ class _GameTableScreenState extends State<GameTableScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  poolModeName(context, table.mode),
+                  gameTitle(context, table.game, table.mode),
                   style: const TextStyle(
                     color: GamesColors.ivory,
                     fontSize: 18,
@@ -590,8 +596,8 @@ class _GameTableScreenState extends State<GameTableScreen>
     final bool host = table.hostId == _me;
     final bool invited = table.isInvited(_me);
     final bool seated = table.isPlayer(_me);
-    final int min = PoolMode.minPlayers(table.mode);
-    final int max = PoolMode.maxPlayers(table.mode);
+    final int min = GameCatalog.minPlayers(table.game, table.mode);
+    final int max = GameCatalog.maxPlayers(table.game, table.mode);
     final bool canStart =
         table.players.length >= min && table.players.length <= max;
     final int free = table.freeSeats;
@@ -744,8 +750,11 @@ class _GameTableScreenState extends State<GameTableScreen>
           if (!canStart) ...<Widget>[
             const SizedBox(height: 10),
             Text(
-              table.mode == PoolMode.eightBall
-                  ? context.tr('8-Ball needs exactly 2 players. Waiting for someone to accept.')
+              min == max
+                  ? context.tr('{game} needs exactly {count} players. Waiting for someone to accept.', {
+                      'game': gameTitle(context, table.game, table.mode),
+                      'count': min,
+                    })
                   : context.tr('At least 2 players are needed. Waiting for someone to accept.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: GamesColors.muted, fontSize: 13),
@@ -794,14 +803,18 @@ class _GameTableScreenState extends State<GameTableScreen>
   }
 
   Widget _tableCard(GameTable table) {
+    final GameInfo info = GameCatalog.of(table.game);
+    final bool pool = info.isPool;
     return Container(
-      height: 150,
+      constraints: const BoxConstraints(minHeight: 150),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFF14785B), GamesColors.feltDeep],
+          colors: pool
+              ? const <Color>[Color(0xFF14785B), GamesColors.feltDeep]
+              : <Color>[info.color, Color.lerp(info.color, Colors.black, 0.55)!],
         ),
         border: Border.all(color: GamesColors.walnut, width: 6),
         boxShadow: const <BoxShadow>[
@@ -817,7 +830,7 @@ class _GameTableScreenState extends State<GameTableScreen>
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
                 Text(
-                  poolModeName(context, table.mode),
+                  gameTitle(context, table.game, table.mode),
                   style: const TextStyle(
                     color: GamesColors.ivory,
                     fontSize: 22,
@@ -826,7 +839,9 @@ class _GameTableScreenState extends State<GameTableScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  table.mode == PoolMode.points
+                  !pool
+                      ? context.tr(info.tagline)
+                      : table.mode == PoolMode.points
                       ? context.tr('Every ball scores its number. Most points wins.')
                       : context.tr('Solids or stripes, then the black.'),
                   style: TextStyle(
@@ -835,11 +850,30 @@ class _GameTableScreenState extends State<GameTableScreen>
                     height: 1.35,
                   ),
                 ),
+                const SizedBox(height: 8),
+                GestureDetector(
+                  onTap: () => showGameRules(context, info),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Icon(Icons.menu_book_rounded, size: 16, color: GamesColors.goldSoft),
+                      const SizedBox(width: 6),
+                      Text(
+                        context.tr('How to play'),
+                        style: const TextStyle(
+                          color: GamesColors.goldSoft,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
           const SizedBox(width: 10),
-          const _MiniRack(),
+          if (pool) const _MiniRack() else TurnGameBadge(game: table.game),
         ],
       ),
     );

@@ -94,6 +94,50 @@ class _HeaderAvatarState extends State<_HeaderAvatar> {
 
   NubifyStoryRing _story = NubifyStoryRing.none;
 
+  List<NubifyStory> _stories = const <NubifyStory>[];
+
+  // With a story: choose the story or their profile. Without
+  // one, the tap goes to the header (contact info).
+  void _chooseStoryOrProfile() {
+    final String me = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final List<NubifyStory> theirs =
+        _stories
+            .where(
+              (NubifyStory story) =>
+                  story.uid == widget.uid && !story.isExpired,
+            )
+            .toList()
+          ..sort(
+            (NubifyStory a, NubifyStory b) =>
+                b.createdAt.compareTo(a.createdAt),
+          );
+    if (theirs.isEmpty) {
+      return;
+    }
+    final int firstNew = theirs.indexWhere(
+      (NubifyStory story) => !story.viewerIds.contains(me),
+    );
+    showStoryOrProfile(
+      context,
+      name: '',
+      onStory: () => Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => StoryViewerScreen(
+            stories: theirs,
+            initialIndex: firstNew < 0 ? 0 : firstNew,
+          ),
+        ),
+      ),
+      onProfile: () => Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ProfileScreen(uid: widget.uid),
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -112,7 +156,12 @@ class _HeaderAvatarState extends State<_HeaderAvatar> {
         }
       }, onError: (Object _) {}),
       StoryService().watchActiveStories().listen((List<NubifyStory> stories) {
-        if (mounted) setState(() => _story = storyRingFor(stories, widget.uid));
+        if (mounted) {
+          setState(() {
+            _stories = stories;
+            _story = storyRingFor(stories, widget.uid);
+          });
+        }
       }, onError: (Object _) {}),
     ]);
   }
@@ -128,11 +177,15 @@ class _HeaderAvatarState extends State<_HeaderAvatar> {
 
   @override
   Widget build(BuildContext context) {
-    return NubifyChatAvatar(
-      photoUrl: widget.photoUrl,
-      radius: 17,
-      story: _story,
-      online: _activityAllowed && _presenceIsOnline(_presence),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _story == NubifyStoryRing.none ? null : _chooseStoryOrProfile,
+      child: NubifyChatAvatar(
+        photoUrl: widget.photoUrl,
+        radius: 17,
+        story: _story,
+        online: _activityAllowed && _presenceIsOnline(_presence),
+      ),
     );
   }
 }

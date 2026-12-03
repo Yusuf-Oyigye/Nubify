@@ -13,6 +13,7 @@ import '../../services/profile/profile_service.dart';
 import '../../services/stories/story_service.dart';
 import '../../utils/common/utils.dart';
 import '../../utils/faculties/faculty_catalog.dart';
+import '../../widgets/chat/chat_story_avatar.dart';
 import '../../widgets/feed/post_card.dart';
 import '../feed/comment_screen.dart';
 import '../chat/conversation_screen.dart';
@@ -1242,7 +1243,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         label: context.tr('Following'),
 
                         onTap: () {
-                          _openConnections(initialIndex: 1);
+                          _openConnections(initialIndex: 0);
                         },
                       ),
                     ),
@@ -1254,7 +1255,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         label: context.tr('Followers'),
 
                         onTap: () {
-                          _openConnections(initialIndex: 0);
+                          _openConnections(initialIndex: 1);
                         },
                       ),
                     ),
@@ -1481,9 +1482,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
 
-                    style: isFollowing
-                        ? _quietButtonStyle()
-                        : _primaryButtonStyle(),
+                    style: _primaryButtonStyle(),
                   ),
                 ),
 
@@ -1503,7 +1502,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
 
-                    style: _quietButtonStyle(),
+                    style: _primaryButtonStyle(),
                   ),
                 ),
               ],
@@ -1524,18 +1523,6 @@ class _ProfileScreenState extends State<ProfileScreen>
     return FilledButton.styleFrom(
       backgroundColor: _blue,
       foregroundColor: Colors.white,
-      minimumSize: const Size.fromHeight(40),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-    );
-  }
-
-  ButtonStyle _quietButtonStyle() {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    return FilledButton.styleFrom(
-      backgroundColor: colors.onSurface.withValues(alpha: 0.08),
-      foregroundColor: colors.onSurface,
       minimumSize: const Size.fromHeight(40),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1729,8 +1716,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     required String displayName,
     required Color pageColor,
   }) {
-    // Ring 3 + gap 3 on each side.
-    const double inner = _avatarSize - 12;
+    // Ring 4.5 + gap 2.5 on each side.
+    const double inner = _avatarSize - 14;
 
     return StreamBuilder<List<NubifyStory>>(
       stream: _activeStories,
@@ -1804,7 +1791,15 @@ class _ProfileScreenState extends State<ProfileScreen>
 
           children: <Widget>[
             GestureDetector(
-              onTap: hasStory ? () => _openProfileStories(stories) : showPhoto,
+              onTap: hasStory
+                  ? () => showStoryOrProfile(
+                      context,
+                      name: displayName,
+                      onStory: () => _openProfileStories(stories),
+                      onProfile: showPhoto,
+                      profileLabel: context.tr('View profile picture'),
+                    )
+                  : showPhoto,
 
               onLongPress: showPhoto,
 
@@ -1812,7 +1807,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 duration: const Duration(milliseconds: 250),
                 width: _avatarSize,
                 height: _avatarSize,
-                padding: const EdgeInsets.all(3),
+                padding: const EdgeInsets.all(4.5),
 
                 decoration: BoxDecoration(
                   color: ring ?? pageColor,
@@ -1827,11 +1822,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
 
                 child: Container(
-                  padding: const EdgeInsets.all(3),
+                  padding: const EdgeInsets.all(2.5),
 
                   decoration: BoxDecoration(
                     color: pageColor,
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: BorderRadius.circular(27),
                   ),
 
                   child: ClipRRect(

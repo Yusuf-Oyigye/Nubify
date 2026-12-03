@@ -25,6 +25,7 @@ class GameBoard {
     this.name, {
     this.ball,
     this.icon,
+    this.glyph,
     this.available = true,
   });
 
@@ -38,17 +39,20 @@ class GameBoard {
 
   final IconData? icon;
 
+  /// A character as the icon (chess).
+  final String? glyph;
+
   final bool available;
 }
 
 const List<GameBoard> gameBoards = <GameBoard>[
   GameBoard('pool-eightBall', '8-Ball Pool', ball: 8),
   GameBoard('pool-points', 'Points Pool', ball: 9),
-  GameBoard('ludo', 'Ludo', icon: Icons.casino_outlined, available: false),
-  GameBoard('chess', 'Chess', icon: Icons.extension_outlined, available: false),
-  GameBoard('whot', 'Whot!', icon: Icons.style_outlined, available: false),
-  GameBoard('draughts', 'Draughts', icon: Icons.grid_on_rounded, available: false),
-  GameBoard('xo', 'X & O', icon: Icons.tag_rounded, available: false),
+  GameBoard('ludo-classic', 'Ludo', icon: Icons.casino_outlined),
+  GameBoard('whot-classic', 'Whot!', icon: Icons.style_outlined),
+  GameBoard('chess-classic', 'Chess', glyph: '♞'),
+  GameBoard('draughts-classic', 'Draughts', icon: Icons.grid_on_rounded),
+  GameBoard('xo-classic', 'X & O', icon: Icons.tag_rounded),
 ];
 
 class GameLeaderboardScreen extends StatelessWidget {
@@ -258,6 +262,15 @@ class _GameLeaderboardViewState extends State<GameLeaderboardView> {
           children: <Widget>[
             if (board.ball != null)
               PoolBallIcon(number: board.ball!, size: 20)
+            else if (board.glyph != null)
+              Text(
+                '${board.glyph}\uFE0E',
+                style: TextStyle(
+                  fontSize: 18,
+                  height: 1,
+                  color: on ? GamesColors.goldSoft : GamesColors.muted,
+                ),
+              )
             else
               Icon(
                 board.icon,

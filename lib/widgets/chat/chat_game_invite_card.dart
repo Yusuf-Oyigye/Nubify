@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/nubify_text.dart';
 import '../../models/chat/chat_message.dart';
 import '../../models/games/game_table.dart';
+import '../../services/games/game_catalog.dart';
 import '../../screens/games/game_table_screen.dart';
 import '../../services/games/game_service.dart';
 import '../games/games_style.dart';
@@ -50,7 +51,9 @@ class _ChatGameInviteCardState extends State<ChatGameInviteCard> {
         stream: _table,
         builder: (BuildContext context, AsyncSnapshot<GameTable?> snap) {
           final GameTable? table = snap.data;
-          final String game = poolModeName(context, widget.message.gameMode);
+          final String game = table == null
+              ? poolModeName(context, widget.message.gameMode)
+              : gameTitle(context, table.game, table.mode);
           final String status = table == null
               ? (snap.connectionState == ConnectionState.waiting
                     ? context.tr('Loading…')

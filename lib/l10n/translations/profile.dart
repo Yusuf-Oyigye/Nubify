@@ -163,6 +163,8 @@ const Map<String, Map<String, String>> profileTranslations =
         'Your default picture will show instead.': 'ستظهر صورتك الافتراضية بدلًا منها.',
         'Profile photo removed.': 'تمت إزالة الصورة الشخصية.',
         'Profile photo updated.': 'تم تحديث الصورة الشخصية.',
+        'View story': 'عرض القصة',
+        'View profile picture': 'عرض الصورة الشخصية',
       },
       'fr': <String, String>{
         'Unable to load your profile.': 'Impossible de charger votre profil.',
@@ -324,6 +326,8 @@ const Map<String, Map<String, String>> profileTranslations =
         'Your default picture will show instead.': 'Votre image par défaut s\'affichera à la place.',
         'Profile photo removed.': 'Photo de profil supprimée.',
         'Profile photo updated.': 'Photo de profil mise à jour.',
+        'View story': 'Voir la story',
+        'View profile picture': 'Voir la photo de profil',
       },
       'ha': <String, String>{
         'Unable to load your profile.': 'Ba a iya loda bayananka ba.',
@@ -485,6 +489,8 @@ const Map<String, Map<String, String>> profileTranslations =
         'Your default picture will show instead.': 'Hotonka na asali zai bayyana a maimakonsa.',
         'Profile photo removed.': 'An cire hoton bayanai.',
         'Profile photo updated.': 'An sabunta hoton bayanai.',
+        'View story': 'Duba labari',
+        'View profile picture': 'Duba hoton bayanai',
       },
       'yo': <String, String>{
         'Unable to load your profile.': 'Kò ṣeé gbé profaili rẹ wá.',
@@ -646,6 +652,8 @@ const Map<String, Map<String, String>> profileTranslations =
         'Your default picture will show instead.': 'Àwòrán àkọ́kọ́ rẹ ni yóò hàn dípò rẹ̀.',
         'Profile photo removed.': 'A ti yọ fọ́tò profaili kúrò.',
         'Profile photo updated.': 'A ti ṣe àtúnṣe fọ́tò profaili.',
+        'View story': 'Wo ìtàn',
+        'View profile picture': 'Wo fọ́tò profaili',
       },
       'hi': <String, String>{
         'Unable to load your profile.': 'आपकी प्रोफ़ाइल लोड नहीं हो सकी।',
@@ -807,5 +815,7 @@ const Map<String, Map<String, String>> profileTranslations =
         'Your default picture will show instead.': 'इसकी जगह आपकी डिफ़ॉल्ट तस्वीर दिखेगी।',
         'Profile photo removed.': 'प्रोफ़ाइल फ़ोटो हटा दी गई।',
         'Profile photo updated.': 'प्रोफ़ाइल फ़ोटो अपडेट हो गई।',
+        'View story': 'स्टोरी देखें',
+        'View profile picture': 'प्रोफ़ाइल फ़ोटो देखें',
       },
     };
