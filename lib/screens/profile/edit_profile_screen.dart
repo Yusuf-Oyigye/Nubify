@@ -107,6 +107,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   bool _removeCover = false;
 
+  // The part of the cover people see (dragged into place).
+  Alignment _coverFocus = Alignment.center;
+
+  bool _coverFocusChanged = false;
+
   //===================================================
   // STATE
   //===================================================
@@ -173,6 +178,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _currentPhotoUrl = (data['photoUrl'] ?? '').toString();
 
       _currentCoverUrl = (data['coverUrl'] ?? '').toString().trim();
+
+      _coverFocus = coverFocusFrom(data);
 
       _avatarStyle = NubifyAvatarStyle.fromProfile(data);
 
@@ -435,9 +442,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         await _profileService.setCoverPhoto(
           cover.bytes,
           contentType: cover.contentType,
+          focusX: _coverFocus.x,
+          focusY: _coverFocus.y,
         );
       } else if (_removeCover && _currentCoverUrl.isNotEmpty) {
         await _profileService.setCoverPhoto(null);
+      } else if (_coverFocusChanged && _currentCoverUrl.isNotEmpty) {
+        await _profileService.setCoverFocus(_coverFocus.x, _coverFocus.y);
       }
 
       if (phone.isEmpty) {
@@ -945,7 +956,35 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       setState(() {
         _newCover = null;
         _removeCover = true;
+        _coverFocus = Alignment.center;
       });
+      return;
+    }
+
+    if (choice == 'adjust') {
+      final PickedCover? pending = _newCover;
+      final ImageProvider? image = pending != null
+          ? MemoryImage(pending.bytes)
+          : _currentCoverUrl.isNotEmpty
+          ? NetworkImage(_currentCoverUrl)
+          : null;
+
+      if (image == null) {
+        return;
+      }
+
+      final Alignment? focus = await showCoverPositionEditor(
+        context,
+        image: image,
+        initial: _coverFocus,
+      );
+
+      if (focus != null && mounted) {
+        setState(() {
+          _coverFocus = focus;
+          _coverFocusChanged = true;
+        });
+      }
       return;
     }
 
@@ -955,9 +994,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
 
+    // Choose the part of the new photo people see.
+    final Alignment? focus = await showCoverPositionEditor(
+      context,
+      image: MemoryImage(picked.bytes),
+    );
+
+    if (focus == null || !mounted) {
+      return;
+    }
+
     setState(() {
       _newCover = picked;
       _removeCover = false;
+      _coverFocus = focus;
+      _coverFocusChanged = true;
     });
   }
 
@@ -980,6 +1031,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: ProfileCover(
                 coverUrl: _removeCover ? '' : _currentCoverUrl,
                 pending: _newCover?.bytes,
+                focus: _coverFocus,
                 accent: NubifyFacultyCatalog.displayFor(
                   _facultyController.text,
                 ).color,

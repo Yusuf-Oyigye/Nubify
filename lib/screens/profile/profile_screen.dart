@@ -86,6 +86,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   /// The new cover, shown while it uploads.
   Uint8List? _pendingCover;
 
+  /// A new position, shown while it saves.
+  Alignment? _pendingFocus;
+
   bool _coverBusy = false;
 
   //===================================================
@@ -346,17 +349,59 @@ class _ProfileScreenState extends State<ProfileScreen>
   // ADD / CHANGE / REMOVE THE COVER PHOTO
   //===================================================
 
-  Future<void> _editCover({required bool hasCover}) async {
+  Future<void> _editCover(Map<String, dynamic> data) async {
     if (_coverBusy) {
       return;
     }
 
+    final String coverUrl = (data['coverUrl'] ?? '').toString().trim();
+
     final String? choice = await showProfileCoverOptions(
       context,
-      hasCover: hasCover,
+      hasCover: coverUrl.isNotEmpty,
     );
 
     if (choice == null || !mounted) {
+      return;
+    }
+
+    //===================================================
+    // DRAG THE CURRENT COVER TO A NEW POSITION
+    //===================================================
+    if (choice == 'adjust' && coverUrl.isNotEmpty) {
+      final Alignment? focus = await showCoverPositionEditor(
+        context,
+        image: NetworkImage(coverUrl),
+        initial: coverFocusFrom(data),
+      );
+
+      if (focus == null || !mounted) {
+        return;
+      }
+
+      setState(() {
+        _pendingFocus = focus;
+        _coverBusy = true;
+      });
+
+      try {
+        await _profileService.setCoverFocus(focus.x, focus.y);
+        if (mounted) {
+          _showMessage(context.tr('Cover photo updated.'));
+        }
+      } catch (error) {
+        debugPrint('Cover position error: $error');
+        if (mounted) {
+          _showMessage(context.tr("Couldn't update your cover photo. Please try again."));
+        }
+      } finally {
+        if (mounted) {
+          setState(() {
+            _pendingFocus = null;
+            _coverBusy = false;
+          });
+        }
+      }
       return;
     }
 
@@ -386,8 +431,19 @@ class _ProfileScreenState extends State<ProfileScreen>
       return;
     }
 
+    // Choose the part of the new photo people see.
+    final Alignment? focus = await showCoverPositionEditor(
+      context,
+      image: MemoryImage(picked.bytes),
+    );
+
+    if (focus == null || !mounted) {
+      return;
+    }
+
     setState(() {
       _pendingCover = picked.bytes;
+      _pendingFocus = focus;
       _coverBusy = true;
     });
 
@@ -395,6 +451,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       final String url = await _profileService.setCoverPhoto(
         picked.bytes,
         contentType: picked.contentType,
+        focusX: focus.x,
+        focusY: focus.y,
       );
 
       // Load the uploaded picture before swapping it in, so the
@@ -415,6 +473,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       if (mounted) {
         setState(() {
           _pendingCover = null;
+          _pendingFocus = null;
           _coverBusy = false;
         });
       }
@@ -1101,13 +1160,14 @@ class _ProfileScreenState extends State<ProfileScreen>
                           image: NetworkImage(coverUrl),
                         )
                       : _isOwner
-                      ? () => _editCover(hasCover: false)
+                      ? () => _editCover(data)
                       : null,
 
                   child: ProfileCover(
                     key: const ValueKey<String>('profile-cover'),
                     coverUrl: coverUrl,
                     pending: _pendingCover,
+                    focus: _pendingFocus ?? coverFocusFrom(data),
                     accent: facultyStyle.color,
                     fadeTo: pageColor,
                     busy: _coverBusy,
@@ -1126,7 +1186,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   child: ProfileCoverEditButton(
                     hasCover: hasCover,
                     busy: _coverBusy,
-                    onTap: () => _editCover(hasCover: hasCover),
+                    onTap: () => _editCover(data),
                   ),
                 ),
 
@@ -1390,7 +1450,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
           ],
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
           //===================================================
           // BUTTONS
@@ -1402,7 +1462,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   child: FilledButton.icon(
                     onPressed: _openEditProfile,
 
-                    icon: const Icon(Icons.edit_outlined, size: 19),
+                    icon: const Icon(Icons.edit_outlined, size: 17),
 
                     label: Text(
                       context.tr('Edit Profile'),
@@ -1446,7 +1506,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             isFollowing
                                 ? Icons.person_remove_outlined
                                 : Icons.person_add_alt_1_rounded,
-                            size: 19,
+                            size: 17,
                           ),
 
                     label: Text(
@@ -1469,7 +1529,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       _openChat(data);
                     },
 
-                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
+                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
 
                     label: Text(
                       context.tr('Message'),
@@ -1498,10 +1558,10 @@ class _ProfileScreenState extends State<ProfileScreen>
     return FilledButton.styleFrom(
       backgroundColor: _blue,
       foregroundColor: Colors.white,
-      minimumSize: const Size.fromHeight(44),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      minimumSize: const Size.fromHeight(40),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
     );
   }
 
@@ -1510,10 +1570,10 @@ class _ProfileScreenState extends State<ProfileScreen>
     return FilledButton.styleFrom(
       backgroundColor: colors.onSurface.withValues(alpha: 0.08),
       foregroundColor: colors.onSurface,
-      minimumSize: const Size.fromHeight(44),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      minimumSize: const Size.fromHeight(40),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
     );
   }
 
@@ -2542,14 +2602,14 @@ class _ProfileSquareButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: colors.onSurface.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: SizedBox(
-            width: 48,
-            height: 44,
-            child: Icon(icon, size: 20, color: colors.onSurface),
+            width: 46,
+            height: 40,
+            child: Icon(icon, size: 18, color: colors.onSurface),
           ),
         ),
       ),

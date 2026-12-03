@@ -743,6 +743,8 @@ class ProfileService {
   Future<String> setCoverPhoto(
     Uint8List? image, {
     String contentType = 'image/jpeg',
+    double focusX = 0,
+    double focusY = 0,
   }) async {
     final User? authUser = _auth.currentUser;
 
@@ -780,6 +782,8 @@ class ProfileService {
     await userRef.update(<String, dynamic>{
       'coverUrl': url,
       'coverPath': path,
+      'coverFocusX': image == null ? 0 : focusX,
+      'coverFocusY': image == null ? 0 : focusY,
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
@@ -792,6 +796,24 @@ class ProfileService {
     }
 
     return url;
+  }
+
+  /// The part of the cover kept in view (-1..1 on each axis,
+  /// 0 = centre), chosen by dragging the photo.
+  Future<void> setCoverFocus(double focusX, double focusY) async {
+    final User? authUser = _auth.currentUser;
+
+    if (authUser == null) {
+      throw Exception('Please log in again.');
+    }
+
+    await _firestore.collection('users').doc(authUser.uid).update(
+      <String, dynamic>{
+        'coverFocusX': focusX.clamp(-1.0, 1.0),
+        'coverFocusY': focusY.clamp(-1.0, 1.0),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+    );
   }
 
   //===================================================

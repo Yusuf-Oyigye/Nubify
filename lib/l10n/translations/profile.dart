@@ -155,6 +155,10 @@ const Map<String, Map<String, String>> profileTranslations =
         'Cover photo updated.': 'تم تحديث صورة الغلاف.',
         'Share profile': 'مشاركة الملف الشخصي',
         'More options': 'خيارات أخرى',
+        'Reposition cover photo': 'تعديل موضع صورة الغلاف',
+        'Drag the photo to choose what people see.': 'اسحب الصورة لتختار ما يراه الناس.',
+        'Drag to reposition': 'اسحب لتغيير الموضع',
+        'This is how your cover will look on your profile.': 'هكذا سيظهر غلافك في ملفك الشخصي.',
       },
       'fr': <String, String>{
         'Unable to load your profile.': 'Impossible de charger votre profil.',
@@ -308,6 +312,10 @@ const Map<String, Map<String, String>> profileTranslations =
         'Cover photo updated.': 'Photo de couverture mise à jour.',
         'Share profile': 'Partager le profil',
         'More options': 'Plus d\'options',
+        'Reposition cover photo': 'Repositionner la photo de couverture',
+        'Drag the photo to choose what people see.': 'Faites glisser la photo pour choisir ce que les gens voient.',
+        'Drag to reposition': 'Glissez pour repositionner',
+        'This is how your cover will look on your profile.': 'Voici à quoi ressemblera votre couverture sur votre profil.',
       },
       'ha': <String, String>{
         'Unable to load your profile.': 'Ba a iya loda bayananka ba.',
@@ -461,6 +469,10 @@ const Map<String, Map<String, String>> profileTranslations =
         'Cover photo updated.': 'An sabunta hoton bango.',
         'Share profile': 'Raba bayanan martaba',
         'More options': 'Ƙarin zaɓuɓɓuka',
+        'Reposition cover photo': 'Gyara matsayin hoton bango',
+        'Drag the photo to choose what people see.': 'Ja hoton don zaɓar abin da mutane za su gani.',
+        'Drag to reposition': 'Ja don gyara matsayi',
+        'This is how your cover will look on your profile.': 'Haka hoton bangonka zai bayyana a bayananka.',
       },
       'yo': <String, String>{
         'Unable to load your profile.': 'Kò ṣeé gbé profaili rẹ wá.',
@@ -614,6 +626,10 @@ const Map<String, Map<String, String>> profileTranslations =
         'Cover photo updated.': 'A ti ṣe àtúnṣe àwòrán ìbòrí.',
         'Share profile': 'Pín profaili',
         'More options': 'Àwọn àṣàyàn mìíràn',
+        'Reposition cover photo': 'Ṣàtúnṣe ipò àwòrán ìbòrí',
+        'Drag the photo to choose what people see.': 'Fa àwòrán náà láti yan ohun tí àwọn ènìyàn yóò rí.',
+        'Drag to reposition': 'Fà á láti ṣàtúnṣe ipò',
+        'This is how your cover will look on your profile.': 'Báyìí ni àwòrán ìbòrí rẹ yóò ṣe hàn lórí profaili rẹ.',
       },
       'hi': <String, String>{
         'Unable to load your profile.': 'आपकी प्रोफ़ाइल लोड नहीं हो सकी।',
@@ -767,5 +783,9 @@ const Map<String, Map<String, String>> profileTranslations =
         'Cover photo updated.': 'कवर फ़ोटो अपडेट हो गई।',
         'Share profile': 'प्रोफ़ाइल शेयर करें',
         'More options': 'और विकल्प',
+        'Reposition cover photo': 'कवर फ़ोटो की जगह बदलें',
+        'Drag the photo to choose what people see.': 'लोग क्या देखें, यह चुनने के लिए फ़ोटो खींचें।',
+        'Drag to reposition': 'जगह बदलने के लिए खींचें',
+        'This is how your cover will look on your profile.': 'आपकी प्रोफ़ाइल पर आपका कवर ऐसा दिखेगा।',
       },
     };
