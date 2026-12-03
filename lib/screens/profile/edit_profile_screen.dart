@@ -1072,38 +1072,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           //===================================================
           // PROFILE IMAGE
           //===================================================
+          // Rounded square, the same shape as on the profile.
           Container(
             padding: const EdgeInsets.all(4),
 
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(36),
               color: Theme.of(context).scaffoldBackgroundColor,
             ),
 
-            child: imageProvider == null
-                ? ClipOval(
-                    child: NubifyAvatar(
-                      style: _avatarStyle,
-                      faculty: _facultyController.text,
-                      size: 116,
-                    ),
-                  )
-                : CircleAvatar(
-                    radius: 58,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(32),
 
-                    backgroundColor: _blue.withValues(alpha: 0.20),
-
-                    backgroundImage: imageProvider,
-                  ),
+              child: Container(
+                width: 116,
+                height: 116,
+                color: _blue.withValues(alpha: 0.20),
+                child: imageProvider == null
+                    ? NubifyAvatar(
+                        style: _avatarStyle,
+                        faculty: _facultyController.text,
+                        size: 116,
+                        square: true,
+                      )
+                    : Image(image: imageProvider, fit: BoxFit.cover),
+              ),
+            ),
           ),
 
           //===================================================
           // CHANGE PHOTO BUTTON
           //===================================================
           Positioned(
-            right: -3,
+            right: -8,
 
-            bottom: 2,
+            bottom: -6,
 
             child: Material(
               color: _blue,

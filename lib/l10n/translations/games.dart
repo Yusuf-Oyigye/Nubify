@@ -147,6 +147,9 @@ const Map<String, Map<String, String>> gamesTranslations =
         'Pick a game, then create a table or take an open seat.': 'اختر لعبة، ثم أنشئ طاولة أو اجلس في مقعد متاح.',
         'No games match "{query}".': 'لا توجد ألعاب تطابق "{query}".',
         'Search games': 'ابحث عن الألعاب',
+        'The best {game} players this week, by wins.': 'أفضل لاعبي {game} هذا الأسبوع، حسب الانتصارات.',
+        'The best {game} players of all time, by wins.': 'أفضل لاعبي {game} على الإطلاق، حسب الانتصارات.',
+        'The {game} leaderboard opens when the game arrives.': 'تُفتح لوحة صدارة {game} عند وصول اللعبة.',
       },
       'fr': <String, String>{
         'It\'s a draw': 'Match nul',
@@ -292,6 +295,9 @@ const Map<String, Map<String, String>> gamesTranslations =
         'Pick a game, then create a table or take an open seat.': 'Choisissez un jeu, puis créez une table ou prenez une place libre.',
         'No games match "{query}".': 'Aucun jeu ne correspond à « {query} ».',
         'Search games': 'Rechercher des jeux',
+        'The best {game} players this week, by wins.': 'Les meilleurs joueurs de {game} cette semaine, par victoires.',
+        'The best {game} players of all time, by wins.': 'Les meilleurs joueurs de {game} de tous les temps, par victoires.',
+        'The {game} leaderboard opens when the game arrives.': 'Le classement de {game} ouvrira quand le jeu arrivera.',
       },
       'ha': <String, String>{
         'It\'s a draw': 'Kunnen doki',
@@ -437,6 +443,9 @@ const Map<String, Map<String, String>> gamesTranslations =
         'Pick a game, then create a table or take an open seat.': 'Zaɓi wasa, sannan ka ƙirƙiri tebur ko ka zauna a kujerar da babu kowa.',
         'No games match "{query}".': 'Babu wasan da ya dace da "{query}".',
         'Search games': 'Nemi wasanni',
+        'The best {game} players this week, by wins.': 'Mafi kyawun ƴan wasan {game} a wannan makon, bisa nasarori.',
+        'The best {game} players of all time, by wins.': 'Mafi kyawun ƴan wasan {game} a kowane lokaci, bisa nasarori.',
+        'The {game} leaderboard opens when the game arrives.': 'Teburin jagora na {game} zai buɗe idan wasan ya iso.',
       },
       'yo': <String, String>{
         'It\'s a draw': 'Ọ̀mì ni',
@@ -582,6 +591,9 @@ const Map<String, Map<String, String>> gamesTranslations =
         'Pick a game, then create a table or take an open seat.': 'Yan eré kan, lẹ́yìn náà ṣẹ̀dá tábìlì tàbí jókòó sí ìjókòó òfo kan.',
         'No games match "{query}".': 'Kò sí eré tó bá "{query}" mu.',
         'Search games': 'Wá eré',
+        'The best {game} players this week, by wins.': 'Àwọn olùṣeré {game} tó dára jù lọ ní ọ̀sẹ̀ yìí, nípa ìṣẹ́gun.',
+        'The best {game} players of all time, by wins.': 'Àwọn olùṣeré {game} tó dára jù lọ láti ìbẹ̀rẹ̀, nípa ìṣẹ́gun.',
+        'The {game} leaderboard opens when the game arrives.': 'Tábìlì aṣáájú {game} yóò ṣí nígbà tí eré náà bá dé.',
       },
       'hi': <String, String>{
         'It\'s a draw': 'मुकाबला बराबर रहा',
@@ -727,5 +739,8 @@ const Map<String, Map<String, String>> gamesTranslations =
         'Pick a game, then create a table or take an open seat.': 'कोई खेल चुनें, फिर टेबल बनाएँ या कोई खाली सीट लें।',
         'No games match "{query}".': '"{query}" से मेल खाता कोई खेल नहीं।',
         'Search games': 'खेल खोजें',
+        'The best {game} players this week, by wins.': 'इस हफ़्ते {game} के सबसे अच्छे खिलाड़ी, जीत के हिसाब से।',
+        'The best {game} players of all time, by wins.': 'अब तक के {game} के सबसे अच्छे खिलाड़ी, जीत के हिसाब से।',
+        'The {game} leaderboard opens when the game arrives.': '{game} का लीडरबोर्ड खेल आने पर खुलेगा।',
       },
     };

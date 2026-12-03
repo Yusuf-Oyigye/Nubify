@@ -732,6 +732,62 @@ class ProfileService {
   }
 
   //===================================================
+  // PROFILE PHOTO (straight from the profile screen)
+  //
+  // A new photo, or null to go back to the default picture
+  // in the faculty colour. Posts and stories show the new
+  // picture too. Returns the picture's address.
+  //===================================================
+
+  Future<String> setProfilePhoto(Uint8List? photo) async {
+    final User? authUser = _auth.currentUser;
+
+    if (authUser == null) {
+      throw Exception('Please log in again.');
+    }
+
+    final DocumentReference<Map<String, dynamic>> userRef = _firestore
+        .collection('users')
+        .doc(authUser.uid);
+
+    final Map<String, dynamic> data =
+        (await userRef.get()).data() ?? <String, dynamic>{};
+
+    final bool useDefault = photo == null;
+
+    final Uint8List picture =
+        photo ??
+        await NubifyAvatarPainter.renderPng(
+          style: NubifyAvatarStyle.fromProfile(data),
+          color: NubifyAvatarColors.forFaculty(
+            (data['faculty'] ?? '').toString(),
+          ),
+        );
+
+    final String photoUrl = await StorageMethods().uploadImageToStorage(
+      'profilePics',
+      picture,
+      false,
+    );
+
+    await userRef.update(<String, dynamic>{
+      'photoUrl': photoUrl,
+      'avatarPhoto': useDefault,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    try {
+      await _syncProfileCopies(authUser.uid, <String, dynamic>{
+        'photoUrl': photoUrl,
+      });
+    } catch (error) {
+      debugPrint('Profile photo copies not updated: $error');
+    }
+
+    return photoUrl;
+  }
+
+  //===================================================
   // COVER PHOTO
   //
   // The wide picture at the top of the profile. Every new

@@ -159,6 +159,10 @@ const Map<String, Map<String, String>> profileTranslations =
         'Drag the photo to choose what people see.': 'اسحب الصورة لتختار ما يراه الناس.',
         'Drag to reposition': 'اسحب لتغيير الموضع',
         'This is how your cover will look on your profile.': 'هكذا سيظهر غلافك في ملفك الشخصي.',
+        'Couldn\'t update your profile photo. Please try again.': 'تعذّر تحديث صورتك الشخصية. حاول مرة أخرى.',
+        'Your default picture will show instead.': 'ستظهر صورتك الافتراضية بدلًا منها.',
+        'Profile photo removed.': 'تمت إزالة الصورة الشخصية.',
+        'Profile photo updated.': 'تم تحديث الصورة الشخصية.',
       },
       'fr': <String, String>{
         'Unable to load your profile.': 'Impossible de charger votre profil.',
@@ -316,6 +320,10 @@ const Map<String, Map<String, String>> profileTranslations =
         'Drag the photo to choose what people see.': 'Faites glisser la photo pour choisir ce que les gens voient.',
         'Drag to reposition': 'Glissez pour repositionner',
         'This is how your cover will look on your profile.': 'Voici à quoi ressemblera votre couverture sur votre profil.',
+        'Couldn\'t update your profile photo. Please try again.': 'Impossible de mettre à jour votre photo de profil. Veuillez réessayer.',
+        'Your default picture will show instead.': 'Votre image par défaut s\'affichera à la place.',
+        'Profile photo removed.': 'Photo de profil supprimée.',
+        'Profile photo updated.': 'Photo de profil mise à jour.',
       },
       'ha': <String, String>{
         'Unable to load your profile.': 'Ba a iya loda bayananka ba.',
@@ -473,6 +481,10 @@ const Map<String, Map<String, String>> profileTranslations =
         'Drag the photo to choose what people see.': 'Ja hoton don zaɓar abin da mutane za su gani.',
         'Drag to reposition': 'Ja don gyara matsayi',
         'This is how your cover will look on your profile.': 'Haka hoton bangonka zai bayyana a bayananka.',
+        'Couldn\'t update your profile photo. Please try again.': 'An kasa sabunta hoton bayananka. Da fatan za a sake gwadawa.',
+        'Your default picture will show instead.': 'Hotonka na asali zai bayyana a maimakonsa.',
+        'Profile photo removed.': 'An cire hoton bayanai.',
+        'Profile photo updated.': 'An sabunta hoton bayanai.',
       },
       'yo': <String, String>{
         'Unable to load your profile.': 'Kò ṣeé gbé profaili rẹ wá.',
@@ -630,6 +642,10 @@ const Map<String, Map<String, String>> profileTranslations =
         'Drag the photo to choose what people see.': 'Fa àwòrán náà láti yan ohun tí àwọn ènìyàn yóò rí.',
         'Drag to reposition': 'Fà á láti ṣàtúnṣe ipò',
         'This is how your cover will look on your profile.': 'Báyìí ni àwòrán ìbòrí rẹ yóò ṣe hàn lórí profaili rẹ.',
+        'Couldn\'t update your profile photo. Please try again.': 'A kò lè ṣe àtúnṣe fọ́tò profaili rẹ. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i.',
+        'Your default picture will show instead.': 'Àwòrán àkọ́kọ́ rẹ ni yóò hàn dípò rẹ̀.',
+        'Profile photo removed.': 'A ti yọ fọ́tò profaili kúrò.',
+        'Profile photo updated.': 'A ti ṣe àtúnṣe fọ́tò profaili.',
       },
       'hi': <String, String>{
         'Unable to load your profile.': 'आपकी प्रोफ़ाइल लोड नहीं हो सकी।',
@@ -787,5 +803,9 @@ const Map<String, Map<String, String>> profileTranslations =
         'Drag the photo to choose what people see.': 'लोग क्या देखें, यह चुनने के लिए फ़ोटो खींचें।',
         'Drag to reposition': 'जगह बदलने के लिए खींचें',
         'This is how your cover will look on your profile.': 'आपकी प्रोफ़ाइल पर आपका कवर ऐसा दिखेगा।',
+        'Couldn\'t update your profile photo. Please try again.': 'आपकी प्रोफ़ाइल फ़ोटो अपडेट नहीं हो सकी। कृपया फिर से कोशिश करें।',
+        'Your default picture will show instead.': 'इसकी जगह आपकी डिफ़ॉल्ट तस्वीर दिखेगी।',
+        'Profile photo removed.': 'प्रोफ़ाइल फ़ोटो हटा दी गई।',
+        'Profile photo updated.': 'प्रोफ़ाइल फ़ोटो अपडेट हो गई।',
       },
     };

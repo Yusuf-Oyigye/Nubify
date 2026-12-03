@@ -3,8 +3,10 @@
 // NUBIFY GAMES (server side)
 //
 // nubifyGameFinished: when a table in gameTables/{id}
-// becomes "finished", every player's leaderboard row in
-// gameStats/{game}_{uid} is updated once:
+// becomes "finished", every player's leaderboard rows are
+// updated once: gameStats/{game}_{uid} (the whole game) and
+// gameStats/{game}-{mode}_{uid} (one board per game mode,
+// e.g. pool-eightBall and pool-points):
 //   played, wins, losses, points (score + 10 for a win),
 //   streak, bestStreak, and this week's wins and points.
 // The app can only read gameStats, so nobody can give
@@ -63,6 +65,9 @@ exports.nubifyGameFinished = onDocumentUpdated(
 
       const tableRef = event.data.after.ref;
       const game = String(after.game || "pool");
+      const mode = String(after.mode || "").trim();
+      // One board for the game, and one for this mode of it.
+      const boards = mode ? [game, `${game}-${mode}`] : [game];
       const players = Array.isArray(after.players) ?
         after.players.map(String) : [];
       const winner = after.winnerId ? String(after.winnerId) : null;
@@ -78,13 +83,23 @@ exports.nubifyGameFinished = onDocumentUpdated(
           const table = await tx.get(tableRef);
           if ((table.data() || {}).statsRecorded === true) return;
 
-          const refs = players.map((uid) =>
-            db().collection("gameStats").doc(`${game}_${uid}`));
-          const snaps = await Promise.all(refs.map((ref) => tx.get(ref)));
+          // Every read happens before any write.
+          const rows = [];
+          boards.forEach((board) => {
+            players.forEach((uid, i) => {
+              rows.push({
+                board,
+                uid,
+                i,
+                ref: db().collection("gameStats").doc(`${board}_${uid}`),
+              });
+            });
+          });
+          const snaps = await Promise.all(rows.map((row) => tx.get(row.ref)));
           const people = await Promise.all(players.map(person));
 
-          players.forEach((uid, i) => {
-            const old = snaps[i].exists ? snaps[i].data() : {};
+          rows.forEach(({board, uid, i, ref}, n) => {
+            const old = snaps[n].exists ? snaps[n].data() : {};
             const won = winner === uid;
             const lost = winner !== null && !won;
             const score = Number(scores[uid] || 0);
@@ -92,9 +107,9 @@ exports.nubifyGameFinished = onDocumentUpdated(
             const sameWeek = old.weekKey === week;
             const streak = won ? Number(old.streak || 0) + 1 : 0;
 
-            tx.set(refs[i], {
+            tx.set(ref, {
               uid,
-              game,
+              game: board,
               name: people[i].name,
               photoUrl: people[i].photoUrl,
               played: Number(old.played || 0) + 1,

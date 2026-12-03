@@ -825,9 +825,10 @@ class _StoryTrayState extends State<StoryTray> {
           ),
 
           //===================================================
-          // HEART BORDER
+          // HEART BORDER (only while there is a story)
           //===================================================
 
+          if (hasStory)
           Positioned.fill(
             child:
             IgnorePointer(

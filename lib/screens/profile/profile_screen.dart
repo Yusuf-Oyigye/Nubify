@@ -2,12 +2,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../models/feed/post.dart';
+import '../../models/stories/story.dart';
 import '../../services/auth/auth_method.dart';
 import '../../services/profile/profile_activity_service.dart';
 import '../../services/profile/profile_service.dart';
+import '../../services/stories/story_service.dart';
+import '../../utils/common/utils.dart';
 import '../../utils/faculties/faculty_catalog.dart';
 import '../../widgets/feed/post_card.dart';
 import '../feed/comment_screen.dart';
@@ -15,6 +19,7 @@ import '../chat/conversation_screen.dart';
 import 'edit_profile_screen.dart';
 import '../feed/hidden_posts_screen.dart';
 import '../stories/story_archive_screen.dart';
+import '../stories/story_viewer_screen.dart';
 import '../../widgets/stories/story_highlights.dart';
 import 'user_connections_screen.dart';
 import '../../widgets/profile/report_user_dialog.dart';
@@ -90,6 +95,18 @@ class _ProfileScreenState extends State<ProfileScreen>
   Alignment? _pendingFocus;
 
   bool _coverBusy = false;
+
+  //===================================================
+  // PROFILE PHOTO (camera badge) AND STORY RING
+  //===================================================
+
+  /// A new photo, shown while it uploads.
+  Uint8List? _pendingPhoto;
+
+  bool _photoBusy = false;
+
+  late final Stream<List<NubifyStory>> _activeStories = StoryService()
+      .watchActiveStories();
 
   //===================================================
   // STABLE STREAMS
@@ -1065,10 +1082,10 @@ class _ProfileScreenState extends State<ProfileScreen>
   // Cover height below the status bar.
   static const double _coverBody = 150;
 
-  static const double _avatarSize = 96;
+  static const double _avatarSize = 106;
 
   // How far the profile photo hangs below the cover.
-  static const double _avatarDrop = 50;
+  static const double _avatarDrop = 54;
 
   double _coverHeight(BuildContext context) =>
       MediaQuery.paddingOf(context).top + _coverBody;
@@ -1128,8 +1145,6 @@ class _ProfileScreenState extends State<ProfileScreen>
     final double coverHeight = _coverHeight(context);
 
     final bool hasCover = coverUrl.isNotEmpty;
-
-    const double photoInner = _avatarSize - 8;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1191,70 +1206,21 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
 
               //===================================================
-              // PROFILE PHOTO (rounded square on the cover's edge)
+              // PROFILE PHOTO (rounded square on the cover's edge),
+              // with the story ring and, for the owner, a camera.
               //===================================================
               Positioned(
                 left: 16,
                 top: coverHeight + _avatarDrop - _avatarSize,
 
-                child: GestureDetector(
-                  onTap: photoUrl.isEmpty && !avatarPhoto
-                      ? null
-                      : () {
-                          _showFullProfilePhoto(
-                            photoUrl: photoUrl,
-
-                            displayName: displayName,
-
-                            avatar: avatarPhoto
-                                ? NubifyAvatar(
-                                    style: avatarStyle,
-                                    faculty: faculty,
-                                    size: 300,
-                                    square: true,
-                                  )
-                                : null,
-                          );
-                        },
-
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-
-                    decoration: BoxDecoration(
-                      color: pageColor,
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: <BoxShadow>[
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.22),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-
-                    child: ClipRRect(
-                      key: const ValueKey<String>('profile-photo'),
-                      borderRadius: BorderRadius.circular(24),
-                      child: Container(
-                        width: photoInner,
-                        height: photoInner,
-                        color: _blue.withValues(alpha: 0.15),
-                        child: avatarPhoto
-                            ? NubifyAvatar(
-                                style: avatarStyle,
-                                faculty: faculty,
-                                size: photoInner,
-                                square: true,
-                              )
-                            : Image.network(
-                                photoUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    const Icon(Icons.person_rounded, size: 45),
-                              ),
-                      ),
-                    ),
-                  ),
+                child: _buildProfilePhoto(
+                  data: data,
+                  photoUrl: photoUrl,
+                  avatarPhoto: avatarPhoto,
+                  avatarStyle: avatarStyle,
+                  faculty: faculty,
+                  displayName: displayName,
+                  pageColor: pageColor,
                 ),
               ),
 
@@ -1738,6 +1704,337 @@ class _ProfileScreenState extends State<ProfileScreen>
       0.0,
       barHeight,
     );
+  }
+
+  //===================================================
+  // PROFILE PHOTO
+  //
+  // Story ring: blue while there's a story you haven't
+  // seen, grey once you've seen it all, nothing at all
+  // without a story. Tap: the story (or the photo when
+  // there's no story). Long press: the photo. The owner
+  // gets a camera to change or remove the photo here.
+  //===================================================
+
+  static const Color _storyUnseen = Color(0xFF29B6F6);
+
+  static const Color _storySeen = Color(0xFF7D838C);
+
+  Widget _buildProfilePhoto({
+    required Map<String, dynamic> data,
+    required String photoUrl,
+    required bool avatarPhoto,
+    required String avatarStyle,
+    required String faculty,
+    required String displayName,
+    required Color pageColor,
+  }) {
+    // Ring 3 + gap 3 on each side.
+    const double inner = _avatarSize - 12;
+
+    return StreamBuilder<List<NubifyStory>>(
+      stream: _activeStories,
+
+      builder: (BuildContext context, AsyncSnapshot<List<NubifyStory>> snapshot) {
+        final String me = _auth.currentUser?.uid ?? '';
+
+        final List<NubifyStory> stories =
+            (snapshot.data ?? const <NubifyStory>[])
+                .where(
+                  (NubifyStory story) =>
+                      story.uid == _profileUid && !story.isExpired,
+                )
+                .toList()
+              ..sort(
+                (NubifyStory a, NubifyStory b) =>
+                    b.createdAt.compareTo(a.createdAt),
+              );
+
+        final bool hasStory = stories.isNotEmpty;
+
+        final bool unseen = stories.any(
+          (NubifyStory story) => !story.viewerIds.contains(me),
+        );
+
+        final Color? ring = !hasStory
+            ? null
+            : unseen
+            ? _storyUnseen
+            : _storySeen;
+
+        void showPhoto() {
+          if (photoUrl.isEmpty && !avatarPhoto) {
+            return;
+          }
+          _showFullProfilePhoto(
+            photoUrl: photoUrl,
+            displayName: displayName,
+            avatar: avatarPhoto
+                ? NubifyAvatar(
+                    style: avatarStyle,
+                    faculty: faculty,
+                    size: 300,
+                    square: true,
+                  )
+                : null,
+          );
+        }
+
+        final Uint8List? pending = _pendingPhoto;
+
+        final Widget picture = pending != null
+            ? Image.memory(pending, fit: BoxFit.cover, gaplessPlayback: true)
+            : avatarPhoto
+            ? NubifyAvatar(
+                style: avatarStyle,
+                faculty: faculty,
+                size: inner,
+                square: true,
+              )
+            : Image.network(
+                photoUrl,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) =>
+                    const Icon(Icons.person_rounded, size: 45),
+              );
+
+        return Stack(
+          clipBehavior: Clip.none,
+
+          children: <Widget>[
+            GestureDetector(
+              onTap: hasStory ? () => _openProfileStories(stories) : showPhoto,
+
+              onLongPress: showPhoto,
+
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                width: _avatarSize,
+                height: _avatarSize,
+                padding: const EdgeInsets.all(3),
+
+                decoration: BoxDecoration(
+                  color: ring ?? pageColor,
+                  borderRadius: BorderRadius.circular(31),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.22),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+
+                  decoration: BoxDecoration(
+                    color: pageColor,
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+
+                  child: ClipRRect(
+                    key: const ValueKey<String>('profile-photo'),
+                    borderRadius: BorderRadius.circular(25),
+                    child: ColoredBox(
+                      color: _blue.withValues(alpha: 0.15),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: <Widget>[
+                          picture,
+                          if (_photoBusy)
+                            const ColoredBox(
+                              color: Color(0x61000000),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.4,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            //===================================================
+            // CAMERA: CHANGE OR REMOVE THE PHOTO (owner only)
+            //===================================================
+            if (_isOwner)
+              Positioned(
+                right: -6,
+                bottom: -6,
+
+                child: Tooltip(
+                  message: context.tr('Change profile picture'),
+                  child: Material(
+                    color: _blue,
+                    shape: CircleBorder(
+                      side: BorderSide(color: pageColor, width: 3),
+                    ),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _photoBusy ? null : () => _editProfilePhoto(data),
+                      child: const Padding(
+                        padding: EdgeInsets.all(7),
+                        child: Icon(
+                          Icons.photo_camera_rounded,
+                          size: 17,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// This person's stories, from the first one you haven't seen.
+  void _openProfileStories(List<NubifyStory> stories) {
+    final String me = _auth.currentUser?.uid ?? '';
+
+    final int unread = stories.indexWhere(
+      (NubifyStory story) => !story.viewerIds.contains(me),
+    );
+
+    Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => StoryViewerScreen(
+          stories: stories,
+          initialIndex: unread < 0 ? 0 : unread,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editProfilePhoto(Map<String, dynamic> data) async {
+    if (_photoBusy) {
+      return;
+    }
+
+    final String oldUrl = (data['photoUrl'] ?? '').toString().trim();
+
+    // A real photo (not the default picture) can be removed.
+    final bool hasOwnPhoto = oldUrl.isNotEmpty && data['avatarPhoto'] != true;
+
+    final String? choice = await showModalBottomSheet<String>(
+      context: context,
+
+      showDragHandle: true,
+
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  context.tr('Profile picture'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined, color: _blue),
+                title: Text(context.tr('Change profile picture')),
+                onTap: () => Navigator.pop(sheetContext, 'pick'),
+              ),
+
+              if (hasOwnPhoto)
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.redAccent,
+                  ),
+                  title: Text(
+                    context.tr('Remove photo'),
+                    style: const TextStyle(color: Colors.redAccent),
+                  ),
+                  subtitle: Text(
+                    context.tr('Your default picture will show instead.'),
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, 'remove'),
+                ),
+
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (choice == null || !mounted) {
+      return;
+    }
+
+    Uint8List? photo;
+
+    if (choice == 'pick') {
+      photo = await pickImage(ImageSource.gallery);
+
+      if (photo == null || !mounted) {
+        return;
+      }
+    }
+
+    setState(() {
+      _pendingPhoto = photo;
+      _photoBusy = true;
+    });
+
+    try {
+      final String url = await _profileService.setProfilePhoto(photo);
+
+      // The picture keeps the same address: forget the old copy.
+      if (oldUrl.isNotEmpty) {
+        PaintingBinding.instance.imageCache.evict(NetworkImage(oldUrl));
+      }
+      PaintingBinding.instance.imageCache.evict(NetworkImage(url));
+
+      if (mounted && photo != null) {
+        await precacheImage(NetworkImage(url), context);
+      }
+
+      if (mounted) {
+        _showMessage(
+          photo == null
+              ? context.tr('Profile photo removed.')
+              : context.tr('Profile photo updated.'),
+        );
+      }
+    } catch (error) {
+      debugPrint('Profile photo error: $error');
+      if (mounted) {
+        _showMessage(
+          context.tr("Couldn't update your profile photo. Please try again."),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _pendingPhoto = null;
+          _photoBusy = false;
+        });
+      }
+    }
   }
 
   void _openConnections({required int initialIndex}) {

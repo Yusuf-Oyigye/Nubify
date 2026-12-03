@@ -5,16 +5,51 @@ import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
 import '../../services/games/game_service.dart';
 import '../../widgets/games/games_style.dart';
+import '../../widgets/games/pool_table_view.dart';
 import 'games_hub_screen.dart';
 
 //===================================================
-// POOL LEADERBOARD
+// LEADERBOARDS
 //
+// One board per game (8-Ball Pool and Points Pool now;
+// more as games arrive), each All time or This week.
 // Most wins first, then most points (points = your score
-// in each game + 10 for every win). All time or this week,
-// with a podium for the top three, rank tiers and win
-// streaks.
+// in each game + 10 for every win), with a podium for the
+// top three, rank tiers and win streaks.
 //===================================================
+
+/// One leaderboard: a game, or one way of playing it.
+class GameBoard {
+  const GameBoard(
+    this.id,
+    this.name, {
+    this.ball,
+    this.icon,
+    this.available = true,
+  });
+
+  /// The `game` value of its rows in gameStats.
+  final String id;
+
+  final String name;
+
+  /// Pool boards show a ball with this number.
+  final int? ball;
+
+  final IconData? icon;
+
+  final bool available;
+}
+
+const List<GameBoard> gameBoards = <GameBoard>[
+  GameBoard('pool-eightBall', '8-Ball Pool', ball: 8),
+  GameBoard('pool-points', 'Points Pool', ball: 9),
+  GameBoard('ludo', 'Ludo', icon: Icons.casino_outlined, available: false),
+  GameBoard('chess', 'Chess', icon: Icons.extension_outlined, available: false),
+  GameBoard('whot', 'Whot!', icon: Icons.style_outlined, available: false),
+  GameBoard('draughts', 'Draughts', icon: Icons.grid_on_rounded, available: false),
+  GameBoard('xo', 'X & O', icon: Icons.tag_rounded, available: false),
+];
 
 class GameLeaderboardScreen extends StatelessWidget {
   const GameLeaderboardScreen({super.key, this.weekly = false});
@@ -42,7 +77,7 @@ class GameLeaderboardScreen extends StatelessWidget {
                       ),
                       Expanded(
                         child: Text(
-                          context.tr('Pool Hall of Fame'),
+                          context.tr('Leaderboard'),
                           style: const TextStyle(
                             color: GamesColors.ivory,
                             fontSize: 22,
@@ -63,12 +98,20 @@ class GameLeaderboardScreen extends StatelessWidget {
   }
 }
 
-/// The leaderboard itself: All time | This week, the
-/// podium and the list (also the Game Hub's tab).
+/// The leaderboard itself: a game to choose, All time |
+/// This week, the podium and the list (also the Game Hub's
+/// Leaderboard tab).
 class GameLeaderboardView extends StatefulWidget {
-  const GameLeaderboardView({super.key, this.weekly = false});
+  const GameLeaderboardView({
+    super.key,
+    this.weekly = false,
+    this.board = 'pool-eightBall',
+  });
 
   final bool weekly;
+
+  /// The board shown first (a [GameBoard.id]).
+  final String board;
 
   @override
   State<GameLeaderboardView> createState() => _GameLeaderboardViewState();
@@ -77,72 +120,162 @@ class GameLeaderboardView extends StatefulWidget {
 class _GameLeaderboardViewState extends State<GameLeaderboardView> {
   final GameService _service = GameService();
   late bool _weekly = widget.weekly;
+  late GameBoard _board = gameBoards.firstWhere(
+    (GameBoard b) => b.id == widget.board,
+    orElse: () => gameBoards.first,
+  );
+
+  String _nameOf(GameBoard board) =>
+      board.ball != null ? context.tr(board.name) : board.name;
 
   @override
   Widget build(BuildContext context) {
+    final String name = _nameOf(_board);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        //===================================================
+        // GAMES
+        //===================================================
+        SizedBox(
+          height: 46,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            itemCount: gameBoards.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (BuildContext context, int index) =>
+                _chip(gameBoards[index]),
+          ),
+        ),
+        const SizedBox(height: 12),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           child: GameBoardSwitch(
             weekly: _weekly,
             onChanged: (bool v) => setState(() => _weekly = v),
           ),
         ),
-        Expanded(
-          child: StreamBuilder<List<GameStats>>(
-            key: ValueKey<bool>(_weekly),
-            stream: _service.watchLeaderboard(weekly: _weekly),
-            builder: (BuildContext context, AsyncSnapshot<List<GameStats>> snap) {
-              if (snap.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: CircularProgressIndicator(color: GamesColors.gold),
-                );
-              }
-              final List<GameStats> rows = snap.data ?? const <GameStats>[];
-              if (rows.isEmpty) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(30),
-                    child: Text(
-                      context.tr('No champions yet. Win a game to be the first.'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: GamesColors.muted, fontSize: 15),
-                    ),
-                  ),
-                );
-              }
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
-                children: <Widget>[
-                  _podium(rows.take(3).toList()),
-                  const SizedBox(height: 16),
-                  GamesPanel(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      children: <Widget>[
-                        for (int i = 0; i < rows.length; i++)
-                          GameLeaderboardRow(
-                            rank: i + 1,
-                            stats: rows[i],
-                            weekly: _weekly,
-                            isMe: rows[i].uid == _service.currentUid,
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    context.tr('Points: your score in each game, plus 10 for every win.'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: GamesColors.faint, fontSize: 12.5),
-                  ),
-                ],
-              );
-            },
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 6),
+          child: Text(
+            _weekly
+                ? context.tr('The best {game} players this week, by wins.', {'game': name})
+                : context.tr('The best {game} players of all time, by wins.', {'game': name}),
+            style: const TextStyle(color: GamesColors.muted, fontSize: 13.5),
           ),
         ),
+        Expanded(
+          child: !_board.available
+              ? _message(
+                  context.tr('The {game} leaderboard opens when the game arrives.', {
+                    'game': name,
+                  }),
+                )
+              : StreamBuilder<List<GameStats>>(
+                  key: ValueKey<String>('${_board.id}-$_weekly'),
+                  stream: _service.watchLeaderboard(
+                    game: _board.id,
+                    weekly: _weekly,
+                  ),
+                  builder: (BuildContext context, AsyncSnapshot<List<GameStats>> snap) {
+                    if (snap.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(color: GamesColors.gold),
+                      );
+                    }
+                    final List<GameStats> rows = snap.data ?? const <GameStats>[];
+                    if (rows.isEmpty) {
+                      return _message(
+                        context.tr('No champions yet. Win a game to be the first.'),
+                      );
+                    }
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
+                      children: <Widget>[
+                        _podium(rows.take(3).toList()),
+                        const SizedBox(height: 16),
+                        GamesPanel(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            children: <Widget>[
+                              for (int i = 0; i < rows.length; i++)
+                                GameLeaderboardRow(
+                                  rank: i + 1,
+                                  stats: rows[i],
+                                  weekly: _weekly,
+                                  isMe: rows[i].uid == _service.currentUid,
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          context.tr('Points: your score in each game, plus 10 for every win.'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: GamesColors.faint, fontSize: 12.5),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ),
       ],
+    );
+  }
+
+  Widget _message(String text) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(30),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: GamesColors.muted, fontSize: 15),
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(GameBoard board) {
+    final bool on = board.id == _board.id;
+    return GestureDetector(
+      onTap: () => setState(() => _board = board),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? GamesColors.gold.withValues(alpha: 0.16) : GamesColors.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: on ? GamesColors.gold : GamesColors.line,
+            width: on ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (board.ball != null)
+              PoolBallIcon(number: board.ball!, size: 20)
+            else
+              Icon(
+                board.icon,
+                size: 18,
+                color: on ? GamesColors.goldSoft : GamesColors.muted,
+              ),
+            const SizedBox(width: 8),
+            Text(
+              _nameOf(board),
+              style: TextStyle(
+                color: on ? GamesColors.ivory : (board.available ? GamesColors.ivory : GamesColors.muted),
+                fontWeight: FontWeight.w800,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
