@@ -5,6 +5,7 @@ import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
 import '../../services/games/game_service.dart';
 import '../../widgets/games/games_style.dart';
+import '../../widgets/games/player_game_profile.dart';
 import '../../widgets/games/pool_table_view.dart';
 import 'games_hub_screen.dart';
 
@@ -209,6 +210,12 @@ class _GameLeaderboardViewState extends State<GameLeaderboardView> {
                                   stats: rows[i],
                                   weekly: _weekly,
                                   isMe: rows[i].uid == _service.currentUid,
+                                  onTap: () => showPlayerGameProfile(
+                                    context,
+                                    uid: rows[i].uid,
+                                    name: rows[i].name,
+                                    photoUrl: rows[i].photoUrl,
+                                  ),
                                 ),
                             ],
                           ),
@@ -300,7 +307,14 @@ class _GameLeaderboardViewState extends State<GameLeaderboardView> {
       final GameStats s = top[rank - 1];
       final Color c = GamesColors.rankColor(rank);
       return Expanded(
-        child: Column(
+        child: GestureDetector(
+          onTap: () => showPlayerGameProfile(
+            context,
+            uid: s.uid,
+            name: s.name,
+            photoUrl: s.photoUrl,
+          ),
+          child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: <Widget>[
             if (rank == 1)
@@ -346,6 +360,7 @@ class _GameLeaderboardViewState extends State<GameLeaderboardView> {
             ),
           ],
         ),
+        ),
       );
     }
 
@@ -367,6 +382,7 @@ class GameLeaderboardRow extends StatelessWidget {
     required this.stats,
     this.weekly = false,
     this.isMe = false,
+    this.onTap,
   });
 
   final int rank;
@@ -374,13 +390,18 @@ class GameLeaderboardRow extends StatelessWidget {
   final bool weekly;
   final bool isMe;
 
+  /// Opens the player's game profile.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final int wins = weekly ? stats.weekWins : stats.wins;
     final int points = weekly ? stats.weekPoints : stats.points;
     final Color rankColour = GamesColors.rankColor(rank);
 
-    return Container(
+    return InkWell(
+      onTap: onTap,
+      child: Container(
       color: isMe ? GamesColors.gold.withValues(alpha: 0.07) : null,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
@@ -481,6 +502,7 @@ class GameLeaderboardRow extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }

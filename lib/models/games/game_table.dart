@@ -46,6 +46,7 @@ class GameTable {
     this.turnDeadline,
     this.winnerId,
     this.finalScores = const <String, int>{},
+    this.away = const <String, int>{},
     this.emote,
     this.rematchTableId,
     this.createdAt,
@@ -54,7 +55,7 @@ class GameTable {
 
   final String id;
 
-  /// 'pool' for now.
+  /// pool, ludo, whot, chess, draughts or xo.
   final String game;
 
   /// For pool: eightBall or points.
@@ -101,6 +102,10 @@ class GameTable {
   final String? winnerId;
 
   final Map<String, int> finalScores;
+
+  /// uid -> when they started missing turns (ms since 1970);
+  /// cleared when they play. 5 minutes away and they are out.
+  final Map<String, int> away;
 
   /// A quick emoji a player sent: {by, e, at}.
   final Map<String, dynamic>? emote;
@@ -171,6 +176,14 @@ class GameTable {
               ),
             )
           : const <String, int>{},
+      away: data['away'] is Map
+          ? (data['away'] as Map).map(
+              (Object? k, Object? v) => MapEntry<String, int>(
+                k.toString(),
+                v is num ? v.toInt() : 0,
+              ),
+            )
+          : const <String, int>{},
       emote: data['emote'] is Map
           ? Map<String, dynamic>.from(data['emote'] as Map)
           : null,
@@ -188,6 +201,7 @@ class GameTable {
 
 class GameStats {
   const GameStats({
+    this.game = '',
     required this.uid,
     required this.name,
     required this.photoUrl,
@@ -201,6 +215,8 @@ class GameStats {
     required this.weekPoints,
   });
 
+  /// The board this row belongs to (pool, ludo-classic …).
+  final String game;
   final String uid;
   final String name;
   final String photoUrl;
@@ -215,26 +231,47 @@ class GameStats {
 
   int get winRate => played == 0 ? 0 : (wins * 100 / played).round();
 
-  /// Bronze, Silver, Gold, Platinum, Diamond by points.
-  String get tier {
-    if (points >= 1500) {
-      return 'Diamond';
+  /// Ranks by wins: (name, wins needed).
+  static const List<(String, int)> ranks = <(String, int)>[
+    ('Bronze', 0),
+    ('Silver', 5),
+    ('Gold', 15),
+    ('Platinum', 30),
+    ('Diamond', 50),
+    ('Master', 100),
+    ('Grandmaster', 200),
+    ('Legend', 350),
+  ];
+
+  /// The rank [wins] earns.
+  static String rankFor(int wins) {
+    String rank = ranks.first.$1;
+    for (final (String name, int needed) in ranks) {
+      if (wins >= needed) {
+        rank = name;
+      }
     }
-    if (points >= 700) {
-      return 'Platinum';
-    }
-    if (points >= 300) {
-      return 'Gold';
-    }
-    if (points >= 100) {
-      return 'Silver';
-    }
-    return 'Bronze';
+    return rank;
   }
+
+  /// The next rank and the wins it needs (null at Legend).
+  static (String, int)? nextRankFor(int wins) {
+    for (final (String name, int needed) in ranks) {
+      if (wins < needed) {
+        return (name, needed);
+      }
+    }
+    return null;
+  }
+
+  /// Rank by wins: Bronze, Silver, Gold, Platinum, Diamond,
+  /// Master, Grandmaster, Legend.
+  String get tier => rankFor(wins);
 
   static GameStats fromMap(Map<String, dynamic> data) {
     int number(String key) => data[key] is num ? (data[key] as num).toInt() : 0;
     return GameStats(
+      game: (data['game'] ?? '').toString(),
       uid: (data['uid'] ?? '').toString(),
       name: (data['name'] ?? '').toString(),
       photoUrl: (data['photoUrl'] ?? '').toString(),

@@ -14,8 +14,7 @@ import 'dart:math' as math;
 //   turn     whose move it is
 //   over     the game has ended
 //   winner   uid of the winner ('' while playing or a draw)
-//   out      players who left or timed out three times
-//   strikes  {uid: timeouts in a row}
+//   out      players who left or were away too long
 //   moveNo   moves made so far
 //   last     what just happened (for the screen)
 //   seed     for dice and shuffles (same on every phone)
@@ -46,8 +45,8 @@ abstract class TurnGame {
     Map<String, dynamic> move,
   );
 
-  /// A sensible move for the player whose turn it is
-  /// (used when their time runs out).
+  /// A sensible move for the player whose turn it is (for a
+  /// computer player; time-outs now pass the turn instead).
   Map<String, dynamic> autoMove(Map<String, dynamic> state);
 
   /// [uid] left the game.
@@ -57,28 +56,40 @@ abstract class TurnGame {
   /// bonus on the server).
   Map<String, int> scores(Map<String, dynamic> state);
 
-  /// The player to move ran out of time: we play for them;
-  /// the third time in a row they are out of the game.
+  /// The player to move ran out of time: nothing is played
+  /// for them, the next player goes. (Someone who misses turns
+  /// for 5 minutes is taken out of the game by the service.)
   Map<String, dynamic> timeout(Map<String, dynamic> state) {
     if (TurnState.over(state)) {
       return state;
     }
-    final Map<String, dynamic> s = copyState(state);
-    final String uid = TurnState.turn(s);
-    final Map<String, int> strikes = TurnState.strikes(s);
-    strikes[uid] = (strikes[uid] ?? 0) + 1;
-    s['strikes'] = strikes;
-    if (strikes[uid]! >= 3) {
-      return remove(s, uid);
+    return passTo(state, TurnState.turn(state), 'timeout');
+  }
+
+  /// May [uid] end their turn now, without playing? Only after
+  /// an extra turn they earned (Ludo, Whot!).
+  bool canPass(Map<String, dynamic> state, String uid) => false;
+
+  /// [uid] ends their extra turn; the next player goes.
+  Map<String, dynamic> pass(Map<String, dynamic> state, String uid) {
+    checkTurn(state, uid);
+    if (!canPass(state, uid)) {
+      throw StateError('You can pass only after an extra turn.');
     }
-    final Map<String, dynamic> next = autoMove(s);
-    next['strikes'] = strikes;
-    final Map<String, dynamic> last = Map<String, dynamic>.from(
-      next['last'] is Map ? next['last'] as Map : const <String, dynamic>{},
-    );
-    last['auto'] = true;
-    next['last'] = last;
-    return next;
+    return passTo(state, uid, 'pass');
+  }
+
+  /// The turn moves from [uid] to the next player.
+  Map<String, dynamic> passTo(
+    Map<String, dynamic> state,
+    String uid,
+    String kind,
+  ) {
+    final Map<String, dynamic> s = copyState(state);
+    s['turn'] = TurnState.nextAfter(s, uid);
+    s['moveNo'] = TurnState.moveNo(s) + 1;
+    s['last'] = <String, dynamic>{'by': uid, 'kind': kind};
+    return s;
   }
 }
 

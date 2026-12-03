@@ -50,6 +50,7 @@ class PoolEvent {
   static const String draw = 'draw';
   static const String turnSkipped = 'turnSkipped';
   static const String playerLeft = 'playerLeft';
+  static const String passed = 'passed';
 }
 
 class PoolGameState {
@@ -386,6 +387,23 @@ class PoolGameState {
     kitchenOnly: shots == 0,
     event: PoolEvent.turnSkipped,
     eventBy: turn,
+  );
+
+  /// After potting a ball you shoot again; you may pass instead.
+  bool canPass(String uid) =>
+      !finished &&
+      turn == uid &&
+      eventBy == uid &&
+      (event == PoolEvent.potted || event == PoolEvent.groupsSet);
+
+  /// [uid] passes: the next player shoots from where the cue
+  /// ball lies (no foul, no ball in hand).
+  PoolGameState passTurn(String uid) => copyWith(
+    turn: nextAfter(uid),
+    ballInHand: false,
+    kitchenOnly: false,
+    event: PoolEvent.passed,
+    eventBy: uid,
   );
 
   /// [uid] left. With one player left, they win.

@@ -36,7 +36,7 @@ class XoGame extends TurnGame {
   int get maxPlayers => 2;
 
   @override
-  Duration get turnTime => const Duration(seconds: 20);
+  Duration get turnTime => const Duration(seconds: 30);
 
   static String board(Map<String, dynamic> s) =>
       (s['board'] ?? '.........').toString();

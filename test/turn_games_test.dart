@@ -67,23 +67,24 @@ void main() {
       expect(() => game.play(s, a, <String, dynamic>{'cell': 0}), throwsStateError);
     });
 
-    test('timeout blocks a line; three timeouts and you are out', () {
+    test('running out of time passes the turn; nothing is played', () {
       Map<String, dynamic> s = game.start(<String>[a, b], 1);
       s = game.play(s, a, <String, dynamic>{'cell': 0});
-      s = game.play(s, b, <String, dynamic>{'cell': 4});
-      s = game.play(s, a, <String, dynamic>{'cell': 1});
-      s = game.timeout(s); // b must block cell 2
-      expect(XoGame.board(s)[2], 'O');
-      expect(TurnState.strikes(s)[b], 1);
+      s = game.timeout(s);
+      expect(TurnState.turn(s), a);
+      expect(XoGame.board(s), 'X........');
+      expect(TurnState.last(s)['kind'], 'timeout');
+      expect(TurnState.over(s), isFalse);
+      // X & O gives no extra turns, so nothing to pass.
+      expect(game.canPass(s, a), isFalse);
+      expect(() => game.pass(s, a), throwsStateError);
+    });
 
-      Map<String, dynamic> t = game.start(<String>[a, b], 1);
-      t = game.timeout(t);
-      t = game.play(t, b, <String, dynamic>{'cell': 0});
-      t = game.timeout(t);
-      t = game.play(t, b, <String, dynamic>{'cell': 1});
-      t = game.timeout(t);
-      expect(TurnState.over(t), isTrue);
-      expect(TurnState.winner(t), b);
+    test('a player taken out loses', () {
+      final Map<String, dynamic> s = game.remove(game.start(<String>[a, b], 1), a);
+      expect(TurnState.over(s), isTrue);
+      expect(TurnState.winner(s), b);
+      expect(game.scores(s), <String, int>{a: 0, b: 3});
     });
   });
 
@@ -164,6 +165,33 @@ void main() {
         ..['castling'] = '';
       // The bishop is pinned to the king.
       expect(() => chessMove(s, 'e2', 'd3'), throwsStateError);
+    });
+
+    test('out of time: the other side moves; in check you lose', () {
+      Map<String, dynamic> s = game.start(<String>[a, b], 1);
+      s = game.timeout(s);
+      expect(TurnState.turn(s), b);
+      expect(ChessGame.movesFor(s).length, 20); // black's moves
+      s = chessMove(s, 'e7', 'e5');
+      expect(TurnState.turn(s), a);
+
+      final Map<String, dynamic> check = game.start(<String>[a, b], 1)
+        ..['board'] = board(<String>[
+          '....r..k',
+          '........',
+          '........',
+          '........',
+          '........',
+          '........',
+          '........',
+          '....K...',
+        ])
+        ..['castling'] = ''
+        ..['check'] = true;
+      final Map<String, dynamic> lost = game.timeout(check);
+      expect(TurnState.over(lost), isTrue);
+      expect(TurnState.winner(lost), b);
+      expect(lost['result'], 'timeInCheck');
     });
 
     test('stalemate is a draw', () {
@@ -314,6 +342,22 @@ void main() {
       expect(game.scores(done)[a], 4);
     });
 
+    test('after an extra roll you may pass; out of time passes too', () {
+      final Map<String, dynamic> s = game.start(<String>[a, b], 3);
+      final Map<String, dynamic> out =
+          game.play(withDice(s, 6), a, <String, dynamic>{'action': 'move', 'token': 0});
+      expect(game.canPass(out, a), isTrue);
+      final Map<String, dynamic> passed = game.pass(out, a);
+      expect(TurnState.turn(passed), b);
+      expect(LudoGame.phase(passed), 'roll');
+      // Before rolling at the start of a turn there is no pass.
+      expect(game.canPass(passed, b), isFalse);
+      // Out of time after rolling: the turn passes, phase resets.
+      final Map<String, dynamic> timed = game.timeout(withDice(passed, 4));
+      expect(TurnState.turn(timed), a);
+      expect(LudoGame.phase(timed), 'roll');
+    });
+
     test('rolling is the same on every phone', () {
       final Map<String, dynamic> s = game.start(<String>[a, b, c], 42);
       final Map<String, dynamic> one = game.play(s, a, <String, dynamic>{'action': 'roll'});
@@ -395,6 +439,27 @@ void main() {
       s = game.play(s, a, <String, dynamic>{'action': 'play', 'card': 'w20', 'shape': 't'});
       expect(WhotGame.need(s), 't');
       expect(WhotGame.canPlay(s, 'x10'), isFalse);
+    });
+
+    test('pass after Hold On; out of time while owing cards picks them', () {
+      Map<String, dynamic> s = table('c7', <String, List<String>>{
+        a: <String>['c1', 't3'],
+        b: <String>['x3', 'x10'],
+      });
+      s = game.play(s, a, <String, dynamic>{'action': 'play', 'card': 'c1'});
+      expect(game.canPass(s, a), isTrue);
+      s = game.pass(s, a);
+      expect(TurnState.turn(s), b);
+
+      Map<String, dynamic> owe = table('c7', <String, List<String>>{
+        a: <String>['c2', 't3'],
+        b: <String>['x3', 'x10'],
+      });
+      owe = game.play(owe, a, <String, dynamic>{'action': 'play', 'card': 'c2'});
+      owe = game.timeout(owe);
+      expect(WhotGame.handOf(owe, b).length, 4);
+      expect(WhotGame.pending(owe), 0);
+      expect(TurnState.turn(owe), a);
     });
 
     test('playing your last card wins', () {

@@ -6,7 +6,9 @@ import '../../models/games/game_table.dart';
 import '../../services/games/game_catalog.dart';
 import '../../services/games/game_service.dart';
 import '../../services/games/pool/pool_rules.dart';
+import '../../widgets/games/game_art.dart';
 import '../../widgets/games/games_style.dart';
+import '../../widgets/games/player_game_profile.dart';
 import 'create_table_sheet.dart';
 import 'game_leaderboard_screen.dart';
 import 'game_table_screen.dart';
@@ -44,7 +46,11 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
   late final Stream<List<GameTable>> _mine = _service.watchMine();
   late final Stream<List<GameTable>> _seats = _service.watchLive();
   late final Stream<List<GameTable>> _playing = _service.watchLive();
-  late final Stream<GameStats?> _myStats = _service.watchMyStats();
+  // Your stats for each game, made once.
+  final Map<String, Stream<GameStats?>> _stats = <String, Stream<GameStats?>>{};
+
+  Stream<GameStats?> _statsFor(String game) =>
+      _stats.putIfAbsent(game, () => _service.watchMyStats(game: game));
 
   final TextEditingController _search = TextEditingController();
 
@@ -235,7 +241,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
 
   Widget _title(String text, {bool back = false}) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(back ? 6 : 20, 6, 14, 6),
+      padding: EdgeInsets.fromLTRB(back ? 6 : 20, 6, 10, 6),
       child: Row(
         children: <Widget>[
           if (back)
@@ -256,6 +262,38 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
               ),
             ),
           ),
+          // Your game profile: wins, points and rank in every game.
+          if (back && _me.isNotEmpty)
+            Tooltip(
+              message: context.tr('My game profile'),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => showPlayerGameProfile(context, uid: _me),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: GamesColors.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: GamesColors.gold.withValues(alpha: 0.5)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Icon(Icons.military_tech_rounded, color: GamesColors.goldSoft, size: 18),
+                      const SizedBox(width: 6),
+                      Text(
+                        context.tr('My stats'),
+                        style: const TextStyle(
+                          color: GamesColors.goldSoft,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -317,7 +355,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                 ),
 
               for (final GameInfo game in found)
-                game.isPool ? _poolHero() : _gameCard(game),
+                _gameHero(game),
             ]),
           ),
         ),
@@ -360,221 +398,70 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
     );
   }
 
-  Widget _poolHero() {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFF167F60), GamesColors.felt, GamesColors.feltDeep],
-        ),
-        border: Border.all(color: GamesColors.walnut, width: 7),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 14)),
-        ],
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    // Brand name: stays in English.
-                    const GamesTag(
-                      label: 'NUBIFY ARENA',
-                      color: GamesColors.goldSoft,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      context.tr('Pool'),
-                      style: const TextStyle(
-                        color: GamesColors.ivory,
-                        fontSize: 34,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      context.tr('8-Ball for two, or Points Pool for up to five.'),
-                      style: TextStyle(
-                        color: GamesColors.ivory.withValues(alpha: 0.78),
-                        fontSize: 14,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const PoolMiniRack(),
-            ],
-          ),
-          const SizedBox(height: 16),
-          StreamBuilder<GameStats?>(
-            stream: _myStats,
-            builder: (BuildContext context, AsyncSnapshot<GameStats?> snap) {
-              final GameStats? me = snap.data;
-              return Row(
-                children: <Widget>[
-                  _heroStat(context.tr('Wins'), '${me?.wins ?? 0}'),
-                  _heroStat(context.tr('Points'), '${me?.points ?? 0}'),
-                  _heroStat(
-                    context.tr('Rank'),
-                    context.tr(me?.tier ?? 'Bronze'),
-                    colour: GamesColors.tierColor(me?.tier ?? 'Bronze'),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: GamesGoldButton(
-                  label: context.tr('Create table'),
-                  icon: Icons.add_rounded,
-                  expand: true,
-                  onPressed: () => _createTable(GameIds.pool),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: GamesQuietButton(
-                  label: context.tr('Open seats'),
-                  icon: Icons.event_seat_rounded,
-                  onPressed: () => setState(() => _tab = 1),
-                ),
-              ),
-            ],
-          ),
-          _howToPlay(GameCatalog.pool),
-        ],
-      ),
-    );
-  }
-
-  Widget _howToPlay(GameInfo info) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        onPressed: () => showGameRules(context, info),
-        style: TextButton.styleFrom(
-          foregroundColor: GamesColors.goldSoft,
-          padding: const EdgeInsets.only(top: 10),
-        ),
-        icon: const Icon(Icons.menu_book_rounded, size: 18),
-        label: Text(
-          context.tr('How to play'),
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-    );
-  }
-
-  Widget _heroStat(String label, String value, {Color colour = GamesColors.ivory}) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.22),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: colour, fontSize: 18, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: GamesColors.ivory.withValues(alpha: 0.65),
-                fontSize: 11.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// One game (other than Pool): what it is, how many
-  /// play, create a table, how to play.
-  Widget _gameCard(GameInfo info) {
+  /// One game: NUBIFY ARENA, its artwork, your wins, points
+  /// and rank in it, then create a table, open seats and how
+  /// to play.
+  Widget _gameHero(GameInfo info) {
+    final bool pool = info.isPool;
+    final Color edge = pool ? GamesColors.walnut : Color.lerp(info.color, Colors.black, 0.5)!;
+    final List<Color> colours = pool
+        ? const <Color>[Color(0xFF167F60), GamesColors.felt, GamesColors.feltDeep]
+        : <Color>[
+            Color.lerp(info.color, Colors.white, 0.1)!,
+            info.color,
+            Color.lerp(info.color, Colors.black, 0.6)!,
+          ];
     final String players = info.minPlayers == info.maxPlayers
         ? context.tr('{count} players', {'count': info.minPlayers})
         : context.tr('{min} to {max} players', {
             'min': info.minPlayers,
             'max': info.maxPlayers,
           });
+
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.only(bottom: 18),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(26),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: <Color>[
-              Color.lerp(info.color, Colors.white, 0.04)!,
-              Color.lerp(info.color, GamesColors.background, 0.62)!,
-            ],
+            colors: colours,
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(color: edge, width: 6),
           boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: info.color.withValues(alpha: 0.22),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
-            ),
+            const BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 14)),
+            BoxShadow(color: info.color.withValues(alpha: 0.18), blurRadius: 30, spreadRadius: -6),
           ],
         ),
-        padding: const EdgeInsets.fromLTRB(18, 18, 16, 6),
+        padding: const EdgeInsets.fromLTRB(20, 20, 16, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Center(
-                    child: GameGlyph(info: info, size: 30, color: GamesColors.goldSoft),
-                  ),
-                ),
-                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
+                      // Brand name: stays in English.
+                      const GamesTag(
+                        label: 'NUBIFY ARENA',
+                        color: GamesColors.goldSoft,
+                      ),
+                      const SizedBox(height: 12),
                       Text(
-                        info.name,
+                        pool ? context.tr('Pool') : info.name,
                         style: const TextStyle(
                           color: GamesColors.ivory,
-                          fontSize: 22,
+                          fontSize: 34,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: -0.4,
+                          letterSpacing: -0.8,
+                          height: 1.05,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         players,
                         style: const TextStyle(
@@ -583,19 +470,62 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
+                      const SizedBox(height: 6),
+                      Text(
+                        context.tr(info.tagline),
+                        style: TextStyle(
+                          color: GamesColors.ivory.withValues(alpha: 0.8),
+                          fontSize: 14,
+                          height: 1.35,
+                        ),
+                      ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                if (pool) const PoolMiniRack() else GameArt(game: info.id),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              context.tr(info.tagline),
-              style: TextStyle(
-                color: GamesColors.ivory.withValues(alpha: 0.8),
-                fontSize: 14,
-                height: 1.35,
-              ),
+            const SizedBox(height: 16),
+            StreamBuilder<GameStats?>(
+              stream: _statsFor(info.id),
+              builder: (BuildContext context, AsyncSnapshot<GameStats?> snap) {
+                final GameStats? me = snap.data;
+                final int wins = me?.wins ?? 0;
+                final String rank = GameStats.rankFor(wins);
+                final (String, int)? next = GameStats.nextRankFor(wins);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        _heroStat(context.tr('Wins'), '$wins'),
+                        _heroStat(context.tr('Points'), '${me?.points ?? 0}'),
+                        _heroStat(
+                          context.tr('Rank'),
+                          context.tr(rank),
+                          colour: GamesColors.tierColor(rank),
+                          onTap: () => showRankLevels(context, wins: wins),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      next == null
+                          ? context.tr('You hold the top rank.')
+                          : context.tr('{count} more wins to reach {rank}', {
+                              'count': next.$2 - wins,
+                              'rank': context.tr(next.$1),
+                            }),
+                      style: TextStyle(
+                        color: GamesColors.ivory.withValues(alpha: 0.7),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 14),
             Row(
@@ -620,6 +550,80 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
             ),
             _howToPlay(info),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _howToPlay(GameInfo info) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: () => showGameRules(context, info),
+        style: TextButton.styleFrom(
+          foregroundColor: GamesColors.goldSoft,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+        ),
+        icon: const Icon(Icons.menu_book_rounded, size: 18),
+        label: Text(
+          context.tr('How to play'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+    );
+  }
+
+  Widget _heroStat(
+    String label,
+    String value, {
+    Color colour = GamesColors.ivory,
+    VoidCallback? onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.24),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colour, fontSize: 18, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: GamesColors.ivory.withValues(alpha: 0.65),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
+                  if (onTap != null) ...<Widget>[
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 14,
+                      color: GamesColors.ivory.withValues(alpha: 0.65),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

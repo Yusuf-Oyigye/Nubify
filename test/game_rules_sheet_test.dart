@@ -4,6 +4,10 @@ import 'package:nubify/services/games/game_catalog.dart';
 
 void main() {
   testWidgets('How to play shows every rule of a game', (WidgetTester tester) async {
+    // A tall phone, so every rule fits without scrolling.
+    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

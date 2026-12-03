@@ -435,3 +435,41 @@ class _PipsPainter extends CustomPainter {
   bool shouldRepaint(_PipsPainter oldDelegate) =>
       oldDelegate.value != value || oldDelegate.color != color;
 }
+
+/// The empty Ludo board (the game card's artwork).
+class LudoBoardArt extends StatelessWidget {
+  const LudoBoardArt({super.key, this.size = 100});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: CustomPaint(painter: _LudoBoardPainter()),
+  );
+}
+
+/// A still dice showing [value].
+class LudoDiceFace extends StatelessWidget {
+  const LudoDiceFace({super.key, required this.value, this.size = 40});
+
+  final int value;
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(size * 0.24),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(color: Color(0x88000000), blurRadius: 10, offset: Offset(0, 5)),
+        ],
+      ),
+      child: CustomPaint(painter: _PipsPainter(value, Colors.black)),
+    );
+  }
+}

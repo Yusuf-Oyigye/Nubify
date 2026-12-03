@@ -31,9 +31,13 @@ class GameService {
   final FirebaseAuth _auth;
 
   /// Each shot must be taken within this time.
-  static const Duration turnTime = Duration(seconds: 30);
+  static const Duration turnTime = Duration(seconds: 60);
 
-  /// Time for one move in [game] (Pool 30 s; others vary).
+  /// Miss turns for this long and you are out of the game
+  /// (you lose; with one player left, the game ends).
+  static const Duration awayLimit = Duration(minutes: 5);
+
+  /// Time for one move in [game] (Pool 60 s; others vary).
   static Duration turnTimeFor(String game) =>
       game == GameIds.pool ? turnTime : GameCatalog.turnTime(game);
 
@@ -121,6 +125,21 @@ class GameService {
               .toList(),
         );
   }
+
+  /// Every leaderboard row of one player (all games), for
+  /// their game profile.
+  Stream<List<GameStats>> watchPlayerStats(String uid) => _firestore
+      .collection('gameStats')
+      .where('uid', isEqualTo: uid)
+      .snapshots()
+      .map(
+        (QuerySnapshot<Map<String, dynamic>> q) => q.docs
+            .map(
+              (QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+                  GameStats.fromMap(d.data()),
+            )
+            .toList(),
+      );
 
   Stream<GameStats?> watchMyStats({String game = GameIds.pool}) {
     final String? uid = currentUid;
@@ -487,7 +506,8 @@ class GameService {
           now.lastShotSeq != table.lastShotSeq) {
         throw StateError('It is not your turn any more.');
       }
-      final Map<String, dynamic> update = _stateUpdate(now, after);
+      final Map<String, dynamic> update = _stateUpdate(now, after)
+        ..['away.$uid'] = FieldValue.delete();
       update['lastShot'] = <String, dynamic>{
         'seq': now.lastShotSeq + 1,
         'by': uid,
@@ -508,22 +528,74 @@ class GameService {
       );
       final GameTable now = GameTable.fromDoc(snap);
       final DateTime? deadline = now.turnDeadline;
+      final DateTime clock = DateTime.now();
       if (!now.isPlaying ||
           now.state == null ||
           deadline == null ||
-          DateTime.now().isBefore(deadline)) {
+          clock.isBefore(deadline)) {
         return;
       }
       final TurnGame? engine = GameCatalog.engine(now.game);
-      if (engine != null) {
-        tx.update(
-          _tables.doc(table.id),
-          _turnUpdate(now, engine, engine.timeout(now.state!)),
-        );
-        return;
+      final String late = engine != null
+          ? TurnState.turn(now.state!)
+          : PoolGameState.fromMap(now.state!).turn;
+
+      // When they started missing turns: the start of the
+      // turn they first let run out.
+      final Map<String, int> away = Map<String, int>.from(now.away);
+      final int since =
+          away[late] ??
+          deadline.subtract(turnTimeFor(now.game)).millisecondsSinceEpoch;
+      away[late] = since;
+      final bool gone =
+          clock.millisecondsSinceEpoch - since >= awayLimit.inMilliseconds;
+      if (gone) {
+        away.remove(late);
       }
-      final PoolGameState next = PoolGameState.fromMap(now.state!).skipTurn();
-      tx.update(_tables.doc(table.id), _stateUpdate(now, next));
+
+      final Map<String, dynamic> update;
+      if (engine != null) {
+        final Map<String, dynamic> next = gone
+            ? engine.remove(now.state!, late)
+            : engine.timeout(now.state!);
+        update = _turnUpdate(now, engine, next, by: late);
+      } else {
+        final PoolGameState pool = PoolGameState.fromMap(now.state!);
+        update = _stateUpdate(
+          now,
+          gone ? pool.withoutPlayer(late) : pool.skipTurn(),
+        );
+      }
+      update['away'] = away;
+      tx.update(_tables.doc(table.id), update);
+    });
+  }
+
+  /// End your extra turn (after a pot in Pool, after an extra
+  /// roll in Ludo, after Hold On or General Market in Whot!).
+  Future<void> passTurn(GameTable table) async {
+    final String uid = _uid;
+    await _firestore.runTransaction((Transaction tx) async {
+      final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(
+        _tables.doc(table.id),
+      );
+      final GameTable now = GameTable.fromDoc(snap);
+      if (!now.isPlaying || now.state == null) {
+        throw StateError('This game has ended.');
+      }
+      final TurnGame? engine = GameCatalog.engine(now.game);
+      final Map<String, dynamic> update;
+      if (engine != null) {
+        update = _turnUpdate(now, engine, engine.pass(now.state!, uid), by: uid);
+      } else {
+        final PoolGameState pool = PoolGameState.fromMap(now.state!);
+        if (!pool.canPass(uid)) {
+          throw StateError('You can pass only after an extra turn.');
+        }
+        update = _stateUpdate(now, pool.passTurn(uid));
+      }
+      update['away.$uid'] = FieldValue.delete();
+      tx.update(_tables.doc(table.id), update);
     });
   }
 
@@ -542,7 +614,11 @@ class GameService {
         throw StateError('This game has ended.');
       }
       final Map<String, dynamic> next = engine.play(now.state!, uid, move);
-      tx.update(_tables.doc(table.id), _turnUpdate(now, engine, next, by: uid));
+      tx.update(
+        _tables.doc(table.id),
+        _turnUpdate(now, engine, next, by: uid)
+          ..['away.$uid'] = FieldValue.delete(),
+      );
     });
   }
 

@@ -63,7 +63,7 @@ class DraughtsGame extends TurnGame {
   int get maxPlayers => 2;
 
   @override
-  Duration get turnTime => const Duration(seconds: 45);
+  Duration get turnTime => const Duration(seconds: 60);
 
   static String colorOf(Map<String, dynamic> s, String uid) =>
       (s['colors'] is Map ? (s['colors'] as Map)[uid] : null)?.toString() ?? '';

@@ -19,6 +19,7 @@ import '../../widgets/games/boards/ludo_board.dart';
 import '../../widgets/games/boards/whot_table.dart';
 import '../../widgets/games/boards/xo_board.dart';
 import '../../widgets/games/games_style.dart';
+import '../../widgets/games/player_game_profile.dart';
 import 'game_table_screen.dart';
 
 //===================================================
@@ -114,6 +115,29 @@ class _TurnGameViewState extends State<TurnGameView> {
     }
   }
 
+  Future<void> _pass() async {
+    if (_busy) {
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await _service.passTurn(widget.table);
+    } on StateError catch (error) {
+      if (mounted) {
+        _toast(context.tr(error.message));
+      }
+    } catch (error) {
+      debugPrint('Pass error: $error');
+      if (mounted) {
+        _toast(context.tr('Something went wrong. Please try again.'));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
   Future<void> _rematch() async {
     try {
       final String id = await _service.rematch(widget.table);
@@ -146,6 +170,16 @@ class _TurnGameViewState extends State<TurnGameView> {
           children: <Widget>[
             _players(table, s),
             _statusLine(table, s, myTurn),
+            if (myTurn && (GameCatalog.engine(table.game)?.canPass(s, _me) ?? false))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: GamesQuietButton(
+                  label: context.tr('Pass turn'),
+                  icon: Icons.skip_next_rounded,
+                  color: GamesColors.goldSoft,
+                  onPressed: _pass,
+                ),
+              ),
             Expanded(child: _board(table, s, myTurn)),
             if (table.game == 'ludo') _ludoBar(table, s, myTurn),
             const SizedBox(height: 10),
@@ -195,7 +229,14 @@ class _TurnGameViewState extends State<TurnGameView> {
     bool out = false,
   }) {
     final bool turn = clock != null;
-    return Opacity(
+    return GestureDetector(
+      onTap: () => showPlayerGameProfile(
+        context,
+        uid: uid,
+        name: table.nameOf(uid),
+        photoUrl: table.photos[uid] ?? '',
+      ),
+      child: Opacity(
       opacity: out ? 0.4 : 1,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
@@ -254,13 +295,34 @@ class _TurnGameViewState extends State<TurnGameView> {
                         context.tr('Out'),
                         style: const TextStyle(color: GamesColors.danger, fontSize: 12),
                       )
+                    : table.away.containsKey(uid)
+                    ? Text(
+                        context.tr('Away · out in {time}', {
+                          'time': _awayLeft(table.away[uid]!),
+                        }),
+                        style: const TextStyle(
+                          color: GamesColors.danger,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
                     : _playerDetail(table.game, s, uid),
               ],
             ),
           ],
         ),
       ),
+      ),
     );
+  }
+
+  /// Time left before an away player is taken out (m:ss).
+  String _awayLeft(int since) {
+    final int left =
+        (since + GameService.awayLimit.inMilliseconds - DateTime.now().millisecondsSinceEpoch)
+            .clamp(0, GameService.awayLimit.inMilliseconds);
+    final int seconds = left ~/ 1000;
+    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
   }
 
   Widget _playerDetail(String game, Map<String, dynamic> s, String uid) {
@@ -353,8 +415,21 @@ class _TurnGameViewState extends State<TurnGameView> {
     final String byName = by == _me ? context.tr('You') : table.nameOf(by);
     final String turnName = table.nameOf(TurnState.turn(s));
 
-    if (last['auto'] == true && by.isNotEmpty && by != _me && !myTurn) {
-      return context.tr('{name} ran out of time, so a move was made for them.', {'name': byName});
+    if (by.isNotEmpty && (last['kind'] == 'timeout' || last['timeout'] == true)) {
+      return myTurn
+          ? context.tr('{name} ran out of time. Your turn.', {'name': byName})
+          : context.tr("{name} ran out of time. {next}'s turn.", {
+              'name': byName,
+              'next': turnName,
+            });
+    }
+    if (by.isNotEmpty && last['kind'] == 'pass') {
+      return myTurn
+          ? context.tr('{name} passed. Your turn.', {'name': byName})
+          : context.tr("{name} passed. {next}'s turn.", {'name': byName, 'next': turnName});
+    }
+    if (by.isNotEmpty && last['kind'] == 'left') {
+      return context.tr('{name} is out of the game.', {'name': byName});
     }
 
     switch (table.game) {
@@ -490,10 +565,11 @@ class _TurnGameViewState extends State<TurnGameView> {
 
   String _reason(Map<String, dynamic> s) => switch ((s['result'] ?? '').toString()) {
     'checkmate' => context.tr('Checkmate'),
+    'timeInCheck' => context.tr('Ran out of time while in check'),
     'stalemate' => context.tr('Stalemate: no legal move, but no check'),
     'fifty' => context.tr('50 moves without a capture or pawn move'),
     'material' => context.tr('Not enough pieces left to checkmate'),
-    'left' => context.tr('The other players left the game'),
+    'left' => context.tr('The other players left or were away too long'),
     'line' => context.tr('Three in a row'),
     'home' => context.tr('All four tokens home'),
     'empty' => context.tr('Played every card'),

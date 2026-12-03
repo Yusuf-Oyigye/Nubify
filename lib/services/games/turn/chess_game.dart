@@ -379,7 +379,7 @@ class ChessGame extends TurnGame {
   int get maxPlayers => 2;
 
   @override
-  Duration get turnTime => const Duration(seconds: 60);
+  Duration get turnTime => const Duration(seconds: 90);
 
   static String colorOf(Map<String, dynamic> s, String uid) =>
       (s['colors'] is Map ? (s['colors'] as Map)[uid] : null)?.toString() ?? '';
@@ -496,6 +496,44 @@ class ChessGame extends TurnGame {
       }
     }
     return _apply(state, TurnState.turn(state), pos, best);
+  }
+
+  /// Out of time: the other side moves next. A player who
+  /// runs out of time while in check loses (the king cannot be
+  /// left in check).
+  @override
+  Map<String, dynamic> timeout(Map<String, dynamic> state) {
+    if (TurnState.over(state)) {
+      return state;
+    }
+    final String uid = TurnState.turn(state);
+    final ChessPosition pos = ChessPosition.fromState(state);
+    final Map<String, dynamic> s = passTo(state, uid, 'timeout');
+    if (pos.inCheck) {
+      s['turn'] = uid;
+      s['over'] = true;
+      s['winner'] = TurnState.nextAfter(state, uid);
+      s['result'] = 'timeInCheck';
+      return s;
+    }
+    final ChessPosition next = ChessPosition(
+      pos.board,
+      !pos.white,
+      pos.castling,
+      -1,
+      pos.half + 1,
+      pos.white ? pos.full : pos.full + 1,
+    );
+    s['ep'] = -1;
+    s['half'] = next.half;
+    s['full'] = next.full;
+    s['check'] = next.inCheck;
+    if (next.legalMoves().isEmpty) {
+      s['over'] = true;
+      s['winner'] = next.inCheck ? uid : '';
+      s['result'] = next.inCheck ? 'checkmate' : 'stalemate';
+    }
+    return s;
   }
 
   @override

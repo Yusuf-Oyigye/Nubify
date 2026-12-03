@@ -139,3 +139,118 @@ exports.nubifyGameFinished = onDocumentUpdated(
     },
 );
 
+
+//===================================================
+// NO GAME STAYS "LIVE" FOREVER
+//
+// nubifyGameSweep (every 2 minutes):
+//   Playing: when nothing has happened at a table for 5
+//   minutes, the player whose turn it is is taken out of the
+//   game and loses. With one player left the game ends (and
+//   nubifyGameFinished records it). With more, the next
+//   player goes, and the check repeats.
+//   Waiting: a table nobody starts within 15 minutes is
+//   closed.
+// While someone's app is open, the app already passes turns
+// that run out and takes out players away for 5 minutes;
+// this catches tables where everyone has gone.
+//===================================================
+
+const {onSchedule} = require("firebase-functions/v2/scheduler");
+const {Timestamp} = require("firebase-admin/firestore");
+const {removePlayer, TURN_SECONDS} = require("./game_rules");
+
+const AWAY_MS = 5 * 60 * 1000;
+const WAITING_MS = 15 * 60 * 1000;
+
+function millis(value) {
+  return value && typeof value.toMillis === "function" ? value.toMillis() : 0;
+}
+
+async function sweepPlaying(now) {
+  const tables = await db().collection("gameTables")
+      .where("status", "==", "playing").get();
+  let removed = 0;
+  for (const doc of tables.docs) {
+    if (now - millis(doc.get("updatedAt")) < AWAY_MS) continue;
+    try {
+      await db().runTransaction(async (tx) => {
+        const snap = await tx.get(doc.ref);
+        const table = snap.data() || {};
+        if (table.status !== "playing" ||
+            now - millis(table.updatedAt) < AWAY_MS) {
+          return;
+        }
+        const game = String(table.game || "pool");
+        const state = table.state || {};
+        const late = String(state.turn || "");
+        const result = late ? removePlayer(game, state, late) : null;
+        if (!result) {
+          tx.update(doc.ref, {
+            status: "cancelled",
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          return;
+        }
+        const update = {
+          "state": result.state,
+          "updatedAt": FieldValue.serverTimestamp(),
+          "turnDeadline": Timestamp.fromMillis(
+              now + (TURN_SECONDS[game] || 60) * 1000),
+          [`away.${late}`]: FieldValue.delete(),
+        };
+        if (result.finished) {
+          update.status = "finished";
+          update.winnerId = result.winner;
+          update.finishedAt = FieldValue.serverTimestamp();
+          update.finalScores = result.scores;
+        }
+        tx.update(doc.ref, update);
+        removed++;
+      });
+    } catch (error) {
+      logger.error("Game sweep failed", {tableId: doc.id, message: error.message});
+    }
+  }
+  return removed;
+}
+
+async function sweepWaiting(now) {
+  const tables = await db().collection("gameTables")
+      .where("status", "==", "waiting").get();
+  let closed = 0;
+  for (const doc of tables.docs) {
+    const last = millis(doc.get("updatedAt")) || millis(doc.get("createdAt"));
+    if (now - last < WAITING_MS) continue;
+    try {
+      await doc.ref.update({
+        status: "cancelled",
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      closed++;
+    } catch (error) {
+      logger.error("Waiting table not closed", {
+        tableId: doc.id,
+        message: error.message,
+      });
+    }
+  }
+  return closed;
+}
+
+exports.nubifyGameSweep = onSchedule(
+    {
+      schedule: "every 2 minutes",
+      region: REGION,
+      timeoutSeconds: 120,
+      memory: "256MiB",
+    },
+    async () => {
+      const now = Date.now();
+      const removed = await sweepPlaying(now);
+      const closed = await sweepWaiting(now);
+      if (removed || closed) {
+        logger.info("Game sweep", {removed, closed});
+      }
+    },
+);

@@ -214,3 +214,16 @@ class _Piece extends StatelessWidget {
     );
   }
 }
+
+/// One draughts piece: 'w', 'W' (king), 'b' or 'B' (also the
+/// game card's artwork).
+class DraughtsPiece extends StatelessWidget {
+  const DraughtsPiece({super.key, required this.piece, this.size = 40});
+
+  final String piece;
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => _Piece(piece: piece, size: size);
+}

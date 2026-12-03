@@ -35,17 +35,32 @@ void main() {
     expect(table.lastShotSeq, 3);
   });
 
-  test('rank tiers by points', () {
-    GameStats stats(int points) => GameStats.fromMap(<String, dynamic>{
+  test('rank comes from wins, not points', () {
+    GameStats stats(int wins, int points) => GameStats.fromMap(<String, dynamic>{
       'points': points,
-      'played': 10,
-      'wins': 4,
+      'played': 20,
+      'wins': wins,
+      'game': 'ludo',
     });
-    expect(stats(20).tier, 'Bronze');
-    expect(stats(150).tier, 'Silver');
-    expect(stats(400).tier, 'Gold');
-    expect(stats(800).tier, 'Platinum');
-    expect(stats(2000).tier, 'Diamond');
-    expect(stats(20).winRate, 40);
+    expect(stats(4, 5000).tier, 'Bronze');
+    expect(stats(16, 10).tier, 'Gold');
+    expect(stats(4, 0).winRate, 20);
+    expect(stats(4, 0).game, 'ludo');
+  });
+
+  test('ranks go up with wins, through eight levels', () {
+    expect(GameStats.rankFor(0), 'Bronze');
+    expect(GameStats.rankFor(4), 'Bronze');
+    expect(GameStats.rankFor(5), 'Silver');
+    expect(GameStats.rankFor(15), 'Gold');
+    expect(GameStats.rankFor(30), 'Platinum');
+    expect(GameStats.rankFor(50), 'Diamond');
+    expect(GameStats.rankFor(100), 'Master');
+    expect(GameStats.rankFor(200), 'Grandmaster');
+    expect(GameStats.rankFor(1000), 'Legend');
+    expect(GameStats.nextRankFor(12), ('Gold', 15));
+    expect(GameStats.nextRankFor(400), isNull);
+    expect(GameStats.ranks.length, 8);
   });
 }
+

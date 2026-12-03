@@ -2521,7 +2521,7 @@ match /calls/{callId} {
               changedOnly([
                 'state', 'lastShot', 'turnDeadline', 'updatedAt',
                 'status', 'winnerId', 'finishedAt', 'finalScores',
-                'emote'
+                'emote', 'away'
               ])
             )
 

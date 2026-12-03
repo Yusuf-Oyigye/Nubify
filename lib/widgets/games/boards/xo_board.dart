@@ -115,3 +115,19 @@ class _MarkPainter extends CustomPainter {
   @override
   bool shouldRepaint(_MarkPainter oldDelegate) => oldDelegate.mark != mark;
 }
+
+/// One X or O mark (also the game card's artwork).
+class XoMark extends StatelessWidget {
+  const XoMark({super.key, required this.mark, this.size = 40});
+
+  /// 'X' or 'O'.
+  final String mark;
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: CustomPaint(painter: _MarkPainter(mark)),
+  );
+}

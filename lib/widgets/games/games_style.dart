@@ -59,6 +59,9 @@ class GamesColors {
   };
 
   static Color tierColor(String tier) => switch (tier) {
+    'Legend' => const Color(0xFFFFC94D),
+    'Grandmaster' => const Color(0xFFFF7A7A),
+    'Master' => const Color(0xFFC59BFF),
     'Diamond' => const Color(0xFF9AD7F0),
     'Platinum' => const Color(0xFFB8C7D9),
     'Gold' => gold,

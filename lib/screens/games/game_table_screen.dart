@@ -13,6 +13,7 @@ import '../../services/games/game_service.dart';
 import '../../services/games/pool/pool_engine.dart';
 import '../../services/games/pool/pool_rules.dart';
 import '../../widgets/games/games_style.dart';
+import '../../widgets/games/player_game_profile.dart';
 import '../../widgets/games/pool_table_view.dart';
 import '../stories/story_people_picker_screen.dart';
 import 'turn_game_view.dart';
@@ -78,6 +79,9 @@ class _GameTableScreenState extends State<GameTableScreen>
   // Turn clock.
   Timer? _clock;
 
+  // The deadline we already asked to pass the turn for.
+  DateTime? _skippedFor;
+
   String get _me => _service.currentUid ?? '';
 
   @override
@@ -97,9 +101,32 @@ class _GameTableScreenState extends State<GameTableScreen>
     );
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && (_table?.isPlaying ?? false)) {
+        _maybeSkip();
         setState(() {});
       }
     });
+  }
+
+  /// The shooter's time ran out: any player's phone passes
+  /// the turn on (the next player gets the cue ball in hand).
+  void _maybeSkip() {
+    final GameTable? table = _table;
+    final DateTime? deadline = table?.turnDeadline;
+    if (table == null ||
+        table.game != GameIds.pool ||
+        !table.isPlaying ||
+        !table.isPlayer(_me) ||
+        deadline == null ||
+        _animating) {
+      return;
+    }
+    if (DateTime.now().isAfter(deadline.add(const Duration(seconds: 2))) &&
+        _skippedFor != deadline) {
+      _skippedFor = deadline;
+      _service.skipTurn(table).catchError((Object error) {
+        debugPrint('Turn timeout error: $error');
+      });
+    }
   }
 
   @override
@@ -607,6 +634,7 @@ class _GameTableScreenState extends State<GameTableScreen>
     for (final String uid in table.players) {
       seats.add(
         _seat(
+          uid: uid,
           name: table.nameOf(uid),
           photo: table.photos[uid] ?? '',
           label: uid == table.hostId ? context.tr('Host') : context.tr('Ready'),
@@ -617,6 +645,7 @@ class _GameTableScreenState extends State<GameTableScreen>
     for (final String uid in table.invited) {
       seats.add(
         _seat(
+          uid: uid,
           name: table.nameOf(uid),
           photo: table.photos[uid] ?? '',
           label: context.tr('Invited'),
@@ -880,13 +909,18 @@ class _GameTableScreenState extends State<GameTableScreen>
   }
 
   Widget _seat({
+    String uid = '',
     required String name,
     required String photo,
     required String label,
     required Color colour,
     bool faded = false,
   }) {
-    return Opacity(
+    return GestureDetector(
+      onTap: uid.isEmpty
+          ? null
+          : () => showPlayerGameProfile(context, uid: uid, name: name, photoUrl: photo),
+      child: Opacity(
       opacity: faded ? 0.6 : 1,
       child: SizedBox(
         width: 96,
@@ -908,6 +942,7 @@ class _GameTableScreenState extends State<GameTableScreen>
             GamesTag(label: label.toUpperCase(), color: colour),
           ],
         ),
+      ),
       ),
     );
   }
@@ -1008,7 +1043,14 @@ class _GameTableScreenState extends State<GameTableScreen>
     final bool out = state.out.contains(uid);
     final String? group = state.groups[uid];
 
-    return Opacity(
+    return GestureDetector(
+      onTap: () => showPlayerGameProfile(
+        context,
+        uid: uid,
+        name: table.nameOf(uid),
+        photoUrl: table.photos[uid] ?? '',
+      ),
+      child: Opacity(
       opacity: out ? 0.4 : 1,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
@@ -1100,6 +1142,7 @@ class _GameTableScreenState extends State<GameTableScreen>
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -1161,9 +1204,14 @@ class _GameTableScreenState extends State<GameTableScreen>
       case PoolEvent.draw:
         return context.tr("It's a draw");
       case PoolEvent.turnSkipped:
-        return context.tr('{name} ran out of time', {'name': by});
+        return context.tr('{name} ran out of time · {next} has ball in hand', {
+          'name': by,
+          'next': next,
+        });
+      case PoolEvent.passed:
+        return context.tr("{name} passed. {next}'s turn.", {'name': by, 'next': next});
       case PoolEvent.playerLeft:
-        return context.tr('{name} left the game', {'name': by});
+        return context.tr('{name} is out of the game.', {'name': by});
       default:
         return '';
     }
@@ -1284,9 +1332,23 @@ class _GameTableScreenState extends State<GameTableScreen>
   }
 
   Widget _controls(PoolGameState state) {
+    final GameTable? table = _table;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (table != null && state.canPass(_me))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: GamesQuietButton(
+                label: context.tr('Pass turn'),
+                icon: Icons.skip_next_rounded,
+                color: GamesColors.goldSoft,
+                onPressed: _busy ? null : () => _run(() => _service.passTurn(table)),
+              ),
+            ),
+          Row(
         children: <Widget>[
           _nudge(Icons.rotate_left_rounded, -0.0045),
           const SizedBox(width: 8),
@@ -1299,6 +1361,8 @@ class _GameTableScreenState extends State<GameTableScreen>
           ),
           const SizedBox(width: 8),
           _nudge(Icons.rotate_right_rounded, 0.0045),
+        ],
+          ),
         ],
       ),
     );
@@ -1325,8 +1389,6 @@ class _GameTableScreenState extends State<GameTableScreen>
     final int seconds = deadline == null
         ? 0
         : deadline.difference(DateTime.now()).inSeconds.clamp(0, 999);
-    final bool late = deadline != null &&
-        DateTime.now().isAfter(deadline.add(const Duration(seconds: 3)));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       child: Row(
@@ -1342,13 +1404,6 @@ class _GameTableScreenState extends State<GameTableScreen>
               style: const TextStyle(color: GamesColors.muted, fontSize: 14),
             ),
           ),
-          if (player && late && !_animating)
-            GamesQuietButton(
-              label: context.tr('Skip turn'),
-              icon: Icons.skip_next_rounded,
-              color: GamesColors.goldSoft,
-              onPressed: _busy ? null : () => _run(() => _service.skipTurn(table)),
-            ),
         ],
       ),
     );

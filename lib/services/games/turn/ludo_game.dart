@@ -49,7 +49,7 @@ class LudoGame extends TurnGame {
   int get maxPlayers => 4;
 
   @override
-  Duration get turnTime => const Duration(seconds: 20);
+  Duration get turnTime => const Duration(seconds: 30);
 
   static List<String> colorsFor(int players) => switch (players) {
     2 => <String>['red', 'yellow'],
@@ -272,6 +272,29 @@ class LudoGame extends TurnGame {
       }
     }
     return _move(state, uid, best);
+  }
+
+  /// After a 6, a capture or a token home you get another
+  /// roll; you may pass it instead.
+  @override
+  bool canPass(Map<String, dynamic> state, String uid) {
+    final Map<String, dynamic> last = TurnState.last(state);
+    return !TurnState.over(state) &&
+        TurnState.turn(state) == uid &&
+        phase(state) == 'roll' &&
+        last['by'] == uid &&
+        <String>{'move', 'capture', 'home'}.contains(last['kind']);
+  }
+
+  @override
+  Map<String, dynamic> passTo(
+    Map<String, dynamic> state,
+    String uid,
+    String kind,
+  ) {
+    return super.passTo(state, uid, kind)
+      ..['phase'] = 'roll'
+      ..['sixes'] = 0;
   }
 
   @override

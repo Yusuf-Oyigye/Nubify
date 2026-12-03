@@ -55,7 +55,7 @@ class WhotGame extends TurnGame {
   int get maxPlayers => 5;
 
   @override
-  Duration get turnTime => const Duration(seconds: 30);
+  Duration get turnTime => const Duration(seconds: 45);
 
   static List<String> fullDeck() => <String>[
     for (final String shape in shapes)
@@ -332,6 +332,32 @@ class WhotGame extends TurnGame {
       card,
       isWhot(card) ? _favouriteShape(List<String>.from(hand)..remove(card)) : '',
     );
+  }
+
+  /// Out of time while owing cards (Pick Two / Pick Three):
+  /// they pick them; otherwise the turn simply passes.
+  @override
+  Map<String, dynamic> timeout(Map<String, dynamic> state) {
+    if (TurnState.over(state)) {
+      return state;
+    }
+    if (pending(state) > 0) {
+      final Map<String, dynamic> s = _market(state, TurnState.turn(state));
+      return s..['last'] = <String, dynamic>{...TurnState.last(s), 'timeout': true};
+    }
+    return super.timeout(state);
+  }
+
+  /// After Hold On or General Market you play again; you may
+  /// pass instead.
+  @override
+  bool canPass(Map<String, dynamic> state, String uid) {
+    final Map<String, dynamic> last = TurnState.last(state);
+    return !TurnState.over(state) &&
+        TurnState.turn(state) == uid &&
+        pending(state) == 0 &&
+        last['by'] == uid &&
+        last['kind'] == 'play';
   }
 
   @override

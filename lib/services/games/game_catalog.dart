@@ -81,7 +81,9 @@ class GameCatalog {
       'Points Pool: every ball scores its number; the most points when the table is clear wins.',
       'Pot the white or miss every ball and the next player gets the white in hand.',
       'Drag to aim, pull the power bar and let go to shoot.',
-      'Run out of time and your turn passes.',
+      'After potting a ball you may pass your turn instead of shooting again.',
+      'Run out of time and the next player gets the cue ball in hand.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
     ],
   );
 
@@ -98,7 +100,8 @@ class GameCatalog {
       'Two players take turns; X goes first.',
       'Put three of your marks in a row, a column or a diagonal to win.',
       'A full grid with no line is a draw.',
-      'Run out of time and a move is made for you; three times in a row and you are out.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
     ],
   );
 
@@ -117,7 +120,9 @@ class GameCatalog {
       'Land on an opponent to send them back to their yard. Start squares and stars are safe.',
       'A 6, a capture or a token reaching home gives you another roll. Three 6s in a row end your turn.',
       'The first player with all four tokens home wins.',
-      'Run out of time and a move is made for you; three times in a row and you are out.',
+      'After an extra roll you may pass your turn instead.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
     ],
   );
 
@@ -136,8 +141,10 @@ class GameCatalog {
       '2 Pick Two and 5 Pick Three: the next player picks, unless they play the same number to pass it on.',
       '14 General Market: everyone else picks one card and you play again.',
       '20 Whot: plays on anything, and you ask for the next shape.',
+      'After Hold On or General Market you may pass instead of playing again.',
       'The first player to finish their cards wins. If the market runs out, the lowest hand wins.',
-      'Run out of time and a move is made for you; three times in a row and you are out.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
     ],
   );
 
@@ -156,7 +163,8 @@ class GameCatalog {
       'Captures are compulsory, and you must take the most pieces you can.',
       'A man that ends its move on the far row becomes a king and flies any distance along a diagonal.',
       'You win when your opponent has no pieces or no moves left.',
-      'Run out of time and a move is made for you; three times in a row and you are out.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
     ],
   );
 
@@ -172,9 +180,10 @@ class GameCatalog {
     rules: <String>[
       'Standard chess rules. White moves first.',
       'Castling, en passant and promotion are all allowed.',
-      'You can never leave your king in check.',
+      'You can never leave your king in check. Run out of time while in check and you lose.',
       'Checkmate wins. Stalemate, 50 moves without a capture or pawn move, or too few pieces to mate is a draw.',
-      'Run out of time and a move is made for you; three times in a row and you are out.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
     ],
   );
 
