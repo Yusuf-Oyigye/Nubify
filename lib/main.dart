@@ -49,6 +49,16 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // The Marketplace cart icon is Twemoji (CC-BY 4.0): its credit
+  // is kept in the app's licence list instead of on a screen.
+  LicenseRegistry.addLicense(
+    () => Stream<LicenseEntry>.value(
+      const LicenseEntryWithLineBreaks(<String>['Twemoji'],
+          'Marketplace cart icon: Twemoji by Twitter, Inc. and other contributors, '
+          'licensed under CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/).'),
+    ),
+  );
+
   //===================================================
   // FIREBASE
   //===================================================

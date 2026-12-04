@@ -58,21 +58,6 @@ class NubifyAboutAppScreen extends StatelessWidget {
           // ABOUT NUBIFY
           //=========================================
           const _AboutNubifyPanel(),
-
-          const SizedBox(height: 16),
-
-          //=========================================
-          // CREDITS (required by the CC-BY 4.0 licence)
-          //=========================================
-          Text(context.tr('Marketplace cart icon: Twemoji by Twitter, Inc. and other '
-            'contributors, licensed under CC-BY 4.0.'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.4,
-              color: NubifyMenuColors.secondaryText(context),
-            ),
-          ),
         ],
       ),
     );
@@ -88,15 +73,15 @@ class NubifyAboutAppScreen extends StatelessWidget {
 //===================================================
 
 const String _aboutNameText =
-    'Nubify comes from {nub}, which means Nahda University Beni-Suef, and {ify}, a suffix in English which means "to make", "to turn into" or "to cause something to become". So Nubify can simply be interpreted as making NUB digital: bringing NUB students together digitally.';
+    'The word Nubify comes from {nub}, which means Nahda University Beni-Suef, and {ify}, a suffix in English which means "to make", "to turn into" or "to cause something to become". So Nubify can simply be interpreted as making NUB digital: bringing NUB students together digitally.';
 
 const String _aboutAppText =
     'Nubify is the campus social app built for the students of Nahda University. It brings the people, conversations and everyday life of the university together in one place, so that every student can stay close to campus and find their community.\n\n'
     "At the heart of Nubify is the Home feed, where students share posts with photos, videos and polls, react and comment, repost or quote what others have shared, and tag friends using their @username. Any post can be translated into the reader's own language with a single tap.\n\n"
-    'Stories capture the moments of each day as photos, videos, text or polls. They disappear after 24 hours, and the best ones can be kept as highlights on a profile. NUBuzz brings short videos from campus life, made to be watched, enjoyed and shared.\n\n'
+    'Stories capture the moments of each day as photos, videos, text or polls. They disappear after 24 hours, and the best ones can be kept as highlights on a profile. NUBuzz brings short videos from campus life, made to be watched, enjoyed and shared. NUB Trend, coming soon, will show what is trending across campus.\n\n'
     'Messages and groups keep classmates and friends connected, whether in a private conversation or in a group for a class, a faculty or a team. NUB Huddles adds live audio rooms, where anyone can start a conversation or join one and raise a hand to speak.\n\n'
     'The NUB Marketplace lets students buy and sell on campus, from textbooks and gadgets to food and services, dealing directly with one another. NUBi is an AI study partner that answers questions, explains lessons and tests understanding through MindRush quizzes, while the Egyptian Arabic course teaches the language people speak every day through short lessons and smart reviews.\n\n'
-    'When it is time to relax, the Game Hub offers Pool, Ludo, Whot!, Chess, Draughts and X & O, with leaderboards ranked by wins. The NUB Map shows the campus by satellite, with its faculties and places marked and walking directions to each of them.\n\n'
+    'When it is time to relax, the Game Hub offers Pool, Ludo,Naija Whot!, Chess, Draughts, X & O and many more with leaderboards ranked by wins. The NUB Map shows the campus by satellite, with its faculties and places marked and walking directions to each of them.\n\n'
     'Students can find friends and follow people from every faculty, explore photos of the campus, discover each faculty and its programmes, and read the story of Nahda University. Verification badges show who is verified, and Honorary Recognition thanks those who helped build Nubify.\n\n'
     'Nubify is available in English, Arabic, French, Hausa, Yoruba and Hindi, and it is designed to keep everyone safe: any account can be blocked or reported at any time, and every report is reviewed in confidence.\n\n'
     'Nubify is more than an app. It is the digital home of NUB: one campus, more connections.';
