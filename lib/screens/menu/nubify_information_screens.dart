@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../widgets/marketplace/marketplace_brand_icon.dart';
 import '../../widgets/menu/nubify_menu_components.dart';
 import '../../widgets/common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
@@ -10,107 +9,12 @@ import '../../l10n/nubify_text.dart';
 //===================================================
 // NUBIFY — ABOUT THE APP
 //
-// The logo, what the name means, then every part of
-// the app in a sentence or two.
+// Laid out like The University: the logo at the top,
+// then one written piece about Nubify.
 //===================================================
 
 class NubifyAboutAppScreen extends StatelessWidget {
   const NubifyAboutAppScreen({super.key});
-
-  // (icon or null for the Marketplace cart, title, what it is, colour)
-  static const List<(IconData?, String, String, Color)> _parts =
-      <(IconData?, String, String, Color)>[
-    (
-      Icons.dynamic_feed_rounded,
-      'Home feed',
-      'Share posts with photos, videos and polls. React, comment, repost or quote, tag friends with @username, and translate any post into your language.',
-      NubifyPalette.sapphire,
-    ),
-    (
-      Icons.auto_stories_rounded,
-      'Stories',
-      'Share moments that disappear after 24 hours: photos, videos, text and polls, with your friends tagged. Keep your best ones as highlights on your profile.',
-      NubifyPalette.violet,
-    ),
-    (
-      Icons.play_circle_outline_rounded,
-      'NUBuzz',
-      'Short videos from campus life. Scroll, react, comment and share.',
-      NubifyPalette.coral,
-    ),
-    (
-      Icons.chat_bubble_outline_rounded,
-      'Messages & groups',
-      'Chat one-to-one or in groups with your coursemates and friends, and share photos, videos and links.',
-      NubifyPalette.teal,
-    ),
-    (
-      null,
-      'NUB Marketplace',
-      'Buy and sell on campus: books, gadgets, clothes and more. Contact sellers and report anything that looks wrong.',
-      NubifyPalette.emerald,
-    ),
-    (
-      Icons.smart_toy_outlined,
-      'NUBi',
-      'Your AI study partner: ask questions, understand your lessons and test yourself with MindRush quizzes.',
-      NubifyPalette.indigo,
-    ),
-    (
-      Icons.language_rounded,
-      'Egyptian Arabic',
-      'Learn the Egyptian Arabic people speak every day, with short lessons and smart reviews.',
-      NubifyPalette.amber,
-    ),
-    (
-      Icons.podcasts_rounded,
-      'NUB Huddles',
-      'Live audio rooms: start a conversation or join one and raise your hand to speak.',
-      NubifyPalette.purple,
-    ),
-    (
-      Icons.sports_esports_outlined,
-      'Game Hub',
-      'Play Pool, Ludo, Whot!, Chess, Draughts and X & O with other students, and climb the leaderboards with your wins.',
-      NubifyPalette.sapphire,
-    ),
-    (
-      Icons.location_on_outlined,
-      'NUB Map',
-      'A satellite map of the campus with its faculties and places, and walking directions to them.',
-      NubifyPalette.red,
-    ),
-    (
-      Icons.group_add_outlined,
-      'Find Friends & Users',
-      'Discover everyone on Nubify and follow people from your faculty and beyond.',
-      NubifyPalette.teal,
-    ),
-    (
-      Icons.school_outlined,
-      'Explore NUB & the University',
-      'Photos of the campus, every faculty and its programmes, and the story of Nahda University.',
-      NubifyPalette.amber,
-    ),
-    (
-      Icons.verified_outlined,
-      'Badges & Honorary Recognition',
-      'Gold, green and blue badges show verified people, and Honorary Recognition thanks those who helped build Nubify.',
-      NubifyPalette.amber,
-    ),
-    (
-      Icons.notifications_none_rounded,
-      'Notifications',
-      'Know when someone follows you, reacts, comments, tags you or sends you a message.',
-      NubifyPalette.crimson,
-    ),
-    (
-      Icons.shield_outlined,
-      'Your language & your safety',
-      'Use Nubify in English, Arabic, French, Hausa, Yoruba or Hindi. Block or report anyone at any time.',
-      NubifyPalette.slate,
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -125,15 +29,22 @@ class NubifyAboutAppScreen extends StatelessWidget {
 
         children: [
           //=========================================
-          // LOGO
+          // NUBIFY LOGO
           //=========================================
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
+          Container(
+            padding: const EdgeInsets.all(24),
+
+            decoration: BoxDecoration(
+              color: const Color(0xFF103A75),
+              borderRadius: BorderRadius.circular(25),
+            ),
+
+            child: Center(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: BorderRadius.circular(20),
                 child: Image.asset(
                   'assets/images/nubify_about_logo.jpg',
+                  height: 230,
                   fit: BoxFit.contain,
                   semanticLabel: 'Nubify · Campus Social · Powered by Digitaldoc',
                 ),
@@ -141,40 +52,14 @@ class NubifyAboutAppScreen extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
 
           //=========================================
-          // WHAT THE NAME MEANS
+          // ABOUT NUBIFY
           //=========================================
-          const _NameMeaning(),
+          const _AboutNubifyPanel(),
 
-          const SizedBox(height: 26),
-
-          Text(
-            context.tr('Everything in Nubify'),
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w900,
-              color: NubifyMenuColors.primaryText(context),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          ..._parts.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-
-              child: _InfoRow(
-                icon: item.$1,
-                title: item.$2,
-                description: item.$3,
-                color: item.$4,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
 
           //=========================================
           // CREDITS (required by the CC-BY 4.0 licence)
@@ -195,20 +80,29 @@ class NubifyAboutAppScreen extends StatelessWidget {
 }
 
 //===================================================
-// "NUBIFY COMES FROM NUB + -IFY"
+// THE WRITE-UP
 //
-// NUB and -ify stay in bold (and in English) in every
-// language: the translation keeps {nub} and {ify}.
+// The first paragraph explains the name, with "NUB" and
+// -ify in bold (and in English) in every language: its
+// translations keep {nub} and {ify}.
 //===================================================
 
-class _NameMeaning extends StatelessWidget {
-  const _NameMeaning();
+const String _aboutNameText =
+    'Nubify comes from {nub}, which means Nahda University Beni-Suef, and {ify}, a suffix in English which means "to make", "to turn into" or "to cause something to become". So Nubify can simply be interpreted as making NUB digital: bringing NUB students together digitally.';
 
-  static const String _origin =
-      'Nubify comes from {nub}, which means Nahda University Beni-Suef, and {ify}, a suffix in English which means "to make", "to turn into" or "to cause something to become".';
+const String _aboutAppText =
+    'Nubify is the campus social app built for the students of Nahda University. It brings the people, conversations and everyday life of the university together in one place, so that every student can stay close to campus and find their community.\n\n'
+    "At the heart of Nubify is the Home feed, where students share posts with photos, videos and polls, react and comment, repost or quote what others have shared, and tag friends using their @username. Any post can be translated into the reader's own language with a single tap.\n\n"
+    'Stories capture the moments of each day as photos, videos, text or polls. They disappear after 24 hours, and the best ones can be kept as highlights on a profile. NUBuzz brings short videos from campus life, made to be watched, enjoyed and shared.\n\n'
+    'Messages and groups keep classmates and friends connected, whether in a private conversation or in a group for a class, a faculty or a team. NUB Huddles adds live audio rooms, where anyone can start a conversation or join one and raise a hand to speak.\n\n'
+    'The NUB Marketplace lets students buy and sell on campus, from textbooks and gadgets to food and services, dealing directly with one another. NUBi is an AI study partner that answers questions, explains lessons and tests understanding through MindRush quizzes, while the Egyptian Arabic course teaches the language people speak every day through short lessons and smart reviews.\n\n'
+    'When it is time to relax, the Game Hub offers Pool, Ludo, Whot!, Chess, Draughts and X & O, with leaderboards ranked by wins. The NUB Map shows the campus by satellite, with its faculties and places marked and walking directions to each of them.\n\n'
+    'Students can find friends and follow people from every faculty, explore photos of the campus, discover each faculty and its programmes, and read the story of Nahda University. Verification badges show who is verified, and Honorary Recognition thanks those who helped build Nubify.\n\n'
+    'Nubify is available in English, Arabic, French, Hausa, Yoruba and Hindi, and it is designed to keep everyone safe: any account can be blocked or reported at any time, and every report is reviewed in confidence.\n\n'
+    'Nubify is more than an app. It is the digital home of NUB: one campus, more connections.';
 
-  static const String _meaning =
-      'So Nubify can simply be interpreted as making NUB digital: bringing NUB students together digitally.';
+class _AboutNubifyPanel extends StatelessWidget {
+  const _AboutNubifyPanel();
 
   List<InlineSpan> _withBold(String text) {
     const TextStyle bold = TextStyle(fontWeight: FontWeight.w900);
@@ -219,7 +113,9 @@ class _NameMeaning extends StatelessWidget {
       if (match.start > start) {
         spans.add(TextSpan(text: text.substring(start, match.start)));
       }
-      spans.add(TextSpan(text: match.group(1) == 'nub' ? 'NUB' : '-ify', style: bold));
+      spans.add(
+        TextSpan(text: match.group(1) == 'nub' ? '"NUB"' : '-ify', style: bold),
+      );
       start = match.end;
     }
     if (start < text.length) {
@@ -230,57 +126,44 @@ class _NameMeaning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final TextStyle body = TextStyle(
+      fontSize: 14.5,
+      height: 1.7,
+      color: NubifyMenuColors.primaryText(context),
+    );
+
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(21),
 
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1E5FD8), Color(0xFF29B6F6)],
-        ),
-        borderRadius: BorderRadius.circular(25),
+        color: NubifyMenuColors.surface(context),
+        border: Border.all(color: NubifyMenuColors.stroke(context)),
+        borderRadius: BorderRadius.circular(22),
       ),
 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
-          Row(
-            children: [
-              const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 26),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  context.tr('What does Nubify mean?'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            context.tr('About Nubify'),
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: NubifyMenuColors.primaryText(context),
+            ),
           ),
 
           const SizedBox(height: 14),
 
-          Text.rich(
-            TextSpan(children: _withBold(context.tr(_origin))),
-            style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.55),
+          SelectableText.rich(
+            TextSpan(children: _withBold(context.tr(_aboutNameText))),
+            style: body,
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
 
-          Text(
-            context.tr(_meaning),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              height: 1.55,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          SelectableText(context.tr(_aboutAppText), style: body),
         ],
       ),
     );
@@ -651,94 +534,6 @@ The university also promotes international academic collaboration, faculty devel
 Beyond the classroom, NUB encourages students to participate in extracurricular activities, sports, cultural events, scientific initiatives, and community service. It aims to create an inclusive and supportive university environment where students can develop their knowledge, talents, leadership abilities, creativity, and interpersonal skills.
 
 With its commitment to education, research, innovation, and societal development, Nahda University continues to contribute to the advancement of higher education in Egypt, particularly in Upper Egypt, while preparing graduates to meet the challenges and opportunities of an increasingly connected world.''';
-
-//===================================================
-// REUSABLE INFORMATION ROW
-//===================================================
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.color,
-  });
-
-  final IconData? icon;
-  final String title;
-  final String description;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-
-      decoration: BoxDecoration(
-        color: NubifyMenuColors.surface(context),
-
-        border: Border.all(color: NubifyMenuColors.stroke(context)),
-
-        borderRadius: BorderRadius.circular(19),
-      ),
-
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-
-        children: [
-          if (icon == null)
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: NubifyMenuColors.tint(context, color),
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: MarketplaceBrandIcon(
-                size: 23,
-              ),
-            )
-          else
-            NubifyIconTile(icon: icon!, color: color),
-
-          const SizedBox(width: 13),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-
-              children: [
-                Text(
-                  context.tr(title),
-
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: NubifyMenuColors.primaryText(context),
-                  ),
-                ),
-
-                const SizedBox(height: 5),
-
-                Text(
-                  context.tr(description),
-
-                  style: TextStyle(
-                    fontSize: 13.3,
-                    height: 1.4,
-
-                    color: NubifyMenuColors.secondaryText(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 //===================================================
 // REUSABLE TEXT CONTENT PANEL
