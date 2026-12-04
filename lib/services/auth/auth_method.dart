@@ -208,6 +208,7 @@ class AuthMethods {
   }) async {
     String res = 'Some error occurred';
     UserCredential? cred;
+    bool claimedStudentEmail = false;
 
     try {
       final String cleanEmail = email.trim();
@@ -289,6 +290,25 @@ class AuthMethods {
 
       final String uid = cred.user!.uid;
 
+      //===================================================
+      // ONE ACCOUNT PER STUDENT MAIL
+      //
+      // Saved with the private details (phone) in one
+      // write, together with its lock. If another account
+      // already uses it, the new login is removed again.
+      //===================================================
+
+      if (!await _claimStudentEmail(
+        uid: uid,
+        studentEmail: cleanStudentEmail,
+        phoneE164: phoneE164,
+      )) {
+        await _deleteUnfinishedAccount(cred);
+        return StudentEmail.taken;
+      }
+
+      claimedStudentEmail = true;
+
       await cred.user!.updateDisplayName(cleanFullName);
 
       // Signed in now: also check profiles from before the
@@ -361,41 +381,19 @@ class AuthMethods {
         debugPrint('Profile picture not saved: $error');
       }
 
-      final DocumentReference<Map<String, dynamic>> privateUser = _firestore
-          .collection('userPrivate')
-          .doc(uid);
-
-      final Map<String, dynamic> privateDetails = <String, dynamic>{
-        'uid': uid,
-        'phoneE164': phoneE164,
-        'allowMarketplaceCalls': phoneE164.isNotEmpty,
-        'studentEmail': cleanStudentEmail,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-
-      try {
-        await privateUser.set(privateDetails);
-      } on FirebaseException catch (error) {
-        if (error.code != 'permission-denied') rethrow;
-
-        // The rules that allow studentEmail are not deployed
-        // yet: save the phone details without it rather than
-        // failing a signup whose account already exists.
-        debugPrint('Student mail not saved yet: $error');
-        privateDetails.remove('studentEmail');
-        await privateUser.set(privateDetails);
-      }
-
       res = 'success';
     } on UsernameTakenException {
       // Someone claimed the name a moment earlier: remove
-      // the new login so the person can pick another name.
+      // the new login (and free its student mail) so the
+      // person can pick another name.
+      if (claimedStudentEmail) {
+        await _releaseStudentEmail(cred?.user?.uid, StudentEmail.clean(studentEmail));
+      }
       await _deleteUnfinishedAccount(cred);
       res = UsernameRules.taken;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'email-already-in-use') {
-        res = 'Email already in use';
+        res = 'This email already has a Nubify account. Log in instead.';
       } else if (e.code == 'invalid-email') {
         res = 'Invalid email address';
       } else if (e.code == 'weak-password') {
@@ -408,6 +406,98 @@ class AuthMethods {
     }
 
     return res;
+  }
+
+  //===================================================
+  // STUDENT MAIL LOCK
+  //===================================================
+
+  /// Saves the private details (phone, student mail) and
+  /// locks the student mail to [uid]. False when another
+  /// account already uses that student mail.
+  Future<bool> _claimStudentEmail({
+    required String uid,
+    required String studentEmail,
+    required String phoneE164,
+  }) async {
+    final DocumentReference<Map<String, dynamic>> lock = _firestore
+        .collection('studentEmails')
+        .doc(studentEmail);
+
+    final DocumentReference<Map<String, dynamic>> privateUser = _firestore
+        .collection('userPrivate')
+        .doc(uid);
+
+    // Before the lock rules are deployed every lock read is
+    // refused; then signup still works, without the lock.
+    bool locksLive = true;
+
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> existing = await lock.get();
+      if (existing.exists && existing.data()?['uid'] != uid) {
+        return false;
+      }
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      // Someone else's lock, or no lock rules yet: a missing
+      // lock can always be read once the rules are live.
+      locksLive = await _studentLocksLive(uid);
+      if (locksLive) {
+        return false;
+      }
+    }
+
+    final Map<String, dynamic> details = <String, dynamic>{
+      'uid': uid,
+      'phoneE164': phoneE164,
+      'allowMarketplaceCalls': phoneE164.isNotEmpty,
+      if (locksLive) 'studentEmail': studentEmail,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    final WriteBatch batch = _firestore.batch()..set(privateUser, details);
+    if (locksLive) {
+      batch.set(lock, <String, dynamic>{
+        'uid': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    try {
+      await batch.commit();
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied' || !locksLive) rethrow;
+      // Taken a moment ago by someone else.
+      debugPrint('Student mail lock refused: $error');
+      return false;
+    }
+
+    if (!locksLive) {
+      debugPrint('Student mail rules not deployed yet; saved without it.');
+    }
+
+    return true;
+  }
+
+  Future<bool> _studentLocksLive(String uid) async {
+    try {
+      await _firestore.collection('studentEmails').doc('probe-$uid').get();
+      return true;
+    } on FirebaseException {
+      return false;
+    }
+  }
+
+  /// Undoes a claim from a signup that did not finish.
+  Future<void> _releaseStudentEmail(String? uid, String studentEmail) async {
+    if (uid == null) return;
+    try {
+      await _firestore.collection('userPrivate').doc(uid).delete();
+      await _firestore.collection('studentEmails').doc(studentEmail).delete();
+    } catch (error) {
+      debugPrint('Could not free the student mail: $error');
+    }
   }
 
   Future<void> _deleteUnfinishedAccount(UserCredential? cred) async {

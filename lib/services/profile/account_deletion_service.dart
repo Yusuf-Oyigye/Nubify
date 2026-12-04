@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 
 import '../notifications/push_notifications.dart';
 
@@ -71,6 +72,18 @@ class AccountDeletionService {
 
     if (privateDoc.exists) {
       await privateRef.delete();
+    }
+
+    // Free the student mail, so it can open a new account.
+    final String studentEmail =
+        (privateDoc.data()?['studentEmail'] ?? '').toString().trim();
+
+    if (studentEmail.isNotEmpty) {
+      try {
+        await _firestore.collection('studentEmails').doc(studentEmail).delete();
+      } on FirebaseException catch (error) {
+        debugPrint('Student mail not freed: $error');
+      }
     }
 
     // No more phone notifications for this account.

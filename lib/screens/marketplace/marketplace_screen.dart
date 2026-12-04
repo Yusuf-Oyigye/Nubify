@@ -519,7 +519,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         onPressed: _startSelling,
         backgroundColor: MarketplaceTheme.sky,
         foregroundColor: MarketplaceTheme.midnight,
-        icon: const Icon(Icons.add_business_rounded),
+        icon: const Icon(Icons.shopping_cart_rounded),
         label: Text(context.tr('Sell'),
           style: TextStyle(fontWeight: FontWeight.w900),
         ),

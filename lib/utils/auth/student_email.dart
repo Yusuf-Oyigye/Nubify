@@ -5,6 +5,7 @@
 // Nahda University (NUB). Student mails look like
 // username@nub.edu.eg. Saved privately (userPrivate),
 // lowercase; the Firestore rules check the same pattern.
+// Each one can open only one account (studentEmails lock).
 //===================================================
 
 abstract final class StudentEmail {
@@ -17,6 +18,8 @@ abstract final class StudentEmail {
       'Your student mail must end with @nub.edu.eg.';
   static const String invalid =
       'This student mail does not look right. Please check it.';
+  static const String taken =
+      'This student mail is already used by another Nubify account.';
 
   /// Trimmed and lowercase, as it is saved.
   static String clean(String input) => input.trim().toLowerCase();

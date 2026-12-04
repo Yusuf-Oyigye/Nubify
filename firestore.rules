@@ -1098,10 +1098,21 @@ match /calls/{callId} {
           data.updatedAt is timestamp;
     }
 
+    // A student mail must be locked to this account
+    // (studentEmails/{mail}), so it is used only once.
+    function nubifyStudentEmailLocked(data, uid) {
+      return data.get('studentEmail', '') == '' ||
+          (
+            existsAfter(/databases/$(database)/documents/studentEmails/$(data.studentEmail)) &&
+            getAfter(/databases/$(database)/documents/studentEmails/$(data.studentEmail)).data.uid == uid
+          );
+    }
+
     function marketplaceValidPrivateUserCreate(data, uid) {
       return isOwner(uid) &&
           uidUnchanged(data) &&
           marketplaceValidPrivateUser(data, uid) &&
+          nubifyStudentEmailLocked(data, uid) &&
           data.createdAt == request.time &&
           data.updatedAt == request.time;
     }
@@ -1112,8 +1123,11 @@ match /calls/{callId} {
           marketplaceValidPrivateUser(data, uid) &&
           // The student mail is set once, then stays.
           (
-            resource.data.get('studentEmail', '') == '' ||
-            data.get('studentEmail', '') == resource.data.get('studentEmail', '')
+            data.get('studentEmail', '') == resource.data.get('studentEmail', '') ||
+            (
+              resource.data.get('studentEmail', '') == '' &&
+              nubifyStudentEmailLocked(data, uid)
+            )
           ) &&
           data.createdAt == resource.data.createdAt &&
           data.updatedAt == request.time;
@@ -2141,6 +2155,43 @@ match /calls/{callId} {
     // at it; and only released when your profile moved to
     // another name or was deleted. Locks never change.
     //===================================================
+
+    //===================================================
+    // STUDENT MAILS
+    //
+    // studentEmails/{mail}: one Nubify account per Nahda
+    // student mail. Claimed at signup in the same write as
+    // the private details naming it; only its owner can
+    // read it (a missing one can be read, so the app can
+    // tell "free" from "taken"); released only once the
+    // private details no longer name it (account deleted
+    // or signup undone).
+    //===================================================
+
+    match /studentEmails/{mail} {
+
+      allow get: if isSignedIn() &&
+          (resource == null || resource.data.uid == request.auth.uid);
+
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+          mail.size() <= 120 &&
+          mail.matches('^[a-z0-9._%+-]+@nub[.]edu[.]eg$') &&
+          request.resource.data.keys().hasOnly(['uid', 'createdAt']) &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.createdAt == request.time &&
+          getAfter(/databases/$(database)/documents/userPrivate/$(request.auth.uid)).data.get('studentEmail', '') == mail;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+          resource.data.uid == request.auth.uid &&
+          (
+            !existsAfter(/databases/$(database)/documents/userPrivate/$(request.auth.uid)) ||
+            getAfter(/databases/$(database)/documents/userPrivate/$(request.auth.uid)).data.get('studentEmail', '') != mail
+          );
+    }
 
     match /usernames/{name} {
 

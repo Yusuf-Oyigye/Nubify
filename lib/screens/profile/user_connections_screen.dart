@@ -239,7 +239,8 @@ class _UserDirectoryScreenState extends State<UserDirectoryScreen> {
   final Random _random = Random.secure();
   final Map<String, double> _randomOrder = <String, double>{};
   String _query = '';
-  bool _showGrid = true;
+  // Always opens as a list (signup and Menu); the grid is one tap away.
+  bool _showGrid = false;
 
   @override
   void initState() {

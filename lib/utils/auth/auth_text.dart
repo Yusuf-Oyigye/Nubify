@@ -153,6 +153,8 @@ abstract final class AuthText {
       'Your name cannot exceed 60 characters.': 'لا يمكن أن يتجاوز اسمك 60 حرفًا.',
       'Your username can only use English lowercase letters (a-z), numbers (0-9) and underscore (_). Arabic or other languages cannot be used. 3 to 20 characters.': 'يمكن أن يحتوي اسم المستخدم فقط على أحرف إنجليزية صغيرة (a-z) وأرقام (0-9) وشرطة سفلية (_). لا يمكن استخدام العربية أو لغات أخرى. من 3 إلى 20 حرفًا.',
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'يُسمح فقط بالأحرف الإنجليزية الصغيرة (a-z) والأرقام (0-9) والشرطة السفلية (_).',
+      'This student mail is already used by another Nubify account.': 'هذا البريد الجامعي مستخدم بالفعل في حساب آخر على Nubify.',
+      'This email already has a Nubify account. Log in instead.': 'هذا البريد الإلكتروني لديه حساب على Nubify بالفعل. سجّل الدخول بدلًا من ذلك.',
     },
 
     //=============================================
@@ -277,6 +279,8 @@ abstract final class AuthText {
       'Your name cannot exceed 60 characters.': 'Votre nom ne peut pas dépasser 60 caractères.',
       'Your username can only use English lowercase letters (a-z), numbers (0-9) and underscore (_). Arabic or other languages cannot be used. 3 to 20 characters.': 'Votre nom d’utilisateur ne peut contenir que des lettres anglaises minuscules (a-z), des chiffres (0-9) et le tiret bas (_). L’arabe et les autres langues ne sont pas acceptés. De 3 à 20 caractères.',
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'Seuls les lettres anglaises minuscules (a-z), les chiffres (0-9) et le tiret bas (_) sont autorisés.',
+      'This student mail is already used by another Nubify account.': 'Cet e-mail étudiant est déjà utilisé par un autre compte Nubify.',
+      'This email already has a Nubify account. Log in instead.': 'Cet e-mail a déjà un compte Nubify. Connectez-vous plutôt.',
     },
 
     //=============================================
@@ -404,6 +408,8 @@ abstract final class AuthText {
       'Your name cannot exceed 60 characters.': 'Sunanka ba zai wuce haruffa 60 ba.',
       'Your username can only use English lowercase letters (a-z), numbers (0-9) and underscore (_). Arabic or other languages cannot be used. 3 to 20 characters.': 'Sunan mai amfani zai iya ƙunsar ƙananan haruffan Turanci (a-z), lambobi (0-9) da layin ƙasa (_) kawai. Ba za a iya amfani da Larabci ko wasu harsuna ba. Haruffa 3 zuwa 20.',
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'Ƙananan haruffan Turanci (a-z), lambobi (0-9) da layin ƙasa (_) kawai aka yarda.',
+      'This student mail is already used by another Nubify account.': 'Wani asusun Nubify ya riga ya yi amfani da wannan imel ɗin ɗalibi.',
+      'This email already has a Nubify account. Log in instead.': 'Wannan imel ɗin ya riga ya na da asusun Nubify. Shiga maimakon haka.',
     },
 
     //=============================================
@@ -527,6 +533,8 @@ abstract final class AuthText {
       'Your name cannot exceed 60 characters.': 'Orúkọ rẹ kò lè ju lẹ́tà 60 lọ.',
       'Your username can only use English lowercase letters (a-z), numbers (0-9) and underscore (_). Arabic or other languages cannot be used. 3 to 20 characters.': 'Orúkọ olùmúlò rẹ lè ní lẹ́tà kékeré Gẹ̀ẹ́sì (a-z), nọ́mbà (0-9) àti àmì ìlà ìsàlẹ̀ (_) nìkan. A kò lè lo Lárúbáwá tàbí èdè mìíràn. Lẹ́tà 3 sí 20.',
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'Lẹ́tà kékeré Gẹ̀ẹ́sì (a-z), nọ́mbà (0-9) àti àmì ìlà ìsàlẹ̀ (_) nìkan ni a gbà.',
+      'This student mail is already used by another Nubify account.': 'Àkọọ́lẹ̀ Nubify mìíràn ti ń lo ímeèlì akẹ́kọ̀ọ́ yìí tẹ́lẹ̀.',
+      'This email already has a Nubify account. Log in instead.': 'Ímeèlì yìí ti ní àkọọ́lẹ̀ Nubify tẹ́lẹ̀. Wọlé dípò rẹ̀.',
     },
 
     //=============================================
@@ -650,6 +658,8 @@ abstract final class AuthText {
       'Your name cannot exceed 60 characters.': 'आपका नाम 60 अक्षरों से ज़्यादा नहीं हो सकता।',
       'Your username can only use English lowercase letters (a-z), numbers (0-9) and underscore (_). Arabic or other languages cannot be used. 3 to 20 characters.': 'आपके यूज़रनेम में सिर्फ़ अंग्रेज़ी के छोटे अक्षर (a-z), अंक (0-9) और अंडरस्कोर (_) हो सकते हैं। अरबी या दूसरी भाषाएँ इस्तेमाल नहीं की जा सकतीं। 3 से 20 अक्षर।',
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'सिर्फ़ अंग्रेज़ी के छोटे अक्षर (a-z), अंक (0-9) और अंडरस्कोर (_) की अनुमति है।',
+      'This student mail is already used by another Nubify account.': 'यह छात्र मेल पहले से किसी दूसरे Nubify अकाउंट में इस्तेमाल हो रहा है।',
+      'This email already has a Nubify account. Log in instead.': 'इस ईमेल का पहले से Nubify अकाउंट है। इसकी जगह लॉग इन करें।',
     },
   };
 }
