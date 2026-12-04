@@ -7,10 +7,12 @@ import '../../services/auth/auth_method.dart';
 import '../../services/common/language_preference.dart';
 import '../../services/profile/username_service.dart';
 import '../../utils/auth/auth_text.dart';
+import '../../utils/auth/student_email.dart';
 import '../../utils/common/egyptian_phone.dart';
 import '../../utils/common/email_check.dart';
 import '../../utils/faculties/faculty_catalog.dart';
 import '../../utils/common/utils.dart';
+import '../../utils/profile/full_name_rules.dart';
 import '../../utils/profile/username_rules.dart';
 import '../../widgets/auth/nubify_auth_style.dart';
 import '../../widgets/faculties/faculty_selector.dart';
@@ -24,10 +26,12 @@ import 'login_screen.dart';
 //
 // Six short steps on the blue & black look:
 // 1. Language (the next steps show in it)
-// 2. Contact: email + optional Egyptian mobile
-// 3. About you: full name, username, male or female
+// 2. Contact: email (to sign in), Nahda student mail
+//    (@nub.edu.eg) + optional Egyptian mobile
+// 3. About you: full name (any language), username
+//    (a-z, 0-9, _), male or female
 // 4. Campus life: faculty, hobbies, favourite quote
-// 5. Password
+// 5. Password + confirm password
 // 6. Profile picture (photo, or the default picture)
 //===================================================
 
@@ -62,11 +66,17 @@ class _SignupScreenState extends State<SignupScreen> {
 
   final TextEditingController _emailController = TextEditingController();
 
+  final TextEditingController _studentEmailController =
+      TextEditingController();
+
   final TextEditingController _fullNameController = TextEditingController();
 
   final TextEditingController _usernameController = TextEditingController();
 
   final TextEditingController _passwordController = TextEditingController();
+
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
 
   final TextEditingController _facultyController = TextEditingController();
 
@@ -103,6 +113,8 @@ class _SignupScreenState extends State<SignupScreen> {
 
   String? _emailError;
 
+  String? _studentEmailError;
+
   UsernameCheck _usernameStatus = UsernameCheck.empty;
 
   Uint8List? _image;
@@ -130,7 +142,7 @@ class _SignupScreenState extends State<SignupScreen> {
   // English here; shown through _t in the chosen language.
   final List<String> _stepTitles = const <String>[
     'Choose your language',
-    'How can we reach you?',
+    'Email, student mail and phone',
     'Tell us about you',
     'Your campus life',
     'Secure your account',
@@ -139,10 +151,10 @@ class _SignupScreenState extends State<SignupScreen> {
 
   final List<String> _stepSubtitles = const <String>[
     'Nubify will show the next steps in this language.',
-    'Use an email you can open. Your number is optional.',
+    'Three quick details. Only the phone number is optional.',
     'Your name, your unique @username and who you are.',
     'Pick your faculty and share a little about you.',
-    'Use at least 6 characters.',
+    'Use at least 6 characters, then type it again.',
     'Add a clear photo of yourself.',
   ];
 
@@ -205,6 +217,14 @@ class _SignupScreenState extends State<SignupScreen> {
           showSnackBar(_t('Password must be at least 6 characters'), context);
           return;
         }
+        if (_confirmPasswordController.text.isEmpty) {
+          showSnackBar(_t('Please confirm your password'), context);
+          return;
+        }
+        if (_confirmPasswordController.text != password) {
+          showSnackBar(_t('Passwords do not match'), context);
+          return;
+        }
     }
 
     if (!mounted) return;
@@ -224,6 +244,19 @@ class _SignupScreenState extends State<SignupScreen> {
 
     if (formatError != null) {
       setState(() => _emailError = formatError);
+      return false;
+    }
+
+    final String? studentError = StudentEmail.validate(
+      _studentEmailController.text,
+    );
+
+    setState(() {
+      _emailError = null;
+      _studentEmailError = studentError;
+    });
+
+    if (studentError != null) {
       return false;
     }
 
@@ -256,8 +289,10 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<bool> _aboutIsValid() async {
-    if (_fullNameController.text.trim().isEmpty) {
-      showSnackBar(_t('Please enter your full name'), context);
+    final String? nameError = FullNameRules.validate(_fullNameController.text);
+
+    if (nameError != null) {
+      showSnackBar(_t(nameError), context);
       return false;
     }
 
@@ -344,11 +379,13 @@ class _SignupScreenState extends State<SignupScreen> {
     final String res = await AuthMethods().signUpUser(
       email: _emailController.text.trim(),
 
+      studentEmail: _studentEmailController.text,
+
       password: _passwordController.text,
 
       username: _usernameController.text,
 
-      fullName: _fullNameController.text.trim(),
+      fullName: FullNameRules.clean(_fullNameController.text),
 
       faculty: _facultyController.text.trim(),
 
@@ -391,9 +428,11 @@ class _SignupScreenState extends State<SignupScreen> {
 
     // Send people back to the step that needs fixing.
     final String lower = res.toLowerCase();
-    if (lower.contains('username')) {
+    if (lower.contains('username') || lower.contains('your name')) {
       _goToStep(_aboutStep);
-    } else if (lower.contains('email') || lower.contains('egyptian')) {
+    } else if (lower.contains('email') ||
+        lower.contains('student mail') ||
+        lower.contains('egyptian')) {
       _goToStep(_contactStep);
     }
   }
@@ -473,6 +512,22 @@ class _SignupScreenState extends State<SignupScreen> {
           color: _tone.text,
           fontSize: 14,
           fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  // A short line above a box saying what goes in it.
+  Widget _intro(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: _tone.text,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          height: 1.35,
         ),
       ),
     );
@@ -709,6 +764,7 @@ class _SignupScreenState extends State<SignupScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            _intro(_t('Add your email to sign in to the app.')),
             NubifyAuthField(
               controller: _emailController,
               label: _t('Email'),
@@ -722,8 +778,32 @@ class _SignupScreenState extends State<SignupScreen> {
             if (_emailError != null)
               _helper(_t(_emailError!), color: const Color(0xFFFF5C6C)),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 20),
 
+            _intro(
+              _t(
+                "To verify that you're a student of Nahda University, enter your student mail. It ends with @nub.edu.eg.",
+              ),
+            ),
+            NubifyAuthField(
+              controller: _studentEmailController,
+              label: _t('Student mail'),
+              hint: 'username@nub.edu.eg',
+              icon: Icons.school_outlined,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              textDirection: TextDirection.ltr,
+            ),
+            if (_studentEmailError != null)
+              _helper(_t(_studentEmailError!), color: const Color(0xFFFF5C6C)),
+
+            const SizedBox(height: 20),
+
+            _intro(
+              _t(
+                "You can add your Egyptian phone number. It starts with 010, 011, 012 or 015. It's optional, so skip it if you don't have one.",
+              ),
+            ),
             _field(
               controller: _phoneController,
               hintText: 'Egypt mobile number',
@@ -734,11 +814,7 @@ class _SignupScreenState extends State<SignupScreen> {
               action: TextInputAction.done,
               textDirection: TextDirection.ltr,
             ),
-            _helper(
-              _t(
-                "Starts with 010, 011, 012, 015 or +20, and stays private. If you don't have an Egyptian number, you can skip this.",
-              ),
-            ),
+            _helper(_t('Your number stays private.')),
           ],
         );
 
@@ -747,6 +823,7 @@ class _SignupScreenState extends State<SignupScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            _intro(_t(FullNameRules.note)),
             _field(
               controller: _fullNameController,
               hintText: 'Full name',
@@ -755,8 +832,9 @@ class _SignupScreenState extends State<SignupScreen> {
               textCapitalization: TextCapitalization.words,
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 20),
 
+            _intro(_t(UsernameRules.note)),
             UsernameField(
               controller: _usernameController,
               textInputAction: TextInputAction.done,
@@ -826,15 +904,54 @@ class _SignupScreenState extends State<SignupScreen> {
         );
 
       case _passwordStep:
-        return NubifyAuthField(
-          controller: _passwordController,
-          label: _t('Password'),
-          icon: Icons.lock_outline_rounded,
-          isPassword: true,
-          textDirection: TextDirection.ltr,
-          autofillHints: const <String>[AutofillHints.newPassword],
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _nextStep(),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            NubifyAuthField(
+              controller: _passwordController,
+              label: _t('Password'),
+              icon: Icons.lock_outline_rounded,
+              isPassword: true,
+              textDirection: TextDirection.ltr,
+              autofillHints: const <String>[AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
+            ),
+
+            const SizedBox(height: 14),
+
+            NubifyAuthField(
+              controller: _confirmPasswordController,
+              label: _t('Confirm password'),
+              icon: Icons.lock_reset_rounded,
+              isPassword: true,
+              textDirection: TextDirection.ltr,
+              autofillHints: const <String>[AutofillHints.newPassword],
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _nextStep(),
+            ),
+
+            // Says straight away whether the two match.
+            ListenableBuilder(
+              listenable: Listenable.merge(<Listenable>[
+                _passwordController,
+                _confirmPasswordController,
+              ]),
+              builder: (BuildContext context, Widget? child) {
+                final String confirm = _confirmPasswordController.text;
+                if (confirm.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                final bool match = confirm == _passwordController.text;
+                return _helper(
+                  _t(match ? 'Passwords match' : 'Passwords do not match'),
+                  color: match
+                      ? const Color(0xFF22C55E)
+                      : const Color(0xFFFF5C6C),
+                );
+              },
+            ),
+          ],
         );
 
       case _pictureStep:
@@ -1153,11 +1270,15 @@ class _SignupScreenState extends State<SignupScreen> {
   void dispose() {
     _emailController.dispose();
 
+    _studentEmailController.dispose();
+
     _fullNameController.dispose();
 
     _usernameController.dispose();
 
     _passwordController.dispose();
+
+    _confirmPasswordController.dispose();
 
     _facultyController.dispose();
 

@@ -10,6 +10,7 @@ import '../../services/profile/private_profile_service.dart';
 import '../../utils/common/egyptian_phone.dart';
 import '../../utils/faculties/faculty_catalog.dart';
 import '../../utils/common/utils.dart';
+import '../../utils/profile/full_name_rules.dart';
 import '../../utils/profile/username_rules.dart';
 import '../../widgets/faculties/faculty_selector.dart';
 import '../../widgets/common/dispose_when_closed.dart';
@@ -61,6 +62,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // The username when the screen opened. Unchanged old names
   // are kept even if they break today's rules.
   String _originalUsername = '';
+
+  String _originalFullName = '';
 
   final TextEditingController _facultyController = TextEditingController();
 
@@ -161,6 +164,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final Map<String, dynamic> data = snapshot.data() ?? <String, dynamic>{};
 
       _fullNameController.text = (data['fullName'] ?? '').toString();
+
+      _originalFullName = _fullNameController.text;
 
       _usernameController.text = (data['username'] ?? '').toString();
 
@@ -321,7 +326,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
 
-    final String fullName = _fullNameController.text.trim();
+    final String fullName = FullNameRules.clean(_fullNameController.text);
 
     final String username = _usernameController.text.trim();
 
@@ -343,6 +348,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
 
+    // Names from before the rule stay as they are until changed.
+    final String? fullNameError = FullNameRules.validate(fullName);
+
+    if (fullName != FullNameRules.clean(_originalFullName) &&
+        fullNameError != null) {
+      _showMessage(context.tr(fullNameError));
+
+      return;
+    }
+
     if (username.isEmpty) {
       _showMessage(context.tr('Please enter your username.'));
 
@@ -356,7 +371,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final String? usernameError = UsernameRules.validate(username);
 
     if (usernameChanged && usernameError != null) {
-      _showMessage(usernameError);
+      _showMessage(context.tr(usernameError));
 
       return;
     }
@@ -1282,6 +1297,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   UsernameField(
                     controller: _usernameController,
                     currentUid: FirebaseAuth.instance.currentUser?.uid,
+                    currentUsername: _originalUsername,
+                    translate: (String english) => context.tr(english),
                   ),
 
                   const SizedBox(height: 14),

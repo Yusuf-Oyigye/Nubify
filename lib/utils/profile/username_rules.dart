@@ -7,18 +7,21 @@
 // modified app cannot skip them.
 //
 // - 3 to 20 characters
-// - English letters, numbers, "_" and "." only
+// - English lowercase letters a-z, numbers 0-9 and "_"
+//   only (no Arabic or other languages, no ".")
 // - must start with an English letter
-// - no "..", no "__", cannot end with "."
+// - no "__"
 // - case-insensitive: "Muhammad" == "muhammad"
+// Older usernames with "." or capitals keep working until
+// their owner changes them; every new name follows these.
 //===================================================
 
 abstract final class UsernameRules {
   static const int minLength = 3;
   static const int maxLength = 20;
 
-  static final RegExp _allowed = RegExp(r'^[A-Za-z0-9._]+$');
-  static final RegExp _startsWithLetter = RegExp(r'^[A-Za-z]');
+  static final RegExp _allowed = RegExp(r'^[a-z0-9_]+$');
+  static final RegExp _startsWithLetter = RegExp(r'^[a-z]');
 
   // Messages shown to the user.
   static const String tooShort = 'Username must contain at least 3 characters.';
@@ -26,13 +29,16 @@ abstract final class UsernameRules {
   static const String mustStartWithLetter =
       'Username must start with an English letter.';
   static const String invalidCharacters =
-      'Only English letters, numbers, underscores and periods are allowed.';
-  static const String doublePeriod = 'Consecutive periods are not allowed.';
+      'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.';
   static const String doubleUnderscore =
       'Consecutive underscores are not allowed.';
-  static const String endsWithPeriod = 'Username cannot end with a period.';
   static const String taken = 'This username is already taken.';
   static const String available = 'Username is available.';
+
+  /// Shown above the username box, for people who do not
+  /// usually type in English.
+  static const String note =
+      'Your username can only use English lowercase letters (a-z), numbers (0-9) and underscore (_). Arabic or other languages cannot be used. 3 to 20 characters.';
 
   /// What the user typed, without spaces around it and
   /// without a leading "@" (the app adds "@" itself).
@@ -56,9 +62,7 @@ abstract final class UsernameRules {
     if (!_startsWithLetter.hasMatch(value)) return mustStartWithLetter;
     if (value.length < minLength) return tooShort;
     if (value.length > maxLength) return tooLong;
-    if (value.contains('..')) return doublePeriod;
     if (value.contains('__')) return doubleUnderscore;
-    if (value.endsWith('.')) return endsWithPeriod;
 
     return null;
   }
@@ -81,15 +85,12 @@ abstract final class UsernameRules {
   static String suggestFrom(String input) {
     String value = input
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9._]'), '')
-        .replaceAll(RegExp(r'\.{2,}'), '.')
+        .replaceAll('.', '_')
+        .replaceAll(RegExp(r'[^a-z0-9_]'), '')
         .replaceAll(RegExp(r'_{2,}'), '_')
         .replaceFirst(RegExp(r'^[^a-z]+'), '');
 
     if (value.length > maxLength) value = value.substring(0, maxLength);
-    while (value.endsWith('.')) {
-      value = value.substring(0, value.length - 1);
-    }
     if (value.length < minLength) return '';
 
     return isValid(value) ? value : '';

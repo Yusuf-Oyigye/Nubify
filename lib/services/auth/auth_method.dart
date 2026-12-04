@@ -3,8 +3,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/profile/user.dart' as model;
+import '../../utils/auth/student_email.dart';
 import '../../utils/common/egyptian_phone.dart';
 import '../../utils/common/email_check.dart';
+import '../../utils/profile/full_name_rules.dart';
 import '../../utils/profile/username_rules.dart';
 import '../../widgets/profile/nubify_avatar.dart';
 
@@ -189,6 +191,8 @@ class AuthMethods {
 
   Future<String> signUpUser({
     required String email,
+    // Nahda student mail (…@nub.edu.eg), saved privately.
+    required String studentEmail,
     required String password,
     required String username,
     required String fullName,
@@ -210,7 +214,9 @@ class AuthMethods {
 
       final String cleanUsername = UsernameRules.clean(username);
 
-      final String cleanFullName = fullName.trim();
+      final String cleanFullName = FullNameRules.clean(fullName);
+
+      final String cleanStudentEmail = StudentEmail.clean(studentEmail);
 
       final String cleanFaculty = faculty.trim();
 
@@ -234,6 +240,20 @@ class AuthMethods {
 
       if (emailError != null) {
         return emailError;
+      }
+
+      final String? studentEmailError = StudentEmail.validate(
+        cleanStudentEmail,
+      );
+
+      if (studentEmailError != null) {
+        return studentEmailError;
+      }
+
+      final String? fullNameError = FullNameRules.validate(cleanFullName);
+
+      if (fullNameError != null) {
+        return fullNameError;
       }
 
       if (phoneE164 == null) {
@@ -341,13 +361,31 @@ class AuthMethods {
         debugPrint('Profile picture not saved: $error');
       }
 
-      await _firestore.collection('userPrivate').doc(uid).set(<String, dynamic>{
+      final DocumentReference<Map<String, dynamic>> privateUser = _firestore
+          .collection('userPrivate')
+          .doc(uid);
+
+      final Map<String, dynamic> privateDetails = <String, dynamic>{
         'uid': uid,
         'phoneE164': phoneE164,
         'allowMarketplaceCalls': phoneE164.isNotEmpty,
+        'studentEmail': cleanStudentEmail,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      };
+
+      try {
+        await privateUser.set(privateDetails);
+      } on FirebaseException catch (error) {
+        if (error.code != 'permission-denied') rethrow;
+
+        // The rules that allow studentEmail are not deployed
+        // yet: save the phone details without it rather than
+        // failing a signup whose account already exists.
+        debugPrint('Student mail not saved yet: $error');
+        privateDetails.remove('studentEmail');
+        await privateUser.set(privateDetails);
+      }
 
       res = 'success';
     } on UsernameTakenException {

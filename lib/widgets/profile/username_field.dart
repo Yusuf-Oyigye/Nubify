@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../services/profile/username_service.dart';
 import '../../utils/profile/username_rules.dart';
@@ -8,10 +9,11 @@ import '../../utils/profile/username_rules.dart';
 //===================================================
 // USERNAME FIELD
 //
-// "@" is shown in front, so people never type it. As
-// they type, the rules are checked straight away and,
-// once valid, whether the name is free (after a short
-// pause). Used by signup and Edit Profile.
+// "@" is shown in front, so people never type it.
+// Capital A-Z become a-z as they are typed. As they type,
+// the rules are checked straight away and, once valid,
+// whether the name is free (after a short pause). Used by
+// signup and Edit Profile.
 //===================================================
 
 class UsernameField extends StatefulWidget {
@@ -19,6 +21,7 @@ class UsernameField extends StatefulWidget {
     super.key,
     required this.controller,
     this.currentUid,
+    this.currentUsername,
     this.onChanged,
     this.textInputAction,
     this.onSubmitted,
@@ -29,6 +32,11 @@ class UsernameField extends StatefulWidget {
 
   /// The signed-in user, so their own name counts as free.
   final String? currentUid;
+
+  /// The name the person has now (Edit Profile). An older
+  /// name made before the a-z, 0-9, _ rule is not shown as
+  /// wrong while it is left unchanged.
+  final String? currentUsername;
 
   /// The latest result, e.g. to block "Next" while taken.
   final ValueChanged<UsernameCheck>? onChanged;
@@ -100,6 +108,13 @@ class _UsernameFieldState extends State<UsernameField> {
     }
 
     final String? error = UsernameRules.validate(text);
+    final String current = widget.currentUsername ?? '';
+    if (error != null &&
+        current.isNotEmpty &&
+        UsernameRules.normalize(text) == UsernameRules.normalize(current)) {
+      _set(UsernameCheck.empty);
+      return;
+    }
     if (error != null) {
       _set(UsernameCheck(UsernameStatus.invalid, error));
       return;
@@ -149,6 +164,7 @@ class _UsernameFieldState extends State<UsernameField> {
           autocorrect: false,
           enableSuggestions: false,
           keyboardType: TextInputType.visiblePassword,
+          inputFormatters: <TextInputFormatter>[_lowercaseLetters],
           textInputAction: widget.textInputAction,
           onSubmitted: widget.onSubmitted,
           autofillHints: const <String>[AutofillHints.newUsername],
@@ -192,3 +208,14 @@ class _UsernameFieldState extends State<UsernameField> {
     );
   }
 }
+
+// A-Z typed (or pasted) become a-z. Only English capitals
+// change, so the text keeps its length and cursor place.
+final TextInputFormatter _lowercaseLetters = TextInputFormatter.withFunction(
+  (TextEditingValue oldValue, TextEditingValue newValue) => newValue.copyWith(
+    text: newValue.text.replaceAllMapped(
+      RegExp('[A-Z]'),
+      (Match m) => m[0]!.toLowerCase(),
+    ),
+  ),
+);
