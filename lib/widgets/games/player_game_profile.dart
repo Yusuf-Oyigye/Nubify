@@ -14,8 +14,8 @@ import 'games_style.dart';
 // PLAYER GAME PROFILE
 //
 // Anyone's results in the Game Hub: their overall rank
-// (by total wins), wins, points and games played, then
-// every game with its own wins, points, rank and win rate.
+// (by total wins), wins, games played and win rate, then
+// every game with its own wins, rank and win rate.
 // Opens from the leaderboard, the players at a table, the
 // seats in a lobby and "My stats".
 //===================================================
@@ -111,14 +111,13 @@ class _PlayerGameProfileState extends State<_PlayerGameProfile> {
             }
 
             int wins = 0;
-            int points = 0;
             int played = 0;
             for (final GameInfo info in GameCatalog.all) {
               final GameStats? row = rowFor(info.id);
               wins += row?.wins ?? 0;
-              points += row?.points ?? 0;
               played += row?.played ?? 0;
             }
+            final int winRate = played == 0 ? 0 : (wins * 100 / played).round();
             final String rank = GameStats.rankFor(wins);
             final Color rankColour = GamesColors.tierColor(rank);
 
@@ -174,8 +173,8 @@ class _PlayerGameProfileState extends State<_PlayerGameProfile> {
                 Row(
                   children: <Widget>[
                     _box(context.tr('Wins'), '$wins'),
-                    _box(context.tr('Points'), '$points'),
                     _box(context.tr('Played'), '$played'),
+                    _box(context.tr('Win rate'), '$winRate%'),
                   ],
                 ),
                 GamesSectionTitle(title: context.tr('Every game')),
@@ -298,10 +297,6 @@ class _PlayerGameProfileState extends State<_PlayerGameProfile> {
                   fontWeight: FontWeight.w900,
                   fontSize: 14,
                 ),
-              ),
-              Text(
-                context.tr('{count} pts', {'count': row?.points ?? 0}),
-                style: const TextStyle(color: GamesColors.goldSoft, fontSize: 12),
               ),
               const SizedBox(height: 4),
               GamesTag(label: context.tr(rank), color: GamesColors.tierColor(rank)),

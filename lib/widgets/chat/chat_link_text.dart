@@ -46,6 +46,11 @@ class ChatLinkText
 
         compactPreview:
         true,
+
+        // Bold, in the message colour, so it shows on
+        // every bubble.
+        mentionColor:
+        style?.color ?? kNubifyMentionColor,
       ),
     );
   }

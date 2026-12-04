@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/nubify_text.dart';
+import '../../screens/common/report_screen.dart';
 import '../../models/feed/post.dart';
 import '../../screens/feed/comment_screen.dart';
 import '../../screens/feed/post_composer_screen.dart';
@@ -1640,56 +1641,32 @@ class _PostCardState extends State<PostCard> {
       'Other',
     ];
 
-    final String? reason = await showDialog<String>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Text(context.tr('Report Post')),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: reasons.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (BuildContext context, int index) {
-                return ListTile(
-                  title: Text(context.tr(reasons[index])),
-                  onTap: () {
-                    Navigator.of(dialogContext).pop(reasons[index]);
-                  },
-                );
-              },
-            ),
-          ),
-        );
-      },
+    final bool sent = await NubifyReportScreen.open(
+      context,
+      NubifyReportScreen(
+        title: 'Report post',
+        question: 'Why are you reporting this post?',
+        reasons: reasons,
+        onSubmit: (String reason, String details) async {
+          await _firestore.collection('reports').add(<String, dynamic>{
+            'postId': widget.post.postId,
+            'reportedPostOwnerId': widget.post.uid,
+            'reportedBy': user.uid,
+            'reason': reason,
+            'details': details,
+            'createdAt': FieldValue.serverTimestamp(),
+            'type': 'post',
+            'status': 'pending',
+          });
+        },
+      ),
     );
 
-    if (!mounted || reason == null) {
+    if (!mounted || !sent) {
       return;
     }
 
-    try {
-      await _firestore.collection('reports').add(<String, dynamic>{
-        'postId': widget.post.postId,
-        'reportedPostOwnerId': widget.post.uid,
-        'reportedBy': user.uid,
-        'reason': reason,
-        'createdAt': FieldValue.serverTimestamp(),
-        'type': 'post',
-        'status': 'pending',
-      });
-
-      if (!mounted) {
-        return;
-      }
-
-      _showMessage(context.tr('Report submitted. Thank you.'));
-    } catch (error) {
-      debugPrint('Report post error: $error');
-
-      _showMessage(context.tr('Unable to submit report.'));
-    }
+    _showMessage(context.tr('Report submitted. Thank you.'));
   }
 
   //===================================================

@@ -24,6 +24,7 @@ import '../feed/reaction_summary.dart';
 import '../feed/tagged_people.dart';
 import '../common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
+import '../../screens/common/report_screen.dart';
 
 //===================================================
 // NUBUZZ CARD
@@ -1246,58 +1247,32 @@ class _NubuzzCardState extends State<NubuzzCard>
       'Other',
     ];
 
-    final String? reason = await showDialog<String>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Text(context.tr('Report Post')),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: reasons.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (BuildContext context, int index) {
-                return ListTile(
-                  title: Text(context.tr(reasons[index])),
-                  onTap: () {
-                    Navigator.pop(dialogContext, reasons[index]);
-                  },
-                );
-              },
-            ),
-          ),
-        );
-      },
+    final bool sent = await NubifyReportScreen.open(
+      context,
+      NubifyReportScreen(
+        title: 'Report video',
+        question: 'Why are you reporting this video?',
+        reasons: reasons,
+        onSubmit: (String reason, String details) async {
+          await _firestore.collection('reports').add(<String, dynamic>{
+            'postId': widget.video.postId,
+            'reportedPostOwnerId': widget.video.uid,
+            'reportedBy': user.uid,
+            'reason': reason,
+            'details': details,
+            'createdAt': FieldValue.serverTimestamp(),
+            'type': 'post',
+            'status': 'pending',
+          });
+        },
+      ),
     );
 
-    if (!mounted || reason == null) {
+    if (!mounted || !sent) {
       return;
     }
 
-    try {
-      await _firestore.collection('reports').add(<String, dynamic>{
-        'postId': widget.video.postId,
-        'reportedPostOwnerId': widget.video.uid,
-        'reportedBy': user.uid,
-        'reason': reason,
-        'createdAt': FieldValue.serverTimestamp(),
-        'type': 'post',
-        'status': 'pending',
-      });
-
-      if (!mounted) {
-        return;
-      }
-
-      _showMessage(context.tr('Report submitted. Thank you.'));
-    } catch (error) {
-      debugPrint('NUBuzz report error: $error');
-
-      if (mounted) {
-        _showMessage(context.tr('Unable to submit report.'));
-      }
-    }
+    _showMessage(context.tr('Report submitted. Thank you.'));
   }
 
   //===================================================
@@ -2066,7 +2041,9 @@ class _NubuzzCardState extends State<NubuzzCard>
             builder: (String shown) => UniversalLinkText(
               text: shown,
               compactPreview: true,
-              maxLines: 3,
+              // Three lines, then a sky-blue "See more".
+              collapsedMaxLines: 3,
+              maxLines: 12,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: Colors.white,

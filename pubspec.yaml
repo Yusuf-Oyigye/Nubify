@@ -133,6 +133,7 @@ flutter:
     - assets/animations/nubi_intro_poster.png
     - assets/images/nub_logo.png
     - assets/images/nubify_logo.webp
+    - assets/images/nubify_about_logo.jpg
     - assets/images/nubify_login_hero.jpg
     - assets/images/splash/
     - assets/images/splash_pyramid.png

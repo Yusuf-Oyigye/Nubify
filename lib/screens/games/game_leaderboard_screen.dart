@@ -14,9 +14,8 @@ import 'games_hub_screen.dart';
 //
 // One board per game (8-Ball Pool and Points Pool now;
 // more as games arrive), each All time or This week.
-// Most wins first, then most points (points = your score
-// in each game + 10 for every win), with a podium for the
-// top three, rank tiers and win streaks.
+// Ranked by wins only, with a podium for the top three,
+// rank tiers and win streaks.
 //===================================================
 
 /// One leaderboard: a game, or one way of playing it.
@@ -222,7 +221,7 @@ class _GameLeaderboardViewState extends State<GameLeaderboardView> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          context.tr('Points: your score in each game, plus 10 for every win.'),
+                          context.tr('Ranked by the number of games won.'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: GamesColors.faint, fontSize: 12.5),
                         ),
@@ -396,7 +395,6 @@ class GameLeaderboardRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int wins = weekly ? stats.weekWins : stats.wins;
-    final int points = weekly ? stats.weekPoints : stats.points;
     final Color rankColour = GamesColors.rankColor(rank);
 
     return InkWell(
@@ -496,7 +494,7 @@ class GameLeaderboardRow extends StatelessWidget {
                 ),
               ),
               Text(
-                context.tr('{count} pts', {'count': points}),
+                context.tr(wins == 1 ? 'win' : 'wins'),
                 style: const TextStyle(color: GamesColors.goldSoft, fontSize: 11.5),
               ),
             ],

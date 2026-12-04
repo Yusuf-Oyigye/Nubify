@@ -24,6 +24,7 @@ import '../../services/links/nubify_link_router.dart';
 import '../../utils/links/link_detector.dart';
 import '../../widgets/common/nubify_reactions.dart';
 import '../../l10n/nubify_text.dart';
+import '../common/report_screen.dart';
 
 //===================================================
 // STORY VIEWER SCREEN
@@ -1549,23 +1550,62 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   // REPORT STORY
   //===================================================
 
+  // True while the full-screen report is open, so the
+  // story stays paused under it.
+  bool _reporting = false;
+
   Future<void> _reportStory(NubifyStory story) async {
-    try {
-      await _firestore.collection('reports').add(<String, dynamic>{
-        'type': 'story',
-        'storyId': story.storyId,
-        'reportedStoryOwnerId': story.uid,
-        'reportedBy': _currentUid,
-        'reason': 'Reported from Story viewer',
-        'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+    // How it was before the ⋮ menu paused it.
+    final bool pausedBefore = _pausedBeforeOverlay;
 
+    _reporting = true;
+
+    setState(() {
+      _progressPaused = true;
+    });
+
+    final bool sent = await NubifyReportScreen.open(
+      context,
+      NubifyReportScreen(
+        title: 'Report Story',
+        question: 'Why are you reporting this story?',
+        reasons: const <String>[
+          'Spam',
+          'Harassment or bullying',
+          'Hate or abusive content',
+          'Violence or dangerous content',
+          'Sexual content',
+          'False or misleading information',
+          'Scam or fraud',
+          'Other',
+        ],
+        onSubmit: (String reason, String details) async {
+          await _firestore.collection('reports').add(<String, dynamic>{
+            'type': 'story',
+            'storyId': story.storyId,
+            'reportedStoryOwnerId': story.uid,
+            'reportedBy': _currentUid,
+            'reason': reason,
+            'details': details,
+            'status': 'pending',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        },
+      ),
+    );
+
+    _reporting = false;
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _progressPaused = pausedBefore;
+    });
+
+    if (sent) {
       _showMessage(NubifyText.tr('Story reported.'));
-    } catch (error) {
-      debugPrint('Report Story error: $error');
-
-      _showMessage(NubifyText.tr('Unable to report Story.'));
     }
   }
 
@@ -1590,7 +1630,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   //===================================================
 
   void _resumeAfterOverlay() {
-    if (!mounted) {
+    if (!mounted || _reporting) {
       return;
     }
 

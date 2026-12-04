@@ -262,7 +262,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
               ),
             ),
           ),
-          // Your game profile: wins, points and rank in every game.
+          // Your game profile: wins and rank in every game.
           if (back && _me.isNotEmpty)
             Tooltip(
               message: context.tr('My game profile'),
@@ -398,7 +398,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
     );
   }
 
-  /// One game: NUBIFY ARENA, its artwork, your wins, points
+  /// One game: NUBIFY ARENA, its artwork, your wins, games played
   /// and rank in it, then create a table, open seats and how
   /// to play.
   Widget _gameHero(GameInfo info) {
@@ -500,7 +500,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                     Row(
                       children: <Widget>[
                         _heroStat(context.tr('Wins'), '$wins'),
-                        _heroStat(context.tr('Points'), '${me?.points ?? 0}'),
+                        _heroStat(context.tr('Played'), '${me?.played ?? 0}'),
                         _heroStat(
                           context.tr('Rank'),
                           context.tr(rank),

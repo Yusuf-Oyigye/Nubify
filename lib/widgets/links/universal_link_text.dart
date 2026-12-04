@@ -6,6 +6,7 @@ import '../../models/links/link_preview.dart';
 import '../../services/links/link_preview_service.dart';
 import '../../services/links/nubify_link_router.dart';
 
+import '../../utils/feed/mentions.dart';
 import '../../utils/links/link_detector.dart';
 
 import 'universal_link_preview_card.dart';
@@ -13,7 +14,14 @@ import '../../l10n/nubify_text.dart';
 
 //===================================================
 // UNIVERSAL LINK TEXT
+//
+// Links open in the app or browser; @usernames show in
+// sky blue and open that person's profile; long text
+// gets a sky-blue "See more".
 //===================================================
+
+/// Sky blue used for @mentions and "See more".
+const Color kNubifyMentionColor = Color(0xFF29B6F6);
 
 class UniversalLinkText extends StatefulWidget {
   const UniversalLinkText({
@@ -27,6 +35,7 @@ class UniversalLinkText extends StatefulWidget {
     this.leadingSpan,
     this.trailingSpan,
     this.collapsedMaxLines,
+    this.mentionColor = kNubifyMentionColor,
   });
 
   final String text;
@@ -44,6 +53,10 @@ class UniversalLinkText extends StatefulWidget {
   // When set, text longer than this many lines is cut off with a
   // "See more" button that reveals the rest.
   final int? collapsedMaxLines;
+
+  /// Colour of @usernames (bold). Chat bubbles pass the
+  /// text colour so mentions stay readable on them.
+  final Color mentionColor;
 
   @override
   State<UniversalLinkText> createState() => _UniversalLinkTextState();
@@ -123,7 +136,7 @@ class _UniversalLinkTextState extends State<UniversalLinkText> {
 
     for (final RegExpMatch match in _pattern.allMatches(widget.text)) {
       if (match.start > start) {
-        result.add(TextSpan(text: widget.text.substring(start, match.start)));
+        _addPlain(widget.text.substring(start, match.start), result);
       }
 
       final String raw = match.group(0) ?? '';
@@ -165,10 +178,67 @@ class _UniversalLinkTextState extends State<UniversalLinkText> {
     }
 
     if (start < widget.text.length) {
-      result.add(TextSpan(text: widget.text.substring(start)));
+      _addPlain(widget.text.substring(start), result);
     }
 
     return result;
+  }
+
+  // Text between links, with each @username made tappable.
+  void _addPlain(String text, List<InlineSpan> result) {
+    int start = 0;
+
+    for (final RegExpMatch match in Mentions.pattern.allMatches(text)) {
+      final String name = Mentions.nameOf(match);
+      if (name.length < 3) continue;
+
+      final int end = match.start + 1 + name.length;
+
+      if (match.start > start) {
+        result.add(TextSpan(text: text.substring(start, match.start)));
+      }
+
+      final TapGestureRecognizer recognizer = TapGestureRecognizer()
+        ..onTap = () => _openMention(name);
+
+      _recognizers.add(recognizer);
+
+      result.add(
+        TextSpan(
+          text: text.substring(match.start, end),
+          recognizer: recognizer,
+          style: TextStyle(
+            color: widget.mentionColor,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+
+      start = end;
+    }
+
+    if (start < text.length) {
+      result.add(TextSpan(text: text.substring(start)));
+    }
+  }
+
+  Future<void> _openMention(String username) async {
+    final NavigatorState navigator = Navigator.of(context);
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+    final String notFound = context.tr('No one on Nubify is called @{username}.', {
+      'username': username,
+    });
+
+    final String? uid = await Mentions.uidFor(username);
+
+    if (!mounted) return;
+
+    if (uid == null) {
+      messenger?.showSnackBar(SnackBar(content: Text(notFound)));
+      return;
+    }
+
+    navigator.pushNamed('/profile', arguments: uid);
   }
 
   //===================================================
@@ -292,10 +362,10 @@ class _UniversalLinkTextState extends State<UniversalLinkText> {
               child: Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 2),
                 child: Text(context.tr('See more'),
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                    color: kNubifyMentionColor,
                   ),
                 ),
               ),

@@ -23,6 +23,11 @@ class StoryPerson {
   final double tagX;
   final double tagY;
 
+  /// Colour of the @username tag on the story (ARGB), or
+  /// null for the standard dark tag. Chosen by the person
+  /// who posts the story.
+  final int? tagColor;
+
   const StoryPerson({
     required this.uid,
     required this.username,
@@ -30,6 +35,7 @@ class StoryPerson {
     required this.photoUrl,
     this.tagX = 0.50,
     this.tagY = 0.70,
+    this.tagColor,
   });
 
   //===================================================
@@ -72,6 +78,8 @@ class StoryPerson {
       tagX: map['tagX'] is num ? (map['tagX'] as num).toDouble() : 0.50,
 
       tagY: map['tagY'] is num ? (map['tagY'] as num).toDouble() : 0.70,
+
+      tagColor: map['tagColor'] is int ? map['tagColor'] as int : null,
     );
   }
 
@@ -92,6 +100,8 @@ class StoryPerson {
       'tagX': tagX,
 
       'tagY': tagY,
+
+      if (tagColor != null) 'tagColor': tagColor,
     };
   }
 
@@ -106,6 +116,8 @@ class StoryPerson {
     String? photoUrl,
     double? tagX,
     double? tagY,
+    int? tagColor,
+    bool clearTagColor = false,
   }) {
     return StoryPerson(
       uid: uid ?? this.uid,
@@ -119,6 +131,8 @@ class StoryPerson {
       tagX: tagX ?? this.tagX,
 
       tagY: tagY ?? this.tagY,
+
+      tagColor: clearTagColor ? null : tagColor ?? this.tagColor,
     );
   }
 }

@@ -4,13 +4,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import '../../utils/profile/username_rules.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 import '../../l10n/nubify_text.dart';
+import '../../models/stories/story.dart';
 import '../../services/notifications/notification_service.dart';
+import '../../utils/feed/mentions.dart';
+import '../../widgets/feed/mention_suggestions.dart';
+import '../../widgets/links/universal_link_text.dart' show kNubifyMentionColor;
+import '../stories/story_people_picker_screen.dart';
+import 'post_preview_screen.dart';
 
 class CreatePostScreen extends StatefulWidget {
   const CreatePostScreen({super.key});
@@ -71,9 +76,22 @@ class _CreatePostScreenState
   // TAGS
   // ============================================================
 
-  final List<String> _taggedUserIds = [];
+  // Never you: the picker leaves you out, and so do
+  // typed @mentions of your own name.
+  List<StoryPerson> _tagged = <StoryPerson>[];
 
-  final List<String> _taggedUserNames = [];
+  // Removed in the preview: a typed @mention of them is
+  // not tagged again.
+  final Set<String> _untagged = <String>{};
+
+  // ============================================================
+  // @MENTION BEING TYPED
+  // ============================================================
+
+  MentionQuery? _mention;
+
+  // The "@" whose suggestions were skipped.
+  int? _skippedMentionAt;
 
   // ============================================================
   // LOADING
@@ -101,6 +119,8 @@ class _CreatePostScreenState
 
     _addPollOption();
     _addPollOption();
+
+    _captionController.addListener(_onCaptionChanged);
   }
 
   // ============================================================
@@ -580,10 +600,100 @@ class _CreatePostScreenState
   }
 
   // ============================================================
-  // CREATE POST
+  // @MENTIONS WHILE TYPING
   // ============================================================
 
-  Future<void> _createPost() async {
+  void _onCaptionChanged() {
+    final MentionQuery? typed = Mentions.typingAt(_captionController.value);
+
+    final MentionQuery? shown =
+        typed != null && typed.start != _skippedMentionAt ? typed : null;
+
+    if (shown?.start != _mention?.start || shown?.query != _mention?.query) {
+      setState(() => _mention = shown);
+    }
+  }
+
+  void _pickMention(StoryPerson person) {
+    final MentionQuery? typed = _mention;
+
+    if (typed == null) {
+      return;
+    }
+
+    final String insert = '@${person.username} ';
+
+    _captionController.value = TextEditingValue(
+      text: _captionController.text.replaceRange(typed.start, typed.end, insert),
+      selection: TextSelection.collapsed(offset: typed.start + insert.length),
+    );
+
+    setState(() {
+      _mention = null;
+      _addTag(person);
+    });
+  }
+
+  void _skipMention() {
+    setState(() {
+      _skippedMentionAt = _mention?.start;
+      _mention = null;
+    });
+  }
+
+  void _addTag(StoryPerson person) {
+    if (person.uid == _auth.currentUser?.uid) {
+      return;
+    }
+    _untagged.remove(person.uid);
+    if (!_tagged.any((StoryPerson p) => p.uid == person.uid)) {
+      _tagged.add(person);
+    }
+  }
+
+  // People typed as @username but not picked from the
+  // list: found by their username and tagged too.
+  Future<List<StoryPerson>> _withTypedMentions(
+    String caption,
+    List<StoryPerson> tagged,
+    String myUid,
+  ) async {
+    final List<StoryPerson> result = List<StoryPerson>.of(tagged);
+
+    final Set<String> have = tagged
+        .map((StoryPerson p) => p.username.toLowerCase())
+        .toSet();
+
+    for (final String name in Mentions.usernamesIn(caption)) {
+      if (have.contains(name) || result.length >= 20) {
+        continue;
+      }
+
+      final String? uid = await Mentions.uidFor(name);
+
+      if (uid == null ||
+          uid == myUid ||
+          _untagged.contains(uid) ||
+          result.any((StoryPerson p) => p.uid == uid)) {
+        continue;
+      }
+
+      final Map<String, dynamic>? data =
+          (await _firestore.collection('users').doc(uid).get()).data();
+
+      if (data != null) {
+        result.add(StoryPerson.fromMap(data, fallbackUid: uid));
+      }
+    }
+
+    return result;
+  }
+
+  // ============================================================
+  // REVIEW (POST TAPPED): CHECK, THEN THE PREVIEW SCREEN
+  // ============================================================
+
+  Future<void> _review() async {
     if (_isPosting) {
       return;
     }
@@ -616,30 +726,125 @@ class _CreatePostScreenState
       return;
     }
 
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _isPosting = true;
+      _mention = null;
+    });
+
+    Map<String, dynamic> me = <String, dynamic>{};
+
+    List<StoryPerson> tagged = _tagged
+        .where((StoryPerson p) => p.uid != user.uid)
+        .toList();
+
+    try {
+      me = (await _firestore.collection('users').doc(user.uid).get()).data() ??
+          <String, dynamic>{};
+
+      tagged = await _withTypedMentions(caption, tagged, user.uid);
+    } catch (error) {
+      debugPrint('Post review: $error');
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _isPosting = false;
+      _tagged = tagged;
+    });
+
+    final Map<String, dynamic> myProfile = me;
+
+    final String? postId = await PostPreviewScreen.open(
+      context,
+      PostPreviewScreen(
+        name: (me['fullName'] ?? '').toString(),
+        username: (me['username'] ?? '').toString(),
+        photoUrl: (me['photoUrl'] ?? '').toString(),
+        caption: caption,
+        media: _selectedMedia
+            .map(
+              (XFile file) =>
+                  PostPreviewMedia(path: file.path, isVideo: _isVideo(file)),
+            )
+            .toList(),
+        tagged: tagged,
+        pollQuestion: _createPoll ? _pollQuestionController.text.trim() : '',
+        pollOptions: _createPoll
+            ? _pollOptionControllers
+                  .map((TextEditingController c) => c.text.trim())
+                  .where((String text) => text.isNotEmpty)
+                  .toList()
+            : const <String>[],
+        isNUBuzz: _detectNUBuzz(),
+        onTaggedChanged: (List<StoryPerson> now) {
+          final Set<String> kept = now.map((StoryPerson p) => p.uid).toSet();
+          setState(() {
+            _untagged.addAll(
+              _tagged
+                  .map((StoryPerson p) => p.uid)
+                  .where((String uid) => !kept.contains(uid)),
+            );
+            _tagged = List<StoryPerson>.of(now);
+          });
+        },
+        onShare: (List<StoryPerson> finalTags) =>
+            _createPost(finalTags, myProfile),
+      ),
+    );
+
+    if (postId == null || !mounted) {
+      return;
+    }
+
+//==========================
+// RETURN NEW POST ID
+//==========================
+
+    Navigator.pop<String>(
+      context,
+      postId,
+    );
+  }
+
+  // ============================================================
+  // CREATE POST (FROM THE PREVIEW)
+  //
+  // Returns the new post id, or null when it failed.
+  // ============================================================
+
+  Future<String?> _createPost(
+    List<StoryPerson> tagged,
+    Map<String, dynamic> userData,
+  ) async {
+    final User? user =
+        _auth.currentUser;
+
+    if (user == null) {
+      _showMessage(
+        context.tr('Please log in first.'),
+      );
+
+      return null;
+    }
+
+    final String caption =
+    _captionController.text.trim();
+
+    // Never tag yourself.
+    final List<StoryPerson> finalTags = tagged
+        .where((StoryPerson p) => p.uid.isNotEmpty && p.uid != user.uid)
+        .toList();
+
     setState(() {
       _isPosting = true;
     });
 
     try {
-      // ----------------------------------------------------------
-      // USER DATA
-      // ----------------------------------------------------------
-
-      final DocumentSnapshot userSnapshot =
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .get();
-
-      final Map<String, dynamic>
-      userData =
-      userSnapshot.exists
-          ? Map<String, dynamic>.from(
-        userSnapshot.data()
-        as Map,
-      )
-          : {};
-
       final String username =
           userData['username']
               ?.toString() ??
@@ -727,9 +932,9 @@ class _CreatePostScreenState
         pollData != null,
         'poll': pollData,
         'taggedUsers':
-        _taggedUserNames,
+        finalTags.map((StoryPerson p) => p.username).toList(),
         'taggedUserIds':
-        _taggedUserIds,
+        finalTags.map((StoryPerson p) => p.uid).toList(),
         'likes': [],
         'likeCount': 0,
         'commentCount': 0,
@@ -763,7 +968,8 @@ class _CreatePostScreenState
       final NotificationService notifications =
       NotificationService();
 
-      for (final String taggedId in _taggedUserIds.toSet()) {
+      for (final String taggedId
+          in finalTags.map((StoryPerson p) => p.uid).toSet()) {
         notifications
             .notifyTag(
           taggedUserId: taggedId,
@@ -774,30 +980,22 @@ class _CreatePostScreenState
         });
       }
 
-      if (!mounted) {
-        return;
-      }
+      // Shown first under "@" next time.
+      MentionPeople.remember(finalTags);
 
-//==========================
-// RETURN NEW POST ID
-//==========================
-
-      Navigator.pop<String>(
-        context,
-        postId,
-      );
+      return postId;
     } catch (e) {
       debugPrint(
         'Create post error: $e',
       );
 
-      if (!mounted) {
-        return;
+      if (mounted) {
+        _showMessage(
+          context.tr('Unable to create post.'),
+        );
       }
 
-      _showMessage(
-        context.tr('Unable to create post.'),
-      );
+      return null;
     } finally {
       if (mounted) {
         setState(() {
@@ -808,215 +1006,92 @@ class _CreatePostScreenState
   }
 
   // ============================================================
-  // TAG USERS
+  // TAG USERS (FULL-SCREEN PICKER, WITH SEARCH)
   // ============================================================
 
   Future<void> _showTagUsers() async {
-    final QuerySnapshot snapshot =
-    await _firestore
-        .collection('users')
-        .limit(100)
-        .get();
+    final List<StoryPerson>? result =
+        await Navigator.push<List<StoryPerson>>(
+      context,
+      MaterialPageRoute<List<StoryPerson>>(
+        builder: (_) => StoryPeoplePickerScreen(
+          title: context.tr('Tag People'),
+          initialSelected: _tagged,
+          maxSelection: 20,
+        ),
+      ),
+    );
 
-    final List<Map<String, dynamic>>
-    users = snapshot.docs.map(
-          (doc) {
-        final data =
-        Map<String, dynamic>.from(
-          doc.data() as Map,
-        );
-
-        return {
-          'uid': doc.id,
-          'username':
-          data['username']
-              ?.toString() ??
-              '',
-          'fullName':
-          data['fullName']
-              ?.toString() ??
-              '',
-          'photoUrl':
-          data['photoUrl']
-              ?.toString() ??
-              '',
-        };
-      },
-    ).toList();
-
-    if (!mounted) {
+    if (result == null || !mounted) {
       return;
     }
 
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) {
-        return StatefulBuilder(
-          builder:
-              (context, setModalState) {
-            return SafeArea(
-              child: SizedBox(
-                height:
-                MediaQuery.of(context)
-                    .size
-                    .height *
-                    0.75,
-                child: Column(
-                  children: [
-                    const SizedBox(
-                      height: 12,
-                    ),
+    final String? me = _auth.currentUser?.uid;
 
-                    Text(context.tr('Tag People'),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight:
-                        FontWeight.bold,
-                      ),
-                    ),
+    setState(() {
+      final Set<String> kept = result.map((StoryPerson p) => p.uid).toSet();
+      _untagged.addAll(
+        _tagged.map((StoryPerson p) => p.uid).where((String uid) => !kept.contains(uid)),
+      );
+      _untagged.removeAll(kept);
+      _tagged = result.where((StoryPerson p) => p.uid != me).toList();
+    });
+  }
 
-                    const SizedBox(
-                      height: 12,
-                    ),
+  // ============================================================
+  // TAGGED PEOPLE (TAP ✕ TO REMOVE)
+  // ============================================================
 
-                    Expanded(
-                      child:
-                      ListView.builder(
-                        itemCount:
-                        users.length,
-                        itemBuilder:
-                            (context, index) {
-                          final user =
-                          users[index];
+  Widget _buildTaggedChips() {
+    if (_tagged.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
-                          final String uid =
-                          user['uid'];
-
-                          final bool selected =
-                          _taggedUserIds
-                              .contains(
-                            uid,
-                          );
-
-                          return ListTile(
-                            leading:
-                            CircleAvatar(
-                              backgroundImage:
-                              user['photoUrl']
-                                  .toString()
-                                  .isNotEmpty
-                                  ? NetworkImage(
-                                user[
-                                'photoUrl'],
-                              )
-                                  : null,
-                              child: user[
-                              'photoUrl']
-                                  .toString()
-                                  .isEmpty
-                                  ? const Icon(
-                                Icons
-                                    .person,
-                              )
-                                  : null,
-                            ),
-
-                            title: Text(
-                              user['fullName']
-                                  .toString()
-                                  .isNotEmpty
-                                  ? user[
-                              'fullName']
-                                  : UsernameRules.at(
-                              user['username'].toString()),
-                            ),
-
-                            subtitle:
-                            Text(
-                              '@${user['username']}',
-                            ),
-
-                            trailing:
-                            Icon(
-                              selected
-                                  ? Icons
-                                  .check_circle
-                                  : Icons
-                                  .radio_button_unchecked,
-                              color: selected
-                                  ? const Color(
-                                0xFF29B6F6,
-                              )
-                                  : null,
-                            ),
-
-                            onTap: () {
-                              setModalState(
-                                    () {
-                                  if (selected) {
-                                    _taggedUserIds
-                                        .remove(
-                                      uid,
-                                    );
-
-                                    _taggedUserNames
-                                        .remove(
-                                      user[
-                                      'username'],
-                                    );
-                                  } else {
-                                    _taggedUserIds
-                                        .add(
-                                      uid,
-                                    );
-
-                                    _taggedUserNames
-                                        .add(
-                                      user[
-                                      'username'],
-                                    );
-                                  }
-                                },
-                              );
-
-                              setState(
-                                    () {},
-                              );
-                            },
-                          );
-                        },
-                      ),
-                    ),
-
-                    Padding(
-                      padding:
-                      const EdgeInsets.all(
-                        16,
-                      ),
-                      child: SizedBox(
-                        width:
-                        double.infinity,
-                        child:
-                        ElevatedButton(
-                          onPressed: () {
-                            Navigator.pop(
-                              context,
-                            );
-                          },
-                          child:
-                          Text(context.tr('Done'),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          const Icon(
+            Icons.person_pin_outlined,
+            color: kNubifyMentionColor,
+            size: 20,
+          ),
+          for (final StoryPerson person in _tagged)
+            InputChip(
+              avatar: CircleAvatar(
+                backgroundImage: person.photoUrl.isEmpty
+                    ? null
+                    : NetworkImage(person.photoUrl),
+                child: person.photoUrl.isEmpty
+                    ? const Icon(Icons.person, size: 14)
+                    : null,
               ),
-            );
-          },
-        );
-      },
+              label: Text('@${person.username}'),
+              labelStyle: const TextStyle(
+                color: kNubifyMentionColor,
+                fontWeight: FontWeight.w700,
+              ),
+              backgroundColor: kNubifyMentionColor.withValues(alpha: 0.08),
+              side: BorderSide(
+                color: kNubifyMentionColor.withValues(alpha: 0.35),
+              ),
+              shape: const StadiumBorder(),
+              deleteIcon: const Icon(Icons.close_rounded, size: 16),
+              deleteButtonTooltipMessage: context.tr('Remove tag'),
+              onDeleted: _isPosting
+                  ? null
+                  : () {
+                      setState(() {
+                        _tagged.remove(person);
+                        _untagged.add(person.uid);
+                      });
+                    },
+            ),
+        ],
+      ),
     );
   }
 
@@ -1479,7 +1554,7 @@ class _CreatePostScreenState
             TextButton(
               onPressed: _isPosting
                   ? null
-                  : _createPost,
+                  : _review,
 
               child: _isPosting
                   ? const SizedBox(
@@ -1490,7 +1565,7 @@ class _CreatePostScreenState
                   strokeWidth: 2,
                 ),
               )
-                  : Text(context.tr('Post'),
+                  : Text(context.tr('Preview'),
                 style:
                 TextStyle(
                   color:
@@ -1545,7 +1620,7 @@ class _CreatePostScreenState
                       decoration:
                       InputDecoration(
                         hintText:
-                        context.tr('What is happening on campus?'),
+                        context.tr('What is happening on campus? Type @ to tag someone.'),
 
                         hintStyle:
                         TextStyle(
@@ -1568,6 +1643,12 @@ class _CreatePostScreenState
                     // ==========================================
 
                     _buildMediaPreview(),
+
+                    // ==========================================
+                    // TAGGED PEOPLE
+                    // ==========================================
+
+                    _buildTaggedChips(),
 
                     // ==========================================
                     // NUBUZZ NOTICE
@@ -1643,6 +1724,19 @@ class _CreatePostScreenState
                 ),
               ),
             ),
+
+            // ==================================================
+            // "@" SUGGESTIONS (RECENT, SEARCH OR SKIP)
+            // ==================================================
+
+            if (_mention != null)
+              MentionSuggestionPanel(
+                query: _mention!.query,
+                onPick: _pickMention,
+                onSkip: _skipMention,
+                alreadyTagged:
+                    _tagged.map((StoryPerson p) => p.uid).toSet(),
+              ),
 
             // ==================================================
             // BOTTOM CREATE POST OPTIONS

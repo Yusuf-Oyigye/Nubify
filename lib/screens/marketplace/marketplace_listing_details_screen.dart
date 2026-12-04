@@ -19,9 +19,9 @@ import '../chat/conversation_screen.dart';
 import 'create_marketplace_listing_screen.dart';
 import 'marketplace_seller_store_screen.dart';
 import '../../widgets/common/translatable_text.dart';
-import '../../widgets/common/dispose_when_closed.dart';
 import '../profile/profile_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../common/report_screen.dart';
 
 class MarketplaceListingDetailsScreen extends StatefulWidget {
   const MarketplaceListingDetailsScreen({super.key, required this.listingId});
@@ -229,98 +229,24 @@ class _MarketplaceListingDetailsScreenState
   }
 
   Future<void> _reportListing(MarketplaceListing listing) async {
-    String reason = MarketplaceConstants.reportReasons.first;
-    final TextEditingController explanation = TextEditingController();
-    final bool? submit = await showDialog<bool>(
-      context: context,
-      // The dialog owns the controller and disposes it once it has
-      // fully closed (not while it is still fading out).
-      builder: (BuildContext dialogContext) => DisposeWhenClosed(
-        disposables: <ChangeNotifier>[explanation],
-        child: StatefulBuilder(
-        builder: (BuildContext context, StateSetter setDialogState) =>
-            AlertDialog(
-              title: Text(context.tr('Report Listing')),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    DropdownButtonFormField<String>(
-                      initialValue: reason,
-                      decoration: InputDecoration(
-                        labelText: context.tr('Reason'),
-                        border: OutlineInputBorder(),
-                      ),
-                      items: MarketplaceConstants.reportReasons
-                          .map(
-                            (String value) => DropdownMenuItem<String>(
-                              value: value,
-                              child: Text(context.tr(value)),
-                            ),
-                          )
-                          .toList(growable: false),
-                      onChanged: (String? value) {
-                        if (value != null) {
-                          setDialogState(() => reason = value);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: explanation,
-                      maxLength: 1000,
-                      maxLines: 4,
-                      decoration: InputDecoration(
-                        labelText: reason == 'Other'
-                            ? context.tr('Explanation (required)')
-                            : context.tr('Explanation (optional)'),
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: Text(context.tr('Cancel')),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    if (reason == 'Other' && explanation.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        SnackBar(
-                          content: Text(context.tr('Please add an explanation.')),
-                        ),
-                      );
-                      return;
-                    }
-                    Navigator.pop(dialogContext, true);
-                  },
-                  child: Text(context.tr('Submit Report')),
-                ),
-              ],
-            ),
+    final bool sent = await NubifyReportScreen.open(
+      context,
+      NubifyReportScreen(
+        title: 'Report Listing',
+        question: 'Why are you reporting this listing?',
+        icon: Icons.storefront_outlined,
+        reasons: MarketplaceConstants.reportReasons,
+        // Moderators need a few words when the reason is "Other".
+        detailsRequiredFor: const <String>{'Other'},
+        onSubmit: (String reason, String details) => _service.reportListing(
+          listing: listing,
+          reason: reason,
+          explanation: details,
         ),
       ),
     );
-    final String details = explanation.text;
-    if (submit != true) {
-      return;
-    }
-    try {
-      await _service.reportListing(
-        listing: listing,
-        reason: reason,
-        explanation: details,
-      );
-      if (mounted) {
-        _message(context.tr('Report submitted for moderator review.'));
-      }
-    } catch (error) {
-      if (mounted) {
-        _message(error.toString().replaceFirst('Bad state: ', ''));
-      }
+    if (sent && mounted) {
+      _message(context.tr('Report submitted for moderator review.'));
     }
   }
 

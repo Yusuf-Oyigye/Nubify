@@ -1547,7 +1547,7 @@ class _GameTableScreenState extends State<GameTableScreen>
                     ),
                   const SizedBox(height: 6),
                   Text(
-                    context.tr('+10 points to the winner on the leaderboard'),
+                    context.tr('+1 win for the winner on the leaderboard'),
                     style: const TextStyle(color: GamesColors.muted, fontSize: 12.5),
                   ),
                   const SizedBox(height: 18),

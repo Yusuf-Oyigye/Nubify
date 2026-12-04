@@ -1,0 +1,101 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/widgets.dart';
+
+//===================================================
+// @MENTIONS
+//
+// "@username" in posts, NUBuzz, comments and bios. A
+// mention is not counted inside an email address
+// (yusuf@nub.edu.eg) and a full stop right after the
+// name ends the sentence, not the name.
+//===================================================
+
+/// The "@nam" being typed right before the cursor.
+class MentionQuery {
+  const MentionQuery({required this.start, required this.end, required this.query});
+
+  /// Index of the "@".
+  final int start;
+
+  /// The cursor.
+  final int end;
+
+  /// What has been typed after "@" (may be empty).
+  final String query;
+}
+
+abstract final class Mentions {
+  static final RegExp pattern = RegExp(
+    r'(?<![A-Za-z0-9_.@])@([A-Za-z][A-Za-z0-9_.]{1,19})',
+  );
+
+  static final RegExp _typing = RegExp(r'^[A-Za-z0-9_.]{0,20}$');
+  static final RegExp _wordChar = RegExp(r'[A-Za-z0-9_.@]');
+
+  /// The username in a match, without a closing full stop.
+  static String nameOf(RegExpMatch match) {
+    String name = match.group(1) ?? '';
+    while (name.endsWith('.')) {
+      name = name.substring(0, name.length - 1);
+    }
+    return name;
+  }
+
+  /// Every username mentioned in [text], lowercase, once.
+  static List<String> usernamesIn(String text) {
+    final Set<String> names = <String>{};
+    for (final RegExpMatch match in pattern.allMatches(text)) {
+      final String name = nameOf(match).toLowerCase();
+      if (name.length >= 3) names.add(name);
+    }
+    return names.toList();
+  }
+
+  /// The mention being typed at the cursor, or null.
+  static MentionQuery? typingAt(TextEditingValue value) {
+    final int cursor = value.selection.baseOffset;
+    if (!value.selection.isCollapsed || cursor < 1 || cursor > value.text.length) {
+      return null;
+    }
+    final String before = value.text.substring(0, cursor);
+    final int at = before.lastIndexOf('@');
+    if (at < 0) return null;
+    if (at > 0 && _wordChar.hasMatch(before[at - 1])) return null;
+    final String query = before.substring(at + 1);
+    if (!_typing.hasMatch(query)) return null;
+    return MentionQuery(start: at, end: cursor, query: query);
+  }
+
+  //===================================================
+  // WHO IS @USERNAME?
+  //===================================================
+
+  static final Map<String, Future<String?>> _uids = <String, Future<String?>>{};
+
+  /// The uid that owns [username] (from the username
+  /// locks), or null when nobody has it.
+  static Future<String?> uidFor(String username) {
+    final String key = username.trim().toLowerCase();
+    if (key.isEmpty) return Future<String?>.value();
+    return _uids.putIfAbsent(key, () async {
+      try {
+        final DocumentSnapshot<Map<String, dynamic>> lock =
+            await FirebaseFirestore.instance.collection('usernames').doc(key).get();
+        final String uid = (lock.data()?['uid'] ?? '').toString().trim();
+        if (uid.isNotEmpty) return uid;
+        // Older profiles from before the locks existed.
+        final QuerySnapshot<Map<String, dynamic>> older = await FirebaseFirestore
+            .instance
+            .collection('users')
+            .where('usernameLower', isEqualTo: key)
+            .limit(1)
+            .get();
+        return older.docs.isEmpty ? null : older.docs.first.id;
+      } catch (error) {
+        debugPrint('Mention lookup: $error');
+        _uids.remove(key);
+        return null;
+      }
+    });
+  }
+}
