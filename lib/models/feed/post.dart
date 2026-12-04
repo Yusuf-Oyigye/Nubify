@@ -84,6 +84,9 @@ class Post {
   final bool isRootHidden;
   final Timestamp? hiddenAt;
 
+  /// The owner changed the words after posting.
+  final bool edited;
+
   Post({
     required this.postId,
     required this.uid,
@@ -122,6 +125,7 @@ class Post {
     this.isRootHidden = false,
     this.hiddenAt,
     this.thumbnailUrl = '',
+    this.edited = false,
   });
 
   //===================================================
@@ -259,6 +263,8 @@ class Post {
       isRootHidden: data['isRootHidden'] == true,
 
       hiddenAt: _timestampValue(data['hiddenAt']),
+
+      edited: data['edited'] == true,
     );
   }
 

@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../models/nubuzz/nubuzz_post.dart';
 import '../../screens/feed/comment_screen.dart';
+import '../../screens/feed/post_composer_screen.dart';
 import '../../screens/stories/share_post_to_story_screen.dart';
 import '../../services/feed/like_service.dart';
 import '../../services/nubuzz/nubuzz_service.dart';
@@ -1390,42 +1391,36 @@ class _NubuzzCardState extends State<NubuzzCard>
       return;
     }
 
-    String editedCaption = _caption;
-
-    final String? newCaption = await showDialog<String>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Text(context.tr('Edit Post')),
-          content: TextFormField(
-            initialValue: _caption,
-            maxLines: 6,
-            maxLength: 5000,
-            autofocus: true,
-            onChanged: (String value) {
-              editedCaption = value;
-            },
-            decoration: InputDecoration(
-              hintText: context.tr('Write a caption...'),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
-              child: Text(context.tr('Cancel')),
-            ),
-
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, editedCaption.trim());
-              },
-              child: Text(context.tr('Save')),
-            ),
-          ],
-        );
+    final String? newCaption = await PostComposerScreen.open(
+      context,
+      mode: PostComposerMode.editPost,
+      initialText: _caption,
+      maxLength: 5000,
+      allowEmpty: true,
+      preview: PostComposerPreview(
+        name: widget.video.fullName,
+        username: widget.video.username,
+        photoUrl: widget.video.photoUrl,
+        media: const <PostComposerMedia>[PostComposerMedia(url: '', isVideo: true)],
+      ),
+      onSubmit: (String text) async {
+        try {
+          await _firestore
+              .collection('posts')
+              .doc(widget.video.postId)
+              .update(<String, dynamic>{
+                'caption': text,
+                'edited': true,
+                'editedAt': FieldValue.serverTimestamp(),
+              });
+          return true;
+        } catch (error) {
+          debugPrint('NUBuzz edit error: $error');
+          if (mounted) {
+            _showMessage(context.tr('Unable to edit this post.'));
+          }
+          return false;
+        }
       },
     );
 
@@ -1433,32 +1428,11 @@ class _NubuzzCardState extends State<NubuzzCard>
       return;
     }
 
-    try {
-      await _firestore
-          .collection('posts')
-          .doc(widget.video.postId)
-          .update(<String, dynamic>{
-            'caption': newCaption,
-            'edited': true,
-            'editedAt': FieldValue.serverTimestamp(),
-          });
+    setState(() {
+      _caption = newCaption;
+    });
 
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _caption = newCaption;
-      });
-
-      _showMessage(context.tr('Post updated.'));
-    } catch (error) {
-      debugPrint('NUBuzz edit error: $error');
-
-      if (mounted) {
-        _showMessage(context.tr('Unable to edit this post.'));
-      }
-    }
+    _showMessage(context.tr('Post updated.'));
   }
 
   //===================================================

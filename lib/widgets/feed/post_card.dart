@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../l10n/nubify_text.dart';
 import '../../models/feed/post.dart';
 import '../../screens/feed/comment_screen.dart';
+import '../../screens/feed/post_composer_screen.dart';
 import '../../screens/feed/post_engagements_screen.dart';
 import '../../screens/stories/share_post_to_story_screen.dart';
 import '../../services/chat/chat_sevice.dart';
@@ -150,6 +151,12 @@ class _PostCardState extends State<PostCard> {
 
   String _caption = '';
 
+  // Words of a quote repost after the owner edits them here.
+  String? _editedQuote;
+
+  // Shows "Edited" right after an edit here.
+  bool _editedHere = false;
+
   //===================================================
   // "TRANSLATE" BUTTONS
   //
@@ -259,6 +266,10 @@ class _PostCardState extends State<PostCard> {
       _viewCount = widget.post.viewCount;
 
       _caption = widget.post.caption;
+
+      _editedQuote = null;
+
+      _editedHere = false;
 
       _isGloballyHidden = widget.post.isHidden;
 
@@ -1367,90 +1378,50 @@ class _PostCardState extends State<PostCard> {
     }
 
     //===================================================
-    // QUOTE TEXT
+    // WRITE THE QUOTE (full-screen composer)
     //===================================================
 
-    String text = '';
+    String newQuoteRepostId = '';
 
-    final String? result = await showDialog<String>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Text(context.tr('Quote Repost')),
-          content: TextField(
-            autofocus: true,
-            maxLines: 5,
-            maxLength: 10000,
-            keyboardType: TextInputType.multiline,
-            onChanged: (String value) {
-              text = value;
-            },
-            decoration: InputDecoration(
-              hintText: context.tr('Add your message...'),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
-              child: Text(context.tr('Cancel')),
-            ),
-
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, text.trim());
-              },
-              child: Text(context.tr('Repost')),
-            ),
-          ],
-        );
+    final String? posted = await PostComposerScreen.open(
+      context,
+      mode: PostComposerMode.quote,
+      preview: PostComposerPreview.fromPost(widget.post),
+      previewPostId: widget.post.isRepost && !widget.post.isQuoteRepost
+          ? widget.post.postId
+          : '',
+      onSubmit: (String text) async {
+        try {
+          newQuoteRepostId = await _repostService.quoteRepost(
+            originalPostId: widget.post.postId,
+            text: text,
+          );
+          return true;
+        } catch (error) {
+          debugPrint('Quote repost error: $error');
+          if (mounted) {
+            _showMessage(
+              error.toString().contains('ALREADY_QUOTE_REPOSTED')
+                  ? context.tr('You already quote reposted this post.')
+                  : context.tr('Unable to quote repost.'),
+            );
+          }
+          return false;
+        }
       },
     );
 
-    if (!mounted || result == null) {
+    if (!mounted || posted == null || newQuoteRepostId.isEmpty) {
       return;
     }
 
-    try {
-      //===================================================
-      // CREATE QUOTE REPOST
-      //===================================================
+    //==========================
+    // LOAD NEW QUOTE REPOST
+    //==========================
 
-      final String newQuoteRepostId = await _repostService.quoteRepost(
-        originalPostId: widget.post.postId,
-        text: result,
-      );
+    widget.onNewPostCreated?.call(newQuoteRepostId);
 
-      if (!mounted) {
-        return;
-      }
-
-      //==========================
-      // LOAD NEW QUOTE REPOST
-      //==========================
-
-      widget.onNewPostCreated?.call(newQuoteRepostId);
-
-      _showMessage(context.tr('Quote reposted.'));
-    } catch (error) {
-      debugPrint('Quote repost error: $error');
-
-      if (!mounted) {
-        return;
-      }
-
-      final String message = error.toString();
-
-      if (message.contains('ALREADY_QUOTE_REPOSTED')) {
-        _showMessage(context.tr('You already quote reposted this post.'));
-
-        return;
-      }
-
-      _showMessage(context.tr('Unable to quote repost.'));
-    }
+    _showMessage(context.tr('Quote reposted.'));
   }
 
   //===================================================
@@ -1471,48 +1442,44 @@ class _PostCardState extends State<PostCard> {
     //===================================================
 
     if (widget.post.isRepost) {
-      if (widget.post.repostType != 'quote') {
+      if (!widget.post.isQuoteRepost) {
         _showMessage(context.tr('A normal repost has no text to edit.'));
 
         return;
       }
 
-      String editedQuote = widget.post.repostText;
+      final String sourcePostId = widget.post.sourcePostId.trim();
 
-      final String? newQuote = await showDialog<String>(
-        context: context,
-        builder: (BuildContext dialogContext) {
-          return AlertDialog(
-            title: Text(context.tr('Edit Quote Repost')),
-            content: TextFormField(
-              initialValue: widget.post.repostText,
-              maxLines: 6,
-              maxLength: 10000,
-              autofocus: true,
-              keyboardType: TextInputType.multiline,
-              onChanged: (String value) {
-                editedQuote = value;
-              },
-              decoration: InputDecoration(
-                hintText: context.tr('Add your message...'),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                },
-                child: Text(context.tr('Cancel')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop(editedQuote.trim());
-                },
-                child: Text(context.tr('Save')),
-              ),
-            ],
-          );
+      final String quotedPostId =
+          sourcePostId.isNotEmpty && sourcePostId != widget.post.postId
+          ? sourcePostId
+          : widget.post.rootPostId.trim();
+
+      final String? newQuote = await PostComposerScreen.open(
+        context,
+        mode: PostComposerMode.editQuote,
+        initialText: _quoteText,
+        previewPostId: quotedPostId == widget.post.postId ? '' : quotedPostId,
+        onSubmit: (String text) async {
+          try {
+            await _firestore
+                .collection('posts')
+                .doc(widget.post.postId)
+                .update(<String, dynamic>{
+                  'repostText': text,
+                  'repostCaption': text,
+                  'caption': text,
+                  'edited': true,
+                  'editedAt': FieldValue.serverTimestamp(),
+                });
+            return true;
+          } catch (error) {
+            debugPrint('Edit quote repost error: $error');
+            if (mounted) {
+              _showMessage(context.tr('Unable to edit this quote repost.'));
+            }
+            return false;
+          }
         },
       );
 
@@ -1520,32 +1487,15 @@ class _PostCardState extends State<PostCard> {
         return;
       }
 
-      try {
-        await _firestore
-            .collection('posts')
-            .doc(widget.post.postId)
-            .update(<String, dynamic>{
-              'repostText': newQuote,
-              'repostCaption': newQuote,
-              'caption': newQuote,
-              'edited': true,
-              'editedAt': FieldValue.serverTimestamp(),
-            });
+      setState(() {
+        _editedQuote = newQuote;
 
-        if (!mounted) {
-          return;
-        }
+        _caption = newQuote;
 
-        setState(() {
-          _caption = newQuote;
-        });
+        _editedHere = true;
+      });
 
-        _showMessage(context.tr('Quote repost updated.'));
-      } catch (error) {
-        debugPrint('Edit quote repost error: $error');
-
-        _showMessage(context.tr('Unable to edit this quote repost.'));
-      }
+      _showMessage(context.tr('Quote repost updated.'));
 
       return;
     }
@@ -1554,42 +1504,30 @@ class _PostCardState extends State<PostCard> {
     // EDIT NORMAL POST
     //===================================================
 
-    String editedCaption = _caption;
-
-    final String? newCaption = await showDialog<String>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Text(context.tr('Edit Post')),
-          content: TextFormField(
-            initialValue: _caption,
-            maxLines: 6,
-            maxLength: 10000,
-            autofocus: true,
-            keyboardType: TextInputType.multiline,
-            onChanged: (String value) {
-              editedCaption = value;
-            },
-            decoration: InputDecoration(
-              hintText: context.tr('Write a caption...'),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-              },
-              child: Text(context.tr('Cancel')),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(editedCaption.trim());
-              },
-              child: Text(context.tr('Save')),
-            ),
-          ],
-        );
+    final String? newCaption = await PostComposerScreen.open(
+      context,
+      mode: PostComposerMode.editPost,
+      initialText: _caption,
+      preview: PostComposerPreview.fromPost(widget.post),
+      allowEmpty: widget.post.media.isNotEmpty || widget.post.hasPoll,
+      onSubmit: (String text) async {
+        try {
+          await _firestore
+              .collection('posts')
+              .doc(widget.post.postId)
+              .update(<String, dynamic>{
+                'caption': text,
+                'edited': true,
+                'editedAt': FieldValue.serverTimestamp(),
+              });
+          return true;
+        } catch (error) {
+          debugPrint('Edit post error: $error');
+          if (mounted) {
+            _showMessage(context.tr('Unable to edit this post.'));
+          }
+          return false;
+        }
       },
     );
 
@@ -1597,30 +1535,13 @@ class _PostCardState extends State<PostCard> {
       return;
     }
 
-    try {
-      await _firestore
-          .collection('posts')
-          .doc(widget.post.postId)
-          .update(<String, dynamic>{
-            'caption': newCaption,
-            'edited': true,
-            'editedAt': FieldValue.serverTimestamp(),
-          });
+    setState(() {
+      _caption = newCaption;
 
-      if (!mounted) {
-        return;
-      }
+      _editedHere = true;
+    });
 
-      setState(() {
-        _caption = newCaption;
-      });
-
-      _showMessage(context.tr('Post updated.'));
-    } catch (error) {
-      debugPrint('Edit post error: $error');
-
-      _showMessage(context.tr('Unable to edit this post.'));
-    }
+    _showMessage(context.tr('Post updated.'));
   }
 
   //===================================================
@@ -2064,13 +1985,18 @@ class _PostCardState extends State<PostCard> {
                   //===================================================
                   // EDIT
                   //===================================================
-                  ListTile(
-                    leading: const Icon(Icons.edit_outlined),
-                    title: Text(context.tr('Edit Post')),
-                    onTap: () {
-                      closeThen(_editPost);
-                    },
-                  ),
+                  if (!widget.post.isRepost || widget.post.isQuoteRepost)
+                    ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: Text(
+                        widget.post.isQuoteRepost
+                            ? context.tr('Edit quote')
+                            : context.tr('Edit Post'),
+                      ),
+                      onTap: () {
+                        closeThen(_editPost);
+                      },
+                    ),
 
                   //===================================================
                   // DELETE
@@ -3001,6 +2927,16 @@ class _PostCardState extends State<PostCard> {
                         ),
                       ),
                     ],
+
+                    if (widget.post.edited || _editedHere)
+                      Text(
+                        ' · ${context.tr('Edited')}',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 12,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
                   ],
                 ),
               ],
@@ -3027,7 +2963,9 @@ class _PostCardState extends State<PostCard> {
   String get _readerLanguage => Localizations.localeOf(context).languageCode;
 
   // The reposter's own words on a quote repost.
-  String get _quoteText => widget.post.repostText.trim().isNotEmpty
+  String get _quoteText => _editedQuote != null
+      ? _editedQuote!.trim()
+      : widget.post.repostText.trim().isNotEmpty
       ? widget.post.repostText.trim()
       : widget.post.caption.trim();
 
@@ -3697,6 +3635,16 @@ class _PostCardState extends State<PostCard> {
                                         color: Colors.grey.shade600,
                                         fontSize: 11.5,
                                       ),
+                                    ),
+                                  ),
+
+                                if (referenced.edited)
+                                  Text(
+                                    ' · ${context.tr('Edited')}',
+                                    style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                      fontSize: 11.5,
+                                      fontStyle: FontStyle.italic,
                                     ),
                                   ),
                               ],
