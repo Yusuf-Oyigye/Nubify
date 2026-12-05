@@ -997,8 +997,6 @@ class _CommentsScreenState extends State<CommentsScreen> {
                           text: shown,
                           compactPreview: true,
                           style: const TextStyle(fontSize: 15),
-                          // Long comments: tap to read more, tap again for less.
-                          collapsedMaxLines: 6,
                         ),
                       ),
 
@@ -1049,9 +1047,10 @@ class _CommentsScreenState extends State<CommentsScreen> {
                               username: username,
                             );
                           },
+                          // Sky blue, like See more and @names.
                           child: Text(context.tr('Reply'),
-                            style: TextStyle(
-                              color: Colors.grey.shade700,
+                            style: const TextStyle(
+                              color: Color(0xFF29B6F6),
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
                             ),
@@ -2851,8 +2850,6 @@ class _RepliesSectionState extends State<_RepliesSection> {
                               text: shown,
                               compactPreview: true,
                               style: const TextStyle(fontSize: 14),
-                              // Long comments: tap to read more, tap again for less.
-                              collapsedMaxLines: 6,
                             ),
                           ),
                         //===================================================
@@ -2918,10 +2915,11 @@ class _RepliesSectionState extends State<_RepliesSection> {
                                 widget.onReply(replyId, username);
                               },
 
+                              // Sky blue, like See more and @names.
                               child: Text(context.tr('Reply'),
 
-                                style: TextStyle(
-                                  color: Colors.grey.shade700,
+                                style: const TextStyle(
+                                  color: Color(0xFF29B6F6),
 
                                   fontWeight: FontWeight.bold,
 

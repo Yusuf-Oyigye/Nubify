@@ -8,6 +8,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../l10n/nubify_text.dart';
 import '../../services/auth/auth_method.dart';
 import '../../services/profile/profile_service.dart';
+import '../profile/edit_profile_screen.dart';
 import '../profile/user_connections_screen.dart';
 
 //===================================================
@@ -120,6 +121,13 @@ class _NubifyOnboardingGateState extends State<NubifyOnboardingGate> {
           return _SettingUp(showMessage: newAccount);
         }
 
+        // A profile saved without its details (by the old
+        // signup problem: no faculty, the username as the
+        // full name): add them back once, first.
+        if ((doc.data()?['faculty'] ?? '').toString().trim().isEmpty) {
+          return const _FinishProfile();
+        }
+
         if (doc.data()?['onboardingDone'] == false) {
           return NubifyOnboardingFlow(uid: _uid, onFinished: _finish);
         }
@@ -127,6 +135,70 @@ class _NubifyOnboardingGateState extends State<NubifyOnboardingGate> {
         _giveUp?.cancel();
         return widget.child;
       },
+    );
+  }
+}
+
+//===================================================
+// FINISH YOUR PROFILE (an account saved without its
+// details): Edit Profile puts back the full name,
+// faculty, hobbies, favourite quote and picture.
+//===================================================
+
+class _FinishProfile extends StatelessWidget {
+  const _FinishProfile();
+
+  static const Color _blue = Color(0xFF29B6F6);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Icon(Icons.badge_outlined, size: 64, color: _blue),
+              const SizedBox(height: 18),
+              Text(
+                context.tr('Finish your profile'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                context.tr(
+                  'Some of your profile details are missing. Add your full name, faculty, hobbies and favourite quote so they show on your profile and posts.',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15, height: 1.4),
+              ),
+              const SizedBox(height: 28),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const EditProfileScreen(),
+                    ),
+                  );
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  backgroundColor: _blue,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.edit_rounded),
+                label: Text(
+                  context.tr('Finish my profile'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
