@@ -180,6 +180,7 @@ const Map<String, Map<String, String>> profileTranslations =
         'This username is already taken.': 'اسم المستخدم هذا مستخدم بالفعل.',
         'Username is available.': 'اسم المستخدم متاح.',
         'Could not check right now. We will check again when you continue.': 'تعذر التحقق الآن. سنتحقق مرة أخرى عند المتابعة.',
+        'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'يمكن أن يحتوي اسمك فقط على حروف إنجليزية (A-Z, a-z) ومسافات والعلامات - \' .',
       },
       'fr': <String, String>{
         'Unable to load your profile.': 'Impossible de charger votre profil.',
@@ -358,6 +359,7 @@ const Map<String, Map<String, String>> profileTranslations =
         'This username is already taken.': 'Ce nom d’utilisateur est déjà pris.',
         'Username is available.': 'Ce nom d’utilisateur est disponible.',
         'Could not check right now. We will check again when you continue.': 'Vérification impossible pour le moment. Nous vérifierons à nouveau quand vous continuerez.',
+        'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'Votre nom ne peut contenir que des lettres anglaises (A-Z, a-z), des espaces et les signes - \' .',
       },
       'ha': <String, String>{
         'Unable to load your profile.': 'Ba a iya loda bayananka ba.',
@@ -536,6 +538,7 @@ const Map<String, Map<String, String>> profileTranslations =
         'This username is already taken.': 'An riga an ɗauki wannan sunan mai amfani.',
         'Username is available.': 'Sunan mai amfani yana nan.',
         'Could not check right now. We will check again when you continue.': 'Ba a iya dubawa yanzu ba. Za mu sake dubawa idan ka ci gaba.',
+        'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'Sunanka zai iya amfani da haruffan Turanci (A-Z, a-z), sarari da alamomin - \' . kawai.',
       },
       'yo': <String, String>{
         'Unable to load your profile.': 'Kò ṣeé gbé profaili rẹ wá.',
@@ -714,6 +717,7 @@ const Map<String, Map<String, String>> profileTranslations =
         'This username is already taken.': 'Ẹlòmíràn ti mú orúkọ olùmúlò yìí.',
         'Username is available.': 'Orúkọ olùmúlò yìí wà.',
         'Could not check right now. We will check again when you continue.': 'A kò lè ṣàyẹ̀wò báyìí. A ó tún ṣàyẹ̀wò nígbà tí o bá tẹ̀síwájú.',
+        'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'Orúkọ rẹ lè lo lẹ́tà Gẹ̀ẹ́sì (A-Z, a-z), àlàfo àti àwọn àmì - \' . nìkan.',
       },
       'hi': <String, String>{
         'Unable to load your profile.': 'आपकी प्रोफ़ाइल लोड नहीं हो सकी।',
@@ -892,5 +896,6 @@ const Map<String, Map<String, String>> profileTranslations =
         'This username is already taken.': 'यह यूज़रनेम पहले से लिया जा चुका है।',
         'Username is available.': 'यूज़रनेम उपलब्ध है।',
         'Could not check right now. We will check again when you continue.': 'अभी जाँच नहीं हो सकी। आगे बढ़ने पर हम फिर से जाँचेंगे।',
+        'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'आपके नाम में सिर्फ़ अंग्रेज़ी अक्षर (A-Z, a-z), स्पेस और चिह्न - \' . हो सकते हैं।',
       },
     };

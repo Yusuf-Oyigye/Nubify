@@ -1,37 +1,36 @@
 //===================================================
 // FULL NAME RULES
 //
-// A name may be written in any language and script:
-// - upper and lower case letters
-// - native letters (Arabic, Hindi, Yoruba, ...) and the
-//   marks those languages put on letters
+// A full name is written in English letters:
+// - capital and small letters A-Z, a-z
 // - spaces
-// - the punctuation names use: - ' ’ . ·
-// No numbers, emojis or other symbols.
+// - the marks names use: - ' ’ .
+// No Arabic or other alphabets, letters with accents,
+// numbers, emojis or other symbols.
+// Names saved before this rule (e.g. in Arabic) stay as
+// they are until their owner edits them; they are shown
+// in English letters to other readers (NubifyNames).
 //===================================================
 
 abstract final class FullNameRules {
   static const int maxLength = 60;
 
-  // \p{L}: letters of every script. \p{M}: the marks on
-  // them (Arabic vowels, Hindi vowel signs, Yoruba tones).
-  // U+200C / U+200D join letters in some scripts.
-  static final RegExp _allowed = RegExp(
-    r"^[\p{L}\p{M}‌‍ '’ʼ.·‐-]+$",
-    unicode: true,
-  );
+  static final RegExp _allowed = RegExp(r"^[A-Za-z '’.\-]+$");
 
-  static final RegExp _letter = RegExp(r'\p{L}', unicode: true);
+  static final RegExp _letter = RegExp(r'[A-Za-z]');
 
   static const String empty = 'Please enter your full name';
   static const String invalidCharacters =
-      "Your name can only have letters (any language), spaces and the marks - ' .";
+      "Your name can only use English letters (A-Z, a-z), spaces and the marks - ' .";
   static const String needsLetter = 'Your name must contain letters.';
   static const String tooLong = 'Your name cannot exceed 60 characters.';
 
   /// Shown above the name box.
   static const String note =
-      "Write your name in any language. Letters, spaces and name marks like - ' . are allowed.";
+      "Write your full name in English letters. Capital and small letters (A-Z, a-z), spaces and the marks - ' . are allowed. Arabic and other alphabets cannot be used.";
+
+  /// Shown inside the empty name box, as an example.
+  static const String example = 'Yusuf Muhammad';
 
   /// Trimmed, with each run of spaces made one space.
   static String clean(String input) =>
@@ -44,7 +43,7 @@ abstract final class FullNameRules {
     if (value.isEmpty) return empty;
     if (!_allowed.hasMatch(value)) return invalidCharacters;
     if (!_letter.hasMatch(value)) return needsLetter;
-    if (value.runes.length > maxLength) return tooLong;
+    if (value.length > maxLength) return tooLong;
 
     return null;
   }

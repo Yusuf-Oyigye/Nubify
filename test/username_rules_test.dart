@@ -118,26 +118,26 @@ void main() {
   });
 
   group('FullNameRules.validate', () {
-    test('accepts names in every language and name marks', () {
+    test('accepts English letters with name marks', () {
       for (final String name in <String>[
         'Yusuf Oyigye',
         'yusuf oyigye',
-        'محمد عبد الرحمن',
-        'مُحَمَّد',
-        'Adéwálé Ọláolúwa',
-        'Àdìgún Ọ̀ṣun',
-        'प्रिया शर्मा',
-        'Hélène Dubois-Martin',
+        'YUSUF MUHAMMAD',
         "Mary O'Neil",
+        'Ya’u Musa',
         'Abdul-Aziz Jr.',
-        'Ƙabir Ɗanjuma',
       ]) {
         expect(FullNameRules.validate(name), isNull, reason: name);
       }
     });
 
-    test('blocks numbers, emojis and symbols', () {
+    test('blocks other alphabets, accents, numbers, emojis and symbols', () {
       for (final String name in <String>[
+        'محمد عبد الرحمن',
+        'प्रिया शर्मा',
+        'Adéwálé Ọláolúwa',
+        'Ƙabir Ɗanjuma',
+        'Hélène Dubois',
         'Yusuf 2',
         'Yusuf ✨',
         'Yusuf@nub',

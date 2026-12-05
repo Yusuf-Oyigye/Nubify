@@ -28,7 +28,7 @@ import 'login_screen.dart';
 // 1. Language (the next steps show in it)
 // 2. Contact: email (to sign in), Nahda student mail
 //    (@nub.edu.eg) + optional Egyptian mobile
-// 3. About you: full name (any language), username
+// 3. About you: full name (English letters), username
 //    (a-z, 0-9, _), male or female
 // 4. Campus life: faculty, hobbies, favourite quote
 // 5. Password + confirm password
@@ -264,7 +264,7 @@ class _SignupScreenState extends State<SignupScreen> {
     if (phone.isNotEmpty && !EgyptianPhone.isValid(phone)) {
       showSnackBar(
         _t(
-          'Enter a valid Egyptian number beginning 010, 011, 012, or 015, or leave it empty',
+          'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty',
         ),
         context,
       );
@@ -806,7 +806,7 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
             _field(
               controller: _phoneController,
-              hintText: 'Egypt mobile number',
+              hintText: 'Egyptian mobile number',
               icon: Icons.phone_android_rounded,
               keyboardType: TextInputType.phone,
               optional: true,
@@ -824,12 +824,18 @@ class _SignupScreenState extends State<SignupScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             _intro(_t(FullNameRules.note)),
-            _field(
+            NubifyAuthField(
               controller: _fullNameController,
-              hintText: 'Full name',
+              label: _t('Full name'),
+              // An example inside the box, like the student mail.
+              hint: FullNameRules.example,
               icon: Icons.badge_outlined,
+              keyboardType: TextInputType.name,
               autofillHints: const <String>[AutofillHints.name],
               textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              // English letters, so always left to right.
+              textDirection: TextDirection.ltr,
             ),
 
             const SizedBox(height: 20),
@@ -885,7 +891,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
             _field(
               controller: _hobbiesController,
-              hintText: 'Hobbies',
+              hintText: 'Hobby/Hobbies',
               icon: Icons.interests_outlined,
               optional: true,
               multiline: true,

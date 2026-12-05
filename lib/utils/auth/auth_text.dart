@@ -155,6 +155,11 @@ abstract final class AuthText {
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'يُسمح فقط بالأحرف الإنجليزية الصغيرة (a-z) والأرقام (0-9) والشرطة السفلية (_).',
       'This student mail is already used by another Nubify account.': 'هذا البريد الجامعي مستخدم بالفعل في حساب آخر على Nubify.',
       'This email already has a Nubify account. Log in instead.': 'هذا البريد الإلكتروني لديه حساب على Nubify بالفعل. سجّل الدخول بدلًا من ذلك.',
+      'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'يمكن أن يحتوي اسمك فقط على حروف إنجليزية (A-Z, a-z) ومسافات والعلامات - \' .',
+      'Write your full name in English letters. Capital and small letters (A-Z, a-z), spaces and the marks - \' . are allowed. Arabic and other alphabets cannot be used.': 'اكتب اسمك الكامل بالحروف الإنجليزية. يُسمح بالحروف الكبيرة والصغيرة (A-Z, a-z) والمسافات والعلامات - \' . ولا يمكن استخدام الحروف العربية أو غيرها.',
+      'Egyptian mobile number': 'رقم الهاتف المصري',
+      'Hobby/Hobbies': 'الهواية/الهوايات',
+      'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': 'أدخل رقمًا مصريًا صحيحًا يبدأ بـ 010 أو 011 أو 012 أو 015، أو اتركه فارغًا',
     },
 
     //=============================================
@@ -281,6 +286,11 @@ abstract final class AuthText {
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'Seuls les lettres anglaises minuscules (a-z), les chiffres (0-9) et le tiret bas (_) sont autorisés.',
       'This student mail is already used by another Nubify account.': 'Cet e-mail étudiant est déjà utilisé par un autre compte Nubify.',
       'This email already has a Nubify account. Log in instead.': 'Cet e-mail a déjà un compte Nubify. Connectez-vous plutôt.',
+      'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'Votre nom ne peut contenir que des lettres anglaises (A-Z, a-z), des espaces et les signes - \' .',
+      'Write your full name in English letters. Capital and small letters (A-Z, a-z), spaces and the marks - \' . are allowed. Arabic and other alphabets cannot be used.': 'Écrivez votre nom complet en lettres anglaises. Les majuscules et minuscules (A-Z, a-z), les espaces et les signes - \' . sont autorisés. L’arabe et les autres alphabets ne peuvent pas être utilisés.',
+      'Egyptian mobile number': 'Numéro de mobile égyptien',
+      'Hobby/Hobbies': 'Loisir/Loisirs',
+      'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': 'Saisissez un numéro égyptien valide commençant par 010, 011, 012 ou 015, ou laissez vide',
     },
 
     //=============================================
@@ -410,6 +420,11 @@ abstract final class AuthText {
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'Ƙananan haruffan Turanci (a-z), lambobi (0-9) da layin ƙasa (_) kawai aka yarda.',
       'This student mail is already used by another Nubify account.': 'Wani asusun Nubify ya riga ya yi amfani da wannan imel ɗin ɗalibi.',
       'This email already has a Nubify account. Log in instead.': 'Wannan imel ɗin ya riga ya na da asusun Nubify. Shiga maimakon haka.',
+      'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'Sunanka zai iya amfani da haruffan Turanci (A-Z, a-z), sarari da alamomin - \' . kawai.',
+      'Write your full name in English letters. Capital and small letters (A-Z, a-z), spaces and the marks - \' . are allowed. Arabic and other alphabets cannot be used.': 'Rubuta cikakken sunanka da haruffan Turanci. An yarda da manyan da ƙananan haruffa (A-Z, a-z), sarari da alamomin - \' . Ba za a iya amfani da haruffan Larabci ko wasu ba.',
+      'Egyptian mobile number': 'Lambar wayar Masar',
+      'Hobby/Hobbies': 'Abin sha’awa/Abubuwan sha’awa',
+      'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': 'Shigar da ingantacciyar lambar Masar mai farawa da 010, 011, 012 ko 015, ko ka bar ta babu komai',
     },
 
     //=============================================
@@ -535,6 +550,11 @@ abstract final class AuthText {
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'Lẹ́tà kékeré Gẹ̀ẹ́sì (a-z), nọ́mbà (0-9) àti àmì ìlà ìsàlẹ̀ (_) nìkan ni a gbà.',
       'This student mail is already used by another Nubify account.': 'Àkọọ́lẹ̀ Nubify mìíràn ti ń lo ímeèlì akẹ́kọ̀ọ́ yìí tẹ́lẹ̀.',
       'This email already has a Nubify account. Log in instead.': 'Ímeèlì yìí ti ní àkọọ́lẹ̀ Nubify tẹ́lẹ̀. Wọlé dípò rẹ̀.',
+      'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'Orúkọ rẹ lè lo lẹ́tà Gẹ̀ẹ́sì (A-Z, a-z), àlàfo àti àwọn àmì - \' . nìkan.',
+      'Write your full name in English letters. Capital and small letters (A-Z, a-z), spaces and the marks - \' . are allowed. Arabic and other alphabets cannot be used.': 'Kọ orúkọ kíkún rẹ ní lẹ́tà Gẹ̀ẹ́sì. A gba lẹ́tà ńlá àti kékeré (A-Z, a-z), àlàfo àti àwọn àmì - \' . A kò lè lo lẹ́tà Lárúbáwá tàbí àwọn mìíràn.',
+      'Egyptian mobile number': 'Nọ́mbà fóònù Íjíbítì',
+      'Hobby/Hobbies': 'Ìfẹ́ àfẹ́ṣe/Àwọn ìfẹ́ àfẹ́ṣe',
+      'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': 'Tẹ nọ́mbà Íjíbítì tó tọ̀nà tí ó bẹ̀rẹ̀ pẹ̀lú 010, 011, 012 tàbí 015, tàbí fi sílẹ̀ ní òfo',
     },
 
     //=============================================
@@ -660,6 +680,11 @@ abstract final class AuthText {
       'Only English lowercase letters (a-z), numbers (0-9) and underscore (_) are allowed.': 'सिर्फ़ अंग्रेज़ी के छोटे अक्षर (a-z), अंक (0-9) और अंडरस्कोर (_) की अनुमति है।',
       'This student mail is already used by another Nubify account.': 'यह छात्र मेल पहले से किसी दूसरे Nubify अकाउंट में इस्तेमाल हो रहा है।',
       'This email already has a Nubify account. Log in instead.': 'इस ईमेल का पहले से Nubify अकाउंट है। इसकी जगह लॉग इन करें।',
+      'Your name can only use English letters (A-Z, a-z), spaces and the marks - \' .': 'आपके नाम में सिर्फ़ अंग्रेज़ी अक्षर (A-Z, a-z), स्पेस और चिह्न - \' . हो सकते हैं।',
+      'Write your full name in English letters. Capital and small letters (A-Z, a-z), spaces and the marks - \' . are allowed. Arabic and other alphabets cannot be used.': 'अपना पूरा नाम अंग्रेज़ी अक्षरों में लिखें। बड़े और छोटे अक्षर (A-Z, a-z), स्पेस और चिह्न - \' . की अनुमति है। अरबी या दूसरी लिपियाँ इस्तेमाल नहीं की जा सकतीं।',
+      'Egyptian mobile number': 'मिस्र का मोबाइल नंबर',
+      'Hobby/Hobbies': 'शौक़',
+      'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': '010, 011, 012 या 015 से शुरू होने वाला सही मिस्री नंबर डालें, या इसे खाली छोड़ दें',
     },
   };
 }
