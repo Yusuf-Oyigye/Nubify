@@ -201,6 +201,7 @@ class NubifyChatStoryAvatar extends StatelessWidget {
         },
         child: NubifyChatAvatar(
           photoUrl: photoUrl,
+          uid: uid,
           radius: radius,
           story: ring,
         ),

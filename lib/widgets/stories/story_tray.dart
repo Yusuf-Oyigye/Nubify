@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../../screens/onboarding/nubify_onboarding.dart' show nubifyDeveloperUsername;
-import '../../utils/feed/mentions.dart';
+import '../../screens/onboarding/nubify_onboarding.dart' show nubifyDeveloperUid;
 import '../../utils/profile/username_rules.dart';
 
 import '../../models/stories/story.dart';
@@ -13,6 +12,7 @@ import '../../screens/stories/story_viewer_screen.dart';
 import '../../services/stories/story_service.dart';
 import '../../l10n/nubify_text.dart';
 import 'heart_story_avatar.dart';
+import '../profile/person_picture.dart';
 import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
@@ -20,7 +20,7 @@ import '../../utils/profile/name_transliteration.dart';
 //
 // Everyone's stories, in this order:
 // 1. Your story / Add story
-// 2. The super admin (the developer, @digitaldoc)
+// 2. The super admin (the developer's account)
 // 3. People you follow or who follow you
 // 4. Everyone else
 // Newest first inside each group.
@@ -136,11 +136,7 @@ class _StoryTrayState extends State<StoryTray> {
   }
 
   void _loadOrder() {
-    Mentions.uidFor(nubifyDeveloperUsername).then((String? uid) {
-      if (mounted && uid != _superAdminUid) {
-        setState(() => _superAdminUid = uid);
-      }
-    });
+    _superAdminUid = nubifyDeveloperUid;
 
     final String uid = _auth.currentUser?.uid ?? '';
     if (uid.isEmpty) return;
@@ -152,6 +148,31 @@ class _StoryTrayState extends State<StoryTray> {
         .listen(
           (DocumentSnapshot<Map<String, dynamic>> me) {
             final Map<String, dynamic> data = me.data() ?? <String, dynamic>{};
+
+            // Your own picture, live: a photo or avatar saved
+            // after Home opened shows on "Add Story" at once.
+            if (data.isNotEmpty) {
+              PersonPictures.remember(uid, data);
+              final StoryPerson live = StoryPerson(
+                uid: uid,
+                username: (data['username'] ?? '').toString(),
+                fullName: (data['fullName'] ?? '').toString(),
+                photoUrl: (data['photoUrl'] ?? '').toString(),
+              );
+              final StoryPerson? old = _currentUserProfile;
+              if (mounted &&
+                  (old == null ||
+                      _loadingProfile ||
+                      old.photoUrl != live.photoUrl ||
+                      old.fullName != live.fullName ||
+                      old.username != live.username)) {
+                setState(() {
+                  _currentUserProfile = live;
+                  _loadingProfile = false;
+                });
+              }
+            }
+
             final Set<String> people = <String>{
               for (final Object? id in (data['following'] as List<dynamic>? ?? <dynamic>[])) '$id',
               for (final Object? id in (data['followers'] as List<dynamic>? ?? <dynamic>[])) '$id',
@@ -615,8 +636,8 @@ class _StoryTrayState extends State<StoryTray> {
             );
 
     final StoryPerson? person =
-        myGroup?.owner ??
-            _currentUserProfile;
+        _currentUserProfile ??
+            myGroup?.owner;
 
     return SizedBox(
       width:
@@ -881,25 +902,12 @@ class _StoryTrayState extends State<StoryTray> {
               Colors.grey
                   .shade800,
               child:
-              photoUrl.isNotEmpty
-                  ? Image.network(
-                photoUrl,
-                width:
-                double.infinity,
-                height:
-                double.infinity,
-                fit:
-                BoxFit.cover,
-                errorBuilder:
-                    (
-                    BuildContext context,
-                    Object error,
-                    StackTrace? stackTrace,
-                    ) {
-                  return _avatarFallback();
-                },
-              )
-                  : _avatarFallback(),
+              (person?.uid ?? '').isEmpty
+                  ? _avatarFallback()
+                  : PersonPicture(
+                uid: person!.uid,
+                photoUrl: photoUrl,
+              ),
             ),
           ),
 

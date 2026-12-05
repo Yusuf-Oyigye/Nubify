@@ -183,6 +183,7 @@ class _HeaderAvatarState extends State<_HeaderAvatar> {
       onTap: _story == NubifyStoryRing.none ? null : _chooseStoryOrProfile,
       child: NubifyChatAvatar(
         photoUrl: widget.photoUrl,
+        uid: widget.uid,
         radius: 17,
         story: _story,
         online: _activityAllowed && _presenceIsOnline(_presence),

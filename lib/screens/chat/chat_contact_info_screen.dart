@@ -237,7 +237,7 @@ class _ChatContactInfoScreenState extends State<ChatContactInfoScreen> {
                     ),
                   ],
                 ),
-                child: NubifyChatAvatar(photoUrl: photoUrl, radius: 58),
+                child: NubifyChatAvatar(photoUrl: photoUrl, uid: widget.otherUserId, radius: 58),
               ),
             ),
           ),

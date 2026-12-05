@@ -26,6 +26,7 @@ import '../common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
 import '../../screens/common/report_screen.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../profile/person_picture.dart';
 
 //===================================================
 // NUBUZZ CARD
@@ -1930,15 +1931,10 @@ class _NubuzzCardState extends State<NubuzzCard>
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _openAuthorProfile,
-              child: CircleAvatar(
+              child: PersonCircle(
+                uid: widget.video.uid,
+                photoUrl: widget.video.photoUrl,
                 radius: 22,
-                backgroundColor: Colors.white24,
-                backgroundImage: widget.video.photoUrl.trim().isNotEmpty
-                    ? NetworkImage(widget.video.photoUrl)
-                    : null,
-                child: widget.video.photoUrl.trim().isEmpty
-                    ? const Icon(Icons.person, color: Colors.white)
-                    : null,
               ),
             ),
 

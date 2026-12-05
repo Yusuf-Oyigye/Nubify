@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../l10n/nubify_text.dart';
+import '../profile/person_picture.dart';
 
 //===================================================
 // NUBIFY CHAT — PREMIUM STYLE
@@ -260,6 +261,7 @@ class NubifyChatAvatar extends StatelessWidget {
   const NubifyChatAvatar({
     super.key,
     required this.photoUrl,
+    this.uid = '',
     this.radius = 27,
     this.story = NubifyStoryRing.none,
     this.online = false,
@@ -267,6 +269,12 @@ class NubifyChatAvatar extends StatelessWidget {
   });
 
   final String photoUrl;
+
+  /// Whose picture (not for groups): with it, a missing or
+  /// broken photo shows their current picture or faculty
+  /// avatar instead of an empty person.
+  final String uid;
+
   final double radius;
 
   final NubifyStoryRing story;
@@ -281,7 +289,9 @@ class NubifyChatAvatar extends StatelessWidget {
     final String url = photoUrl.trim();
     final Color background = Theme.of(context).scaffoldBackgroundColor;
 
-    final Widget photo = CircleAvatar(
+    final Widget photo = !group && uid.trim().isNotEmpty
+        ? PersonCircle(uid: uid, photoUrl: url, radius: radius)
+        : CircleAvatar(
       radius: radius,
       backgroundColor: dark ? const Color(0xFF1E2A3A) : const Color(0xFFE7F0FB),
       backgroundImage: url.isNotEmpty ? CachedNetworkImageProvider(url) : null,

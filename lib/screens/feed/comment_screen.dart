@@ -15,6 +15,7 @@ import '../../widgets/links/universal_link_text.dart';
 import '../../widgets/common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/profile/person_picture.dart';
 
 //===================================================
 // COMMENTS SCREEN
@@ -942,15 +943,10 @@ class _CommentsScreenState extends State<CommentsScreen> {
                     : () {
                         _openUserProfile(uid);
                       },
-                child: CircleAvatar(
+                child: PersonCircle(
+                  uid: uid,
+                  photoUrl: photoUrl,
                   radius: 20,
-                  backgroundColor: const Color(0xFF29B6F6),
-                  backgroundImage: photoUrl.isNotEmpty
-                      ? NetworkImage(photoUrl)
-                      : null,
-                  child: photoUrl.isEmpty
-                      ? const Icon(Icons.person, size: 20, color: Colors.white)
-                      : null,
                 ),
               ),
 
@@ -2769,24 +2765,10 @@ class _RepliesSectionState extends State<_RepliesSection> {
                             _openUserProfile(uid);
                           },
 
-                    child: CircleAvatar(
+                    child: PersonCircle(
+                      uid: uid,
+                      photoUrl: photoUrl,
                       radius: 16,
-
-                      backgroundColor: const Color(0xFF29B6F6),
-
-                      backgroundImage: photoUrl.isNotEmpty
-                          ? NetworkImage(photoUrl)
-                          : null,
-
-                      child: photoUrl.isEmpty
-                          ? const Icon(
-                              Icons.person,
-
-                              size: 16,
-
-                              color: Colors.white,
-                            )
-                          : null,
                     ),
                   ),
                 ),

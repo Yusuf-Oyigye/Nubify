@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -18,6 +20,33 @@ import '../profile/username_service.dart';
 //===================================================
 
 class AuthMethods {
+  /// True while an account is being made on this phone,
+  /// from creating the login until its profile is saved.
+  /// The app opens on the signed-in side as soon as the
+  /// login exists, so until then Home waits ("Setting up
+  /// your account…") and nothing may make a stand-in
+  /// profile: otherwise, on a slow phone, a stand-in
+  /// without faculty, avatar or first steps was saved
+  /// first and the real profile was never written.
+  static final ValueNotifier<bool> signupInProgress = ValueNotifier<bool>(false);
+
+  /// Waits (at most two minutes) for a signup on this phone
+  /// to finish saving its profile.
+  static Future<void> waitForSignup() async {
+    if (!signupInProgress.value) return;
+    final Completer<void> done = Completer<void>();
+    void listener() {
+      if (!signupInProgress.value && !done.isCompleted) done.complete();
+    }
+
+    signupInProgress.addListener(listener);
+    try {
+      await done.future.timeout(const Duration(minutes: 2), onTimeout: () {});
+    } finally {
+      signupInProgress.removeListener(listener);
+    }
+  }
+
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -56,6 +85,10 @@ class AuthMethods {
     if (currentUser == null) {
       throw StateError('No signed-in user is available.');
     }
+
+    // A signup on this phone is still saving the real
+    // profile: wait for it instead of making a stand-in.
+    await waitForSignup();
 
     final DocumentReference<Map<String, dynamic>> userRef = _firestore
         .collection('users')
@@ -106,7 +139,11 @@ class AuthMethods {
       pinnedPostIds: const <String>[],
     );
 
-    await _createProfile(userRef, repairedUser);
+    await _createProfile(
+      userRef,
+      repairedUser,
+      extra: const <String, dynamic>{'onboardingDone': false},
+    );
 
     final DocumentSnapshot<Map<String, dynamic>> repaired = await userRef.get();
 
@@ -283,6 +320,9 @@ class AuthMethods {
         return UsernameRules.taken;
       }
 
+      // From here until the profile is saved, Home waits.
+      signupInProgress.value = true;
+
       cred = await _auth.createUserWithEmailAndPassword(
         email: cleanEmail,
         password: password,
@@ -348,6 +388,9 @@ class AuthMethods {
         },
       );
 
+      // The profile is saved: Home can show the first steps.
+      signupInProgress.value = false;
+
       //===================================================
       // PROFILE PICTURE
       //
@@ -405,6 +448,8 @@ class AuthMethods {
       }
     } catch (e) {
       res = e.toString();
+    } finally {
+      signupInProgress.value = false;
     }
 
     return res;

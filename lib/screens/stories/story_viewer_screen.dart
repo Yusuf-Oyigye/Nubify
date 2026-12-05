@@ -27,6 +27,7 @@ import '../../l10n/nubify_text.dart';
 import '../common/report_screen.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../utils/feed/mentions.dart';
+import '../../widgets/profile/person_picture.dart';
 
 //===================================================
 // STORY VIEWER SCREEN
@@ -1952,7 +1953,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
             onTap: () {
               _openStoryOwnerProfile(story);
             },
-            child: _HeartAvatar(photoUrl: story.photoUrl, size: 45),
+            child: _HeartAvatar(
+              uid: story.uid,
+              photoUrl: story.photoUrl,
+              size: 45,
+            ),
           ),
 
           const SizedBox(width: 10),
@@ -2401,7 +2406,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 //===================================================
 
 class _HeartAvatar extends StatelessWidget {
-  const _HeartAvatar({required this.photoUrl, required this.size});
+  const _HeartAvatar({
+    required this.uid,
+    required this.photoUrl,
+    required this.size,
+  });
+
+  final String uid;
 
   final String photoUrl;
 
@@ -2432,22 +2443,9 @@ class _HeartAvatar extends StatelessWidget {
           width: size,
           height: size,
           color: Colors.grey.shade800,
-          child: photoUrl.trim().isNotEmpty
-              ? Image.network(
-                  photoUrl,
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                  errorBuilder:
-                      (
-                        BuildContext context,
-                        Object error,
-                        StackTrace? stackTrace,
-                      ) {
-                        return const Icon(Icons.person, color: Colors.white70);
-                      },
-                )
-              : const Icon(Icons.person, color: Colors.white70),
+          // The photo, else the owner's current picture or
+          // faculty avatar.
+          child: PersonPicture(uid: uid, photoUrl: photoUrl),
         ),
       ),
     );
@@ -4898,14 +4896,10 @@ class _SharedPostStory extends StatelessWidget {
               padding: const EdgeInsets.all(13),
               child: Row(
                 children: <Widget>[
-                  CircleAvatar(
+                  PersonCircle(
+                    uid: post.uid,
+                    photoUrl: post.photoUrl,
                     radius: 21,
-                    backgroundImage: post.photoUrl.trim().isNotEmpty
-                        ? NetworkImage(post.photoUrl)
-                        : null,
-                    child: post.photoUrl.trim().isEmpty
-                        ? const Icon(Icons.person)
-                        : null,
                   ),
 
                   const SizedBox(width: 9),
@@ -5264,6 +5258,7 @@ class _StoryChatPickerState extends State<_StoryChatPicker> {
 
                       return ListTile(
                         leading: _HeartAvatar(
+                          uid: person.uid,
                           photoUrl: person.photoUrl,
                           size: 44,
                         ),
@@ -5615,7 +5610,7 @@ class _ActivityUserTile extends StatelessWidget {
                       ).pushNamed('/profile', arguments: uid);
                     },
 
-              leading: _HeartAvatar(photoUrl: photoUrl, size: 43),
+              leading: _HeartAvatar(uid: uid, photoUrl: photoUrl, size: 43),
 
               title: Text(
                 displayName,

@@ -96,7 +96,7 @@ class _ChatCatalogueScreenState extends State<ChatCatalogueScreen> {
       ),
       child: Row(
         children: <Widget>[
-          NubifyChatAvatar(photoUrl: widget.sellerPhotoUrl, radius: 28),
+          NubifyChatAvatar(photoUrl: widget.sellerPhotoUrl, uid: widget.sellerId, radius: 28),
 
           const SizedBox(width: 12),
 

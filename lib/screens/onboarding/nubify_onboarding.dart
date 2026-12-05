@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/nubify_text.dart';
+import '../../services/auth/auth_method.dart';
 import '../../services/profile/profile_service.dart';
 import '../profile/user_connections_screen.dart';
 
@@ -23,6 +24,10 @@ import '../profile/user_connections_screen.dart';
 
 /// The developer's Nubify username (About the Developer).
 const String nubifyDeveloperUsername = 'digitaldoc';
+
+/// The developer's account (the super admin): found by
+/// this id, so it works whatever the @username is.
+const String nubifyDeveloperUid = 'kLMNyzE7q9eoatfHuZrXZ7sb7vb2';
 
 class NubifyOnboardingGate extends StatefulWidget {
   const NubifyOnboardingGate({super.key, required this.child});
@@ -81,6 +86,21 @@ class _NubifyOnboardingGateState extends State<NubifyOnboardingGate> {
       return widget.child;
     }
 
+    // A signup on this phone is still saving the profile:
+    // wait for it (however slow the phone), so the first
+    // steps always come up for the new account.
+    return ValueListenableBuilder<bool>(
+      valueListenable: AuthMethods.signupInProgress,
+      builder: (BuildContext context, bool signingUp, Widget? _) {
+        if (signingUp) {
+          return const _SettingUp(showMessage: true);
+        }
+        return _gate();
+      },
+    );
+  }
+
+  Widget _gate() {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _profile,
       builder: (context, snapshot) {
@@ -158,17 +178,13 @@ class _NubifyOnboardingFlowState extends State<NubifyOnboardingFlow> {
   late final Future<DeveloperProfile?> _developer = _loadDeveloper();
   bool _showFriends = false;
 
-  // The developer's account, found by @username. null when
-  // there is none yet, or when you are the developer.
+  // The developer's account (by its id). null when you are
+  // the developer, or it cannot be read.
   Future<DeveloperProfile?> _loadDeveloper() async {
     try {
       final FirebaseFirestore db = FirebaseFirestore.instance;
-      final DocumentSnapshot<Map<String, dynamic>> name = await db
-          .collection('usernames')
-          .doc(nubifyDeveloperUsername)
-          .get();
-      final String uid = (name.data()?['uid'] ?? '').toString();
-      if (uid.isEmpty || uid == widget.uid) {
+      const String uid = nubifyDeveloperUid;
+      if (uid == widget.uid) {
         return null;
       }
       final DocumentSnapshot<Map<String, dynamic>> user = await db

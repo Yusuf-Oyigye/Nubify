@@ -28,6 +28,7 @@ import 'tagged_people.dart';
 import '../common/translatable_text.dart';
 import '../links/universal_link_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../profile/person_picture.dart';
 
 //===================================================
 // POST CARD
@@ -2820,14 +2821,10 @@ class _PostCardState extends State<PostCard> {
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _openAuthorProfile,
-          child: CircleAvatar(
+          child: PersonCircle(
+            uid: widget.post.uid,
+            photoUrl: widget.post.photoUrl,
             radius: 24,
-            backgroundImage: widget.post.photoUrl.isNotEmpty
-                ? NetworkImage(widget.post.photoUrl)
-                : null,
-            child: widget.post.photoUrl.isEmpty
-                ? const Icon(Icons.person)
-                : null,
           ),
         ),
 
@@ -3520,14 +3517,10 @@ class _PostCardState extends State<PostCard> {
                         onTap: () {
                           _openProfile(referenced.uid);
                         },
-                        child: CircleAvatar(
+                        child: PersonCircle(
+                          uid: referenced.uid,
+                          photoUrl: referenced.photoUrl,
                           radius: 21,
-                          backgroundImage: referenced.photoUrl.trim().isNotEmpty
-                              ? NetworkImage(referenced.photoUrl)
-                              : null,
-                          child: referenced.photoUrl.trim().isEmpty
-                              ? const Icon(Icons.person, size: 20)
-                              : null,
                         ),
                       ),
 

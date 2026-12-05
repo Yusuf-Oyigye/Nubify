@@ -13,6 +13,7 @@ import '../huddles/huddle_launcher.dart';
 import '../games/game_table_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/profile/person_picture.dart';
 
 //===================================================
 // NOTIFICATIONS SCREEN
@@ -794,19 +795,17 @@ class _NotificationTile extends StatelessWidget {
                             clipBehavior: Clip.none,
 
                             children: <Widget>[
-                              CircleAvatar(
-                                radius: 25,
-
-                                backgroundColor: _blue.withValues(alpha: 0.16),
-
-                                backgroundImage: photoUrl.isNotEmpty
-                                    ? NetworkImage(photoUrl)
-                                    : null,
-
-                                child: photoUrl.isEmpty
-                                    ? const Icon(Icons.person_rounded)
-                                    : null,
-                              ),
+                              senderId.isEmpty
+                                  ? CircleAvatar(
+                                      radius: 25,
+                                      backgroundColor: _blue.withValues(alpha: 0.16),
+                                      child: const Icon(Icons.person_rounded),
+                                    )
+                                  : PersonCircle(
+                                      uid: senderId,
+                                      photoUrl: photoUrl,
+                                      radius: 25,
+                                    ),
 
                               Positioned(
                                 right: -4,
