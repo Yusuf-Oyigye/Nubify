@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/nubify_text.dart';
 import '../../widgets/menu/nubify_menu_components.dart';
+import '../../widgets/menu/faculty_avatar_guide.dart';
 
 //===================================================
 // VERIFICATION BADGES
@@ -13,6 +14,8 @@ import '../../widgets/menu/nubify_menu_components.dart';
 //   app's officials.
 // - Blue: the most active members, picked by the
 //   admins every month.
+// Then each faculty's avatar colour, with the male,
+// female and hijab avatars.
 //===================================================
 
 class VerificationBadgesScreen extends StatelessWidget {
@@ -111,6 +114,13 @@ class VerificationBadgesScreen extends StatelessWidget {
               "For Nubify's most active members. Every month, the Nubify admins pick the most active users on the app and give them the blue badge.",
             ),
           ),
+
+          const SizedBox(height: 28),
+
+          //=========================================
+          // PROFILE PICTURE COLOURS BY FACULTY
+          //=========================================
+          const FacultyAvatarGuide(),
         ],
       ),
     );

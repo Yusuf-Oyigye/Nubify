@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
 import '../common/nubify_reactions.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // REACTION SUMMARY + WHO REACTED
@@ -118,7 +119,7 @@ class FeedPeople {
   static String name(BuildContext context, Map<String, dynamic> data) {
     final String fullName = (data['fullName'] ?? '').toString().trim();
     if (fullName.isNotEmpty) {
-      return fullName;
+      return NubifyNames.display(fullName);
     }
     final String username = (data['username'] ?? '').toString().trim();
     return username.isNotEmpty ? username : context.tr('Nubify User');

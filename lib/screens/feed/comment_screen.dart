@@ -14,6 +14,7 @@ import '../../widgets/feed/post_card.dart';
 import '../../widgets/links/universal_link_text.dart';
 import '../../widgets/common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // COMMENTS SCREEN
@@ -893,7 +894,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
         : null;
 
     final String displayName = fullName.isNotEmpty
-        ? fullName
+        ? NubifyNames.display(fullName)
         : username.isNotEmpty
         ? username
         : context.tr('Nubify User');
@@ -983,14 +984,6 @@ class _CommentsScreenState extends State<CommentsScreen> {
                             ),
                           ),
 
-                          if (username.isNotEmpty)
-                            Text(
-                              '@$username',
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 12,
-                              ),
-                            ),
                         ],
                       ),
                     ),
@@ -2705,7 +2698,7 @@ class _RepliesSectionState extends State<_RepliesSection> {
         : null;
 
     final String displayName = fullName.isNotEmpty
-        ? fullName
+        ? NubifyNames.display(fullName)
         : username.isNotEmpty
         ? username
         : context.tr('Nubify User');
@@ -2840,16 +2833,6 @@ class _RepliesSectionState extends State<_RepliesSection> {
                                 ),
                               ),
 
-                              if (username.isNotEmpty)
-                                Text(
-                                  '@$username',
-
-                                  style: TextStyle(
-                                    color: Colors.grey.shade600,
-
-                                    fontSize: 11,
-                                  ),
-                                ),
                             ],
                           ),
                         ),

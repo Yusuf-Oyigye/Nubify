@@ -5,6 +5,7 @@ import '../../utils/profile/username_rules.dart';
 import '../../services/stories/story_service.dart';
 import '../../utils/common/nubify_time.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 class StoryViewersScreen
     extends StatelessWidget {
@@ -218,7 +219,7 @@ class StoryViewersScreen
                       fullName
                           .trim()
                           .isNotEmpty
-                          ? fullName
+                          ? NubifyNames.display(fullName)
                           : username
                           .trim()
                           .isNotEmpty

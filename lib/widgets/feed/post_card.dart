@@ -27,6 +27,7 @@ import 'reaction_summary.dart';
 import 'tagged_people.dart';
 import '../common/translatable_text.dart';
 import '../links/universal_link_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // POST CARD
@@ -2847,7 +2848,7 @@ class _PostCardState extends State<PostCard> {
                     Expanded(
                       child: Text(
                         widget.post.fullName.isNotEmpty
-                            ? widget.post.fullName
+                            ? NubifyNames.display(widget.post.fullName)
                             : UsernameRules.at(widget.post.username),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -3438,7 +3439,7 @@ class _PostCardState extends State<PostCard> {
 
   Widget _buildReferencedPostEmbed(Post referenced, {required int depth}) {
     final String displayName = referenced.fullName.trim().isNotEmpty
-        ? referenced.fullName.trim()
+        ? NubifyNames.display(referenced.fullName.trim())
         : referenced.username.trim().isNotEmpty
         ? referenced.username.trim()
         : context.tr('Nubify User');

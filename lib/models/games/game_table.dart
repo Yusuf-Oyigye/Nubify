@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // NUBIFY GAMES: A TABLE
@@ -273,7 +274,8 @@ class GameStats {
     return GameStats(
       game: (data['game'] ?? '').toString(),
       uid: (data['uid'] ?? '').toString(),
-      name: (data['name'] ?? '').toString(),
+      // Shown in the reader's letters (see NubifyNames).
+      name: NubifyNames.display((data['name'] ?? '').toString()),
       photoUrl: (data['photoUrl'] ?? '').toString(),
       played: number('played'),
       wins: number('wins'),

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'story_drawing.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // DATETIME BACKWARD COMPATIBILITY
@@ -42,9 +43,10 @@ class StoryPerson {
   // DISPLAY NAME
   //===================================================
 
+  /// The name to show, in the reader's letters.
   String get displayName {
     if (fullName.trim().isNotEmpty) {
-      return fullName.trim();
+      return NubifyNames.display(fullName.trim());
     }
 
     if (username.trim().isNotEmpty) {
@@ -434,9 +436,10 @@ class NubifyStory {
   // DISPLAY NAME
   //===================================================
 
+  /// The name to show, in the reader's letters.
   String get displayName {
     if (fullName.trim().isNotEmpty) {
-      return fullName.trim();
+      return NubifyNames.display(fullName.trim());
     }
 
     if (username.trim().isNotEmpty) {

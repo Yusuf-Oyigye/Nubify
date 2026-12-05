@@ -131,8 +131,10 @@ class ReactionBurst extends StatelessWidget {
 // LONG-PRESS PICKER
 //
 // A small bubble with the six reactions, just above the
-// like button (below it when there is no room). Returns the
-// one picked, or null when dismissed.
+// like button (below it when there is no room). Each
+// reaction flies out of the button along an arc into its
+// place, one after another. Returns the one picked, or null
+// when dismissed.
 //===================================================
 
 Future<NubifyReaction?> showReactionPicker(
@@ -221,9 +223,14 @@ class _ReactionPickerState extends State<_ReactionPicker>
       math.max(8.0, screen.width - width - 8),
     );
     final double above = widget.anchor.top - height - 10;
-    final double top = above >= safe.top + 8
-        ? above
-        : widget.anchor.bottom + 10;
+    final bool overButton = above >= safe.top + 8;
+    final double top = overButton ? above : widget.anchor.bottom + 10;
+
+    // Where each reaction starts its arc: the like button,
+    // measured from the reaction's own place in the bubble.
+    Offset fromButton(int index) =>
+        widget.anchor.center -
+        Offset(left + _padding + item * (index + 0.5), top + _padding + item / 2);
 
     return Stack(
       children: <Widget>[
@@ -244,7 +251,13 @@ class _ReactionPickerState extends State<_ReactionPicker>
                 builder: (BuildContext context, _) => Row(
                   children: <Widget>[
                     for (final NubifyReaction reaction in NubifyReaction.values)
-                      _option(reaction, item),
+                      _option(
+                        reaction,
+                        item,
+                        from: fromButton(reaction.index),
+                        // The arc bulges away from the button.
+                        lift: overButton ? -item * 1.4 : item * 1.4,
+                      ),
                   ],
                 ),
               ),
@@ -255,11 +268,25 @@ class _ReactionPickerState extends State<_ReactionPicker>
     );
   }
 
-  Widget _option(NubifyReaction reaction, double item) {
+  Widget _option(
+    NubifyReaction reaction,
+    double item, {
+    required Offset from,
+    required double lift,
+  }) {
     // Each one pops in a moment after the one before.
     final double start = reaction.index * 0.1;
     final double t = ((_pop.value - start) / 0.6).clamp(0.0, 1.0);
     final double pop = Curves.elasticOut.transform(t);
+
+    // ...travelling from the button along a curved path
+    // (a quadratic Bézier from [from] to its place).
+    final double travel = Curves.easeOutCubic.transform(
+      ((_pop.value - start) / 0.5).clamp(0.0, 1.0),
+    );
+    final double rest = 1 - travel;
+    final Offset bend = from / 2 + Offset(0, lift);
+    final Offset arc = from * (rest * rest) + bend * (2 * rest * travel);
     final bool selected = widget.current == reaction;
     final bool pressed = _pressed == reaction;
 
@@ -275,7 +302,9 @@ class _ReactionPickerState extends State<_ReactionPicker>
         child: SizedBox(
           width: item,
           height: item,
-          child: Center(
+          child: Transform.translate(
+            offset: arc,
+            child: Center(
             child: Transform.scale(
               scale:
                   pop *
@@ -302,6 +331,7 @@ class _ReactionPickerState extends State<_ReactionPicker>
                         style: const TextStyle(fontSize: 28, height: 1),
                       ),
               ),
+            ),
             ),
           ),
         ),

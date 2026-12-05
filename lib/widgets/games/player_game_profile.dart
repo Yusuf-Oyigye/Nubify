@@ -9,6 +9,7 @@ import '../../screens/profile/profile_screen.dart';
 import '../../services/games/game_catalog.dart';
 import '../../services/games/game_service.dart';
 import 'games_style.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // PLAYER GAME PROFILE
@@ -89,7 +90,7 @@ class _PlayerGameProfileState extends State<_PlayerGameProfile> {
         final String name = widget.name.isNotEmpty
             ? widget.name
             : fullName.isNotEmpty
-            ? fullName
+            ? NubifyNames.display(fullName)
             : username.isNotEmpty
             ? username
             : context.tr('Player');

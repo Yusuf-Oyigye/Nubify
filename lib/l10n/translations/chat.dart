@@ -273,6 +273,7 @@ const Map<String, Map<String, String>> chatTranslations =
         'You sent a game invite': 'أرسلت دعوة للعب',
         'Invited you to play': 'دعاك للعب',
         'Invited you to play pool': 'دعاك للعب البلياردو',
+        'offline': 'غير متصل',
       },
       'fr': <String, String>{
         'Unblock user?': 'Débloquer l’utilisateur ?',
@@ -544,6 +545,7 @@ const Map<String, Map<String, String>> chatTranslations =
         'You sent a game invite': 'Vous avez envoyé une invitation à jouer',
         'Invited you to play': 'Vous a invité à jouer',
         'Invited you to play pool': 'Vous a invité à jouer au billard',
+        'offline': 'hors ligne',
       },
       'ha': <String, String>{
         'Unblock user?': 'A cire toshewar mai amfani?',
@@ -815,6 +817,7 @@ const Map<String, Map<String, String>> chatTranslations =
         'You sent a game invite': 'Ka aika gayyatar wasa',
         'Invited you to play': 'Ya gayyace ka wasa',
         'Invited you to play pool': 'Ya gayyace ka wasan pool',
+        'offline': 'ba a kan layi',
       },
       'yo': <String, String>{
         'Unblock user?': 'Ṣí olùmúlò sílẹ̀?',
@@ -1086,6 +1089,7 @@ const Map<String, Map<String, String>> chatTranslations =
         'You sent a game invite': 'O fi ìpè eré ránṣẹ́',
         'Invited you to play': 'Pè ọ́ láti ṣeré',
         'Invited you to play pool': 'Pè ọ́ láti ṣeré pool',
+        'offline': 'kò sí lórí ìlà',
       },
       'hi': <String, String>{
         'Unblock user?': 'यूज़र को अनब्लॉक करें?',
@@ -1357,5 +1361,6 @@ const Map<String, Map<String, String>> chatTranslations =
         'You sent a game invite': 'आपने खेल का न्योता भेजा',
         'Invited you to play': 'आपको खेलने का न्योता दिया',
         'Invited you to play pool': 'आपको पूल खेलने का न्योता दिया',
+        'offline': 'ऑफ़लाइन',
       },
     };

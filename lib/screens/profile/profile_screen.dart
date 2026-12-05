@@ -32,6 +32,7 @@ import '../../widgets/profile/profile_cover.dart';
 import '../../widgets/profile/profile_market_tab.dart';
 import '../../widgets/profile/profile_vertical_feed.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // PROFILE SCREEN
@@ -1097,7 +1098,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     final String username = (data['username'] ?? '').toString().trim();
 
     return fullName.isNotEmpty
-        ? fullName
+        ? NubifyNames.display(fullName)
         : username.isNotEmpty
         ? username
         : context.tr('Nubify User');

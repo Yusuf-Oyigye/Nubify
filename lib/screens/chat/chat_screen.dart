@@ -26,6 +26,7 @@ import 'calls/new_call_screen.dart';
 import '../../widgets/common/full_photo_viewer.dart';
 import '../../widgets/chat/nubify_chat_style.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===============================
 // CHAT LIST PREVIEW
@@ -1204,7 +1205,7 @@ class _DirectConversationTile extends StatelessWidget {
                 stories: stories,
               ),
               title: SearchHighlightText(
-                text: name,
+                text: NubifyNames.display(name),
 
                 query: search,
 

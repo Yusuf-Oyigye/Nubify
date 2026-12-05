@@ -25,6 +25,7 @@ import '../feed/tagged_people.dart';
 import '../common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
 import '../../screens/common/report_screen.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // NUBUZZ CARD
@@ -1912,7 +1913,7 @@ class _NubuzzCardState extends State<NubuzzCard>
 
   Widget _buildUserInfo() {
     final String displayName = widget.video.fullName.trim().isNotEmpty
-        ? widget.video.fullName.trim()
+        ? NubifyNames.display(widget.video.fullName.trim())
         : widget.video.username;
 
     return Column(

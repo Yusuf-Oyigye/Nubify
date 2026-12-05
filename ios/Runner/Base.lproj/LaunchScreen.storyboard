@@ -6,8 +6,8 @@
     </dependencies>
     <scenes>
         <!--View Controller-->
-        <!-- Plain splash sand (#F4ECDF) with no image, so the phone's own
-             start screen blends straight into the animated Nubify splash. -->
+        <!-- Splash sand (#F4ECDF) with the Nubify logo in the middle, then
+             the animated Nubify splash. -->
         <scene sceneID="EHf-IW-A2E">
             <objects>
                 <viewController id="01J-lp-oVM" sceneMemberID="viewController">
@@ -17,6 +17,16 @@
                     </layoutGuides>
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleAspectFit" image="LaunchImage" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4">
+                            </imageView>
+                        </subviews>
+                        <constraints>
+                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="1a2-6s-vTC"/>
+                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="4X2-HB-R7a"/>
+                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="width" constant="140" id="Wd1-Lg-Wd8"/>
+                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="height" constant="140" id="Ht1-Lg-Ht8"/>
+                        </constraints>
                         <color key="backgroundColor" red="0.95686274509803926" green="0.92549019607843142" blue="0.87450980392156863" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                     </view>
                 </viewController>
@@ -25,4 +35,7 @@
             <point key="canvasLocation" x="53" y="375"/>
         </scene>
     </scenes>
+    <resources>
+        <image name="LaunchImage" width="150" height="150"/>
+    </resources>
 </document>

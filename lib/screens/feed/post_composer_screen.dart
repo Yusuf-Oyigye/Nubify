@@ -8,6 +8,7 @@ import '../../l10n/nubify_text.dart';
 import '../../models/feed/post.dart';
 import '../../utils/common/nubify_time.dart';
 import '../../utils/profile/username_rules.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // POST COMPOSER
@@ -439,7 +440,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
         final String username = (me['username'] ?? '').toString().trim();
         final String photo = (me['photoUrl'] ?? user?.photoURL ?? '').toString();
         final String name = fullName.isNotEmpty
-            ? fullName
+            ? NubifyNames.display(fullName)
             : username.isNotEmpty
             ? UsernameRules.at(username)
             : (user?.displayName ?? '');

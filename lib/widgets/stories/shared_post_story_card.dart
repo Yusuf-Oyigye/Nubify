@@ -6,6 +6,7 @@ import '../../models/feed/post.dart';
 import '../../utils/common/nubify_time.dart';
 import '../feed/post_media_carousel.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //=================================
 // SHARED POST STORY CARD
@@ -144,7 +145,7 @@ class SharedPostStoryCard extends StatelessWidget {
     }
 
     final String displayName = current.fullName.trim().isNotEmpty
-        ? current.fullName.trim()
+        ? NubifyNames.display(current.fullName.trim())
         : current.username.trim().isNotEmpty
         ? current.username.trim()
         : context.tr('Nubify User');

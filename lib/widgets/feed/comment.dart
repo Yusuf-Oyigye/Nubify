@@ -3,6 +3,7 @@ import 'package:nubify/widgets/links/universal_link_text.dart';
 import '../../utils/profile/username_rules.dart';
 import '../../l10n/nubify_text.dart';
 import '../../widgets/common/translatable_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 class CommentWidget extends StatelessWidget {
   final String username;
@@ -76,7 +77,7 @@ class CommentWidget extends StatelessWidget {
                     Flexible(
                       child: Text(
                         fullName.isNotEmpty
-                            ? fullName
+                            ? NubifyNames.display(fullName)
                             : UsernameRules.at(username),
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
@@ -86,19 +87,6 @@ class CommentWidget extends StatelessWidget {
                       ),
                     ),
 
-                    const SizedBox(width: 5),
-
-                    Flexible(
-                      child: Text(
-                        '@$username',
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
                   ],
                 ),
 
@@ -313,7 +301,7 @@ class ReplyWidget extends StatelessWidget {
                       Flexible(
                         child: Text(
                           fullName.isNotEmpty
-                              ? fullName
+                              ? NubifyNames.display(fullName)
                               : UsernameRules.at(username),
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
@@ -324,20 +312,6 @@ class ReplyWidget extends StatelessWidget {
                         ),
                       ),
 
-                      const SizedBox(width: 5),
-
-                      Flexible(
-                        child: Text(
-                          '@$username',
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          overflow:
-                          TextOverflow.ellipsis,
-                        ),
-                      ),
                     ],
                   ),
 

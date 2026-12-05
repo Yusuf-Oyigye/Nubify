@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/profile/profile_service.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===============================
 // BLOCKED USERS SCREEN
@@ -296,7 +297,7 @@ class BlockedUsersScreen
                   fullName
                       .trim()
                       .isNotEmpty
-                      ? fullName
+                      ? NubifyNames.display(fullName)
                       : username
                       .trim()
                       .isNotEmpty

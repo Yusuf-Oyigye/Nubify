@@ -6,6 +6,7 @@ import '../../../utils/profile/username_rules.dart';
 import '../../../models/chat/chat_group.dart';
 import '../../../services/chat/group_chat_service.dart';
 import '../../../l10n/nubify_text.dart';
+import '../../../utils/profile/name_transliteration.dart';
 
 //===============================
 // ADD GROUP MEMBERS SCREEN
@@ -479,7 +480,7 @@ class _AddGroupMembersScreenState
                           title:
                           Text(
                             fullName.trim().isNotEmpty
-                                ? fullName
+                                ? NubifyNames.display(fullName)
                                 : UsernameRules.at(username),
                             style:
                             const TextStyle(

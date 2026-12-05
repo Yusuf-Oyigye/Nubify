@@ -14,6 +14,7 @@ import 'huddle_ended_screen.dart';
 import 'huddle_invite_sheet.dart';
 import 'huddle_people_sheet.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // NUB HUDDLES — LIVE ROOM
@@ -1080,7 +1081,7 @@ class _SpeakerTile extends StatelessWidget {
       child: Column(
         children: [
           HuddleAvatar(
-            name: person.name,
+            name: NubifyNames.display(person.name),
             photoUrl: person.photoUrl,
             size: (width - 18).clamp(40, 76),
             speaking: speaking,
@@ -1118,7 +1119,7 @@ class _ListenerTile extends StatelessWidget {
       child: Column(
         children: [
           HuddleAvatar(
-            name: person.name,
+            name: NubifyNames.display(person.name),
             photoUrl: person.photoUrl,
             size: (width - 16).clamp(30, 52),
             handRaised: person.handRaised,

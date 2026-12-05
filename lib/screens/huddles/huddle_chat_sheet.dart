@@ -4,6 +4,7 @@ import '../../models/huddles/huddle.dart';
 import '../../services/huddles/huddle_service.dart';
 import '../../widgets/huddles/huddle_ui.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // NUB HUDDLES — LIVE CHAT
@@ -301,7 +302,7 @@ class _Bubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             HuddleAvatar(
-              name: message.name,
+              name: NubifyNames.display(message.name),
               photoUrl: message.photoUrl,
               size: 28,
             ),

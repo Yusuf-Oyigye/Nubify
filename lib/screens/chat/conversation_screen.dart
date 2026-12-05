@@ -37,6 +37,7 @@ import '../../widgets/chat/nubify_chat_style.dart';
 import '../../widgets/chat/chat_story_avatar.dart';
 import '../../services/notifications/push_notifications.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===============================
 // IS ONLINE
@@ -1312,9 +1313,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
         if (!allowed) {
           return Text(
-            widget.otherUsername.trim().isNotEmpty
-                ? '@${widget.otherUsername}'
-                : context.tr('Nubify'),
+            context.tr('Nubify'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: palette.muted, fontSize: 11),
@@ -1416,9 +1415,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                 }
 
                                 return Text(
-                                  widget.otherUsername.trim().isNotEmpty
-                                      ? '@${widget.otherUsername}'
-                                      : 'offline',
+                                  context.tr('offline'),
                                   style: TextStyle(
                                     color: palette.muted,
                                     fontSize: 11,
@@ -1518,7 +1515,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      widget.otherName,
+                      NubifyNames.display(widget.otherName),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

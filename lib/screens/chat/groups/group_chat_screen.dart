@@ -24,6 +24,7 @@ import '../../../widgets/links/universal_link_composer_preview.dart';
 import '../../../widgets/chat/nubify_chat_style.dart';
 import '../../../services/notifications/push_notifications.dart';
 import '../../../l10n/nubify_text.dart';
+import '../../../utils/profile/name_transliteration.dart';
 
 //===============================
 // GROUP CHAT SCREEN
@@ -1077,7 +1078,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
             final String photoUrl = (user['photoUrl'] ?? '').toString();
 
             final String displayName = fullName.trim().isNotEmpty
-                ? fullName
+                ? NubifyNames.display(fullName)
                 : username.trim().isNotEmpty
                 ? username
                 : mine

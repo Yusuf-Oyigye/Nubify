@@ -7,6 +7,7 @@ import '../../services/links/link_preview_service.dart';
 import '../../services/links/nubify_link_router.dart';
 
 import '../../utils/feed/mentions.dart';
+import '../../utils/profile/name_transliteration.dart';
 import '../../utils/links/link_detector.dart';
 
 import 'universal_link_preview_card.dart';
@@ -203,9 +204,17 @@ class _UniversalLinkTextState extends State<UniversalLinkText> {
 
       _recognizers.add(recognizer);
 
+      // Shown as the person's full name once it is known.
+      final String? fullName = Mentions.cachedName(name);
+      if (fullName == null) {
+        _loadMentionName(name);
+      }
+
       result.add(
         TextSpan(
-          text: text.substring(match.start, end),
+          text: fullName != null && fullName.isNotEmpty
+              ? NubifyNames.display(fullName)
+              : text.substring(match.start, end),
           recognizer: recognizer,
           style: TextStyle(
             color: widget.mentionColor,
@@ -220,6 +229,15 @@ class _UniversalLinkTextState extends State<UniversalLinkText> {
     if (start < text.length) {
       result.add(TextSpan(text: text.substring(start)));
     }
+  }
+
+  final Set<String> _mentionsAsked = <String>{};
+
+  void _loadMentionName(String username) {
+    if (!_mentionsAsked.add(username.toLowerCase())) return;
+    Mentions.loadName(username).then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _openMention(String username) async {

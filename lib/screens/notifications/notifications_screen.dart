@@ -12,6 +12,7 @@ import '../stories/story_viewer_screen.dart';
 import '../huddles/huddle_launcher.dart';
 import '../games/game_table_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // NOTIFICATIONS SCREEN
@@ -735,7 +736,7 @@ class _NotificationTile extends StatelessWidget {
                 .trim();
 
             final String displayName = fullName.isNotEmpty
-                ? fullName
+                ? NubifyNames.display(fullName)
                 : username.isNotEmpty
                 ? username
                 : context.tr('Someone');

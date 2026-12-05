@@ -67,6 +67,42 @@ abstract final class Mentions {
   }
 
   //===================================================
+  // THE NAME TO SHOW FOR @USERNAME
+  //
+  // Mentions are saved as @username but shown as the
+  // person's full name.
+  //===================================================
+
+  static final Map<String, String> _names = <String, String>{};
+  static final Map<String, Future<void>> _loading = <String, Future<void>>{};
+
+  /// The full name for [username] once it is known ('' when
+  /// the person has none or does not exist), else null.
+  static String? cachedName(String username) => _names[username.toLowerCase()];
+
+  /// Looks up the full name for [username] (once).
+  static Future<void> loadName(String username) {
+    final String key = username.trim().toLowerCase();
+    if (key.isEmpty || _names.containsKey(key)) return Future<void>.value();
+    return _loading.putIfAbsent(key, () async {
+      try {
+        final String? uid = await uidFor(key);
+        String name = '';
+        if (uid != null) {
+          final DocumentSnapshot<Map<String, dynamic>> user =
+              await FirebaseFirestore.instance.collection('users').doc(uid).get();
+          name = (user.data()?['fullName'] ?? '').toString().trim();
+        }
+        _names[key] = name;
+      } catch (error) {
+        debugPrint('Mention name: $error');
+      } finally {
+        _loading.remove(key);
+      }
+    });
+  }
+
+  //===================================================
   // WHO IS @USERNAME?
   //===================================================
 

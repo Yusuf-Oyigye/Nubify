@@ -8,6 +8,7 @@ import '../../screens/stories/story_viewer_screen.dart';
 import '../../services/stories/story_service.dart';
 import '../../l10n/nubify_text.dart';
 import 'heart_story_avatar.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // STORY TRAY
@@ -719,7 +720,7 @@ class _StoryTrayState extends State<StoryTray> {
             // Full name (the @username only when there is no name).
             Text(
               group.owner.fullName.trim().isNotEmpty
-                  ? group.owner.fullName.trim()
+                  ? NubifyNames.display(group.owner.fullName.trim())
                   : UsernameRules.at(group.owner.username),
               maxLines:
               1,

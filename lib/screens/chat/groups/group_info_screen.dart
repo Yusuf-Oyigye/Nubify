@@ -16,6 +16,7 @@ import '../../../services/chat/chat_media_service.dart';
 import '../../../widgets/common/full_photo_viewer.dart';
 import 'group_join_requests_screen.dart';
 import '../../../l10n/nubify_text.dart';
+import '../../../utils/profile/name_transliteration.dart';
 
 //===============================
 // GROUP INFO SCREEN
@@ -878,7 +879,7 @@ class _GroupInfoScreenState
 
         final String name =
         fullName.trim().isNotEmpty
-            ? fullName
+            ? NubifyNames.display(fullName)
             : username.trim().isNotEmpty
             ? username
             : context.tr('Nubify user');

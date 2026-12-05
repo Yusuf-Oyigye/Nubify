@@ -8,6 +8,7 @@ import '../../utils/profile/username_rules.dart';
 import '../../services/profile/profile_service.dart';
 import 'profile_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // FOLLOWERS / FOLLOWING
@@ -848,7 +849,7 @@ class _ConnectionUser {
     return _ConnectionUser(
       uid: snapshot.id,
       displayName: fullName.isNotEmpty
-          ? fullName
+          ? NubifyNames.display(fullName)
           : username.isNotEmpty
           ? username
           : NubifyText.tr('Nubify user'),

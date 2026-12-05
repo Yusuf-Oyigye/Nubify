@@ -7,6 +7,7 @@ import '../../services/feed/repost_service.dart';
 import '../../utils/common/nubify_time.dart';
 import '../../widgets/feed/post_card.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // POST ENGAGEMENTS SCREEN
@@ -492,7 +493,7 @@ class _RepostedByTile extends StatelessWidget {
           Flexible(
             child: Text(
               fullName.isNotEmpty
-                  ? fullName
+                  ? NubifyNames.display(fullName)
                   : username.isNotEmpty
                   ? UsernameRules.at(username)
                   : context.tr('Nubify User'),

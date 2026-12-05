@@ -289,7 +289,7 @@ class StoryTagChip extends StatelessWidget {
         ),
       ),
       child: Text(
-        '@${person.username}',
+        person.displayName,
         style: TextStyle(
           color: lightBackground ? const Color(0xFF111827) : Colors.white,
           fontWeight: FontWeight.w700,

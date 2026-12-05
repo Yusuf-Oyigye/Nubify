@@ -30,6 +30,11 @@ class GameService {
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
 
+  // The name as the person wrote it (not as shown to this
+  // reader), for saving.
+  static String _savedName(StoryPerson p) =>
+      p.fullName.trim().isNotEmpty ? p.fullName.trim() : p.username.trim();
+
   /// Each shot must be taken within this time.
   static const Duration turnTime = Duration(seconds: 60);
 
@@ -211,7 +216,7 @@ class GameService {
       'status': GameStatus.waiting,
       'names': <String, String>{
         uid: me['name'] ?? '',
-        for (final StoryPerson p in people) p.uid: p.displayName,
+        for (final StoryPerson p in people) p.uid: _savedName(p),
       },
       'photos': <String, String>{
         uid: me['photo'] ?? '',
@@ -253,7 +258,7 @@ class GameService {
       'invited': FieldValue.arrayUnion(ids),
       'declined': FieldValue.arrayRemove(ids),
       'memberIds': FieldValue.arrayUnion(ids),
-      for (final StoryPerson p in fresh) 'names.${p.uid}': p.displayName,
+      for (final StoryPerson p in fresh) 'names.${p.uid}': _savedName(p),
       for (final StoryPerson p in fresh) 'photos.${p.uid}': p.photoUrl,
       'updatedAt': FieldValue.serverTimestamp(),
     });

@@ -9,6 +9,7 @@ import '../../services/chat/chat_sevice.dart';
 import '../../services/chat/chat_share_service.dart';
 import '../../services/chat/group_chat_service.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // CHAT FORWARD / SHARE SCREEN
@@ -401,7 +402,7 @@ class _ChatForwardScreenState extends State<ChatForwardScreen> {
                 final String photoUrl = (data['photoUrl'] ?? '').toString();
 
                 final String name = fullName.trim().isNotEmpty
-                    ? fullName
+                    ? NubifyNames.display(fullName)
                     : username.trim().isNotEmpty
                     ? username
                     : context.tr('Nubify user');

@@ -5,6 +5,7 @@ import '../../services/huddles/huddle_service.dart';
 import '../../widgets/huddles/huddle_ui.dart';
 import '../../widgets/profile/report_user_dialog.dart';
 import '../../l10n/nubify_text.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // NUB HUDDLES — PEOPLE PANEL
@@ -168,7 +169,7 @@ class _RequestRow extends StatelessWidget {
       child: Row(
         children: [
           HuddleAvatar(
-            name: person.name,
+            name: NubifyNames.display(person.name),
             photoUrl: person.photoUrl,
             size: 38,
             handRaised: true,
@@ -274,7 +275,7 @@ class _PersonRow extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: HuddleAvatar(
-        name: person.name,
+        name: NubifyNames.display(person.name),
         photoUrl: person.photoUrl,
         size: 38,
         handRaised: person.handRaised,

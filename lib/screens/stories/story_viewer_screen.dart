@@ -25,6 +25,7 @@ import '../../utils/links/link_detector.dart';
 import '../../widgets/common/nubify_reactions.dart';
 import '../../l10n/nubify_text.dart';
 import '../common/report_screen.dart';
+import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // STORY VIEWER SCREEN
@@ -1911,7 +1912,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   Widget _buildHeader(NubifyStory story) {
     final String displayName = story.fullName.trim().isNotEmpty
-        ? story.fullName.trim()
+        ? NubifyNames.display(story.fullName.trim())
         : story.username.trim();
 
     return Padding(
@@ -1971,16 +1972,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     ],
                   ),
 
-                  if (story.username.trim().isNotEmpty)
-                    Text(
-                      '@${story.username.trim()}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white60,
-                        fontSize: 11,
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -4755,7 +4746,7 @@ class _SharedPostStory extends StatelessWidget {
   // ignore: unused_element
   Widget _sharedPostContent(BuildContext context, Post post) {
     final String displayName = post.fullName.trim().isNotEmpty
-        ? post.fullName.trim()
+        ? NubifyNames.display(post.fullName.trim())
         : post.username.trim().isNotEmpty
         ? post.username.trim()
         : context.tr('Nubify User');
@@ -5501,7 +5492,7 @@ class _ActivityUserTile extends StatelessWidget {
             final String photoUrl = (data?['photoUrl'] ?? '').toString();
 
             final String displayName = fullName.isNotEmpty
-                ? fullName
+                ? NubifyNames.display(fullName)
                 : username.isNotEmpty
                 ? username
                 : context.tr('Nubify User');
