@@ -20,6 +20,7 @@ import '../huddles/huddles_screen.dart';
 import '../games/games_hub_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../../services/notifications/push_notifications.dart';
+import '../map/nub_map_screen.dart';
 
 //===================================================
 // NUBIFY — PREMIUM MENU SCREEN
@@ -910,7 +911,7 @@ class _MenuScreenState extends State<MenuScreen> {
         'NUB Map',
         Symbols.location_on_rounded,
         NubifyPalette.red,
-        () => _unavailable('Live 3D Map'),
+            () => _push(const NubMapScreen()),
       ),
 
       _MenuItem(

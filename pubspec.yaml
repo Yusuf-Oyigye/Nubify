@@ -101,6 +101,9 @@ dependencies:
   material_symbols_icons: ^4.2960.0
   google_mlkit_translation: ^1.0.3
   google_mlkit_language_id: ^1.0.3
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  geolocator: ^14.0.1
 
 
 

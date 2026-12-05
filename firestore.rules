@@ -2612,6 +2612,12 @@ match /calls/{callId} {
       allow read: if isSignedIn();
       allow write: if false;
     }
+        // NUB MAP: everyone signed in can see places; only you can add, edit or delete them.
+        match /campusPlaces/{placeId} {
+          allow read: if isSignedIn();
+          allow create, update, delete: if isSignedIn() &&
+              request.auth.uid == 'kLMNyzE7q9eoatfHuZrXZ7sb7vb2';
+        }
 
     //===================================================
     // STORIES
