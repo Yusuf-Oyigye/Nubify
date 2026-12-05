@@ -206,6 +206,8 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Add highlight': 'إضافة قصة مميزة',
         'Tag colour': 'لون الإشارة',
         'Standard': 'عادي',
+        'Share to my Story': 'المشاركة في قصتي',
+        'Shared from {name}': 'مشاركة من {name}',
       },
       'fr': <String, String>{
         'Delete the current {mode} first before choosing {mode2}.': 'Supprimez d’abord le {mode} actuel avant de choisir {mode2}.',
@@ -410,6 +412,8 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Add highlight': 'Ajouter à la une',
         'Tag colour': 'Couleur de l’identification',
         'Standard': 'Standard',
+        'Share to my Story': 'Partager dans ma story',
+        'Shared from {name}': 'Partagé depuis {name}',
       },
       'ha': <String, String>{
         'Delete the current {mode} first before choosing {mode2}.': 'Goge {mode} na yanzu kafin ka zaɓi {mode2}.',
@@ -614,6 +618,8 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Add highlight': 'Ƙara fitattu',
         'Tag colour': 'Launin alama',
         'Standard': 'Na yau da kullum',
+        'Share to my Story': 'Raba zuwa Labarina',
+        'Shared from {name}': 'An raba daga {name}',
       },
       'yo': <String, String>{
         'Delete the current {mode} first before choosing {mode2}.': 'Kọ́kọ́ pa {mode} lọ́wọ́lọ́wọ́ rẹ́ kí o tó yan {mode2}.',
@@ -818,6 +824,8 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Add highlight': 'Fi àyànfẹ́ kún',
         'Tag colour': 'Àwọ̀ àmì',
         'Standard': 'Déédé',
+        'Share to my Story': 'Pín sí Ìtàn mi',
+        'Shared from {name}': 'Pín láti ọ̀dọ̀ {name}',
       },
       'hi': <String, String>{
         'Delete the current {mode} first before choosing {mode2}.': '{mode2} चुनने से पहले मौजूदा {mode} हटाएँ।',
@@ -1022,5 +1030,7 @@ const Map<String, Map<String, String>> storiesTranslations =
         'Add highlight': 'हाइलाइट जोड़ें',
         'Tag colour': 'टैग का रंग',
         'Standard': 'सामान्य',
+        'Share to my Story': 'मेरी स्टोरी पर शेयर करें',
+        'Shared from {name}': '{name} से शेयर की गई',
       },
     };

@@ -579,6 +579,15 @@ class ProfileService {
       update['photoUrl'] = photoUrl;
 
       update['avatarPhoto'] = newPhoto != null && newPhotoIsAvatar;
+
+      if (newPhoto != null && newPhotoIsAvatar) {
+        // The edit screen draws the neutral avatar when no
+        // style is passed.
+        update['avatarKey'] = NubifyAvatarColors.keyFor(
+          avatarStyle ?? NubifyAvatarStyle.neutral,
+          cleanFaculty,
+        );
+      }
     }
 
     if (avatarStyle != null && NubifyAvatarStyle.isValid(avatarStyle)) {
@@ -680,8 +689,12 @@ class ProfileService {
   //
   // Anyone without a profile picture gets their faculty
   // avatar (male, female, hijab or neutral) saved as their
-  // photo, so it shows everywhere in the app. Runs when the
-  // app opens; does nothing when a picture already exists.
+  // photo, so it shows everywhere in the app. A saved
+  // avatar that no longer matches the profile (another
+  // faculty, avatar or colour) is drawn again and put on
+  // their posts and stories too, so the feed, profile,
+  // stories and chats all show the same one. Runs when the
+  // app opens; never touches a photo of their own.
   //===================================================
 
   Future<void> ensureAvatarPhoto() async {
@@ -699,15 +712,27 @@ class ProfileService {
       final Map<String, dynamic> data =
           (await userRef.get()).data() ?? <String, dynamic>{};
 
-      if (data.isEmpty || (data['photoUrl'] ?? '').toString().trim().isNotEmpty) {
+      if (data.isEmpty) {
         return;
       }
 
+      final String currentUrl = (data['photoUrl'] ?? '').toString().trim();
+
       final String style = NubifyAvatarStyle.fromProfile(data);
+
+      final String faculty = (data['faculty'] ?? '').toString();
+
+      final String key = NubifyAvatarColors.keyFor(style, faculty);
+
+      // Their own photo, or the right avatar already.
+      if (currentUrl.isNotEmpty &&
+          (data['avatarPhoto'] != true || data['avatarKey'] == key)) {
+        return;
+      }
 
       final Uint8List picture = await NubifyAvatarPainter.renderPng(
         style: style,
-        color: NubifyAvatarColors.forFaculty((data['faculty'] ?? '').toString()),
+        color: NubifyAvatarColors.forFaculty(faculty),
       );
 
       final String photoUrl = await StorageMethods().uploadImageToStorage(
@@ -720,6 +745,7 @@ class ProfileService {
         'photoUrl': photoUrl,
         'avatarPhoto': true,
         'avatarStyle': style,
+        'avatarKey': key,
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
@@ -755,13 +781,15 @@ class ProfileService {
 
     final bool useDefault = photo == null;
 
+    final String style = NubifyAvatarStyle.fromProfile(data);
+
+    final String faculty = (data['faculty'] ?? '').toString();
+
     final Uint8List picture =
         photo ??
         await NubifyAvatarPainter.renderPng(
-          style: NubifyAvatarStyle.fromProfile(data),
-          color: NubifyAvatarColors.forFaculty(
-            (data['faculty'] ?? '').toString(),
-          ),
+          style: style,
+          color: NubifyAvatarColors.forFaculty(faculty),
         );
 
     final String photoUrl = await StorageMethods().uploadImageToStorage(
@@ -773,6 +801,7 @@ class ProfileService {
     await userRef.update(<String, dynamic>{
       'photoUrl': photoUrl,
       'avatarPhoto': useDefault,
+      if (useDefault) 'avatarKey': NubifyAvatarColors.keyFor(style, faculty),
       'updatedAt': FieldValue.serverTimestamp(),
     });
 

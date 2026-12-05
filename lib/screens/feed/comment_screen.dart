@@ -1001,6 +1001,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
                           text: shown,
                           compactPreview: true,
                           style: const TextStyle(fontSize: 15),
+                          // Long comments: tap to read more, tap again for less.
+                          collapsedMaxLines: 6,
                         ),
                       ),
 
@@ -2867,6 +2869,8 @@ class _RepliesSectionState extends State<_RepliesSection> {
                               text: shown,
                               compactPreview: true,
                               style: const TextStyle(fontSize: 14),
+                              // Long comments: tap to read more, tap again for less.
+                              collapsedMaxLines: 6,
                             ),
                           ),
                         //===================================================

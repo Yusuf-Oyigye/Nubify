@@ -217,8 +217,18 @@ class _ReactionPickerState extends State<_ReactionPicker>
 
   @override
   Widget build(BuildContext context) {
-    final Size screen = MediaQuery.sizeOf(context);
-    final EdgeInsets safe = MediaQuery.paddingOf(context);
+    // The phone's own screen and system bars (status bar on
+    // top, navigation buttons at the bottom), read from the
+    // window itself so no screen in between can hide them.
+    final MediaQueryData window = MediaQueryData.fromView(View.of(context));
+    final Size screen = window.size;
+    final EdgeInsets safe = EdgeInsets.only(
+      top: math.max(window.padding.top, window.viewPadding.top),
+      bottom: math.max(
+        math.max(window.padding.bottom, window.viewPadding.bottom),
+        window.systemGestureInsets.bottom,
+      ),
+    );
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final int count = NubifyReaction.values.length;
 
@@ -263,7 +273,9 @@ class _ReactionPickerState extends State<_ReactionPicker>
       minY = math.min(minY, p.dy);
       maxY = math.max(maxY, p.dy);
     }
-    final double edge = band / 2 + 8;
+    // Room around the band, so no reaction ever sits under
+    // the navigation buttons or the status bar.
+    final double edge = band / 2 + 12;
     double dx = 0;
     if (minX - edge < 0) dx = edge - minX;
     if (maxX + edge > screen.width) dx = screen.width - edge - maxX;

@@ -26,6 +26,7 @@ import '../../widgets/common/nubify_reactions.dart';
 import '../../l10n/nubify_text.dart';
 import '../common/report_screen.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../utils/feed/mentions.dart';
 
 //===================================================
 // STORY VIEWER SCREEN
@@ -1072,6 +1073,30 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
               ),
 
               //===================================================
+              // SHARE TO MY STORY (someone else's story)
+              //===================================================
+              if (!_isOwner && StoryService.canReshare(story))
+                ListTile(
+                  leading: const Icon(
+                    Icons.add_circle_outline_rounded,
+
+                    color: _nubifyBlue,
+                  ),
+
+                  title: Text(
+                    context.tr('Share to my Story'),
+
+                    style: const TextStyle(color: Colors.white),
+                  ),
+
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+
+                    _reshareStory(story);
+                  },
+                ),
+
+              //===================================================
               // SEND TO CHAT
               //===================================================
               ListTile(
@@ -1124,7 +1149,6 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   // RESHARE
   //===================================================
 
-  // ignore: unused_element
   Future<void> _reshareStory(NubifyStory story) async {
     try {
       await _storyService.reshareStory(story);
@@ -1972,6 +1996,19 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     ],
                   ),
 
+                  // A reshared story: whose story it was (tap
+                  // to open their profile).
+                  if (story.sourceOwnerId.trim().isNotEmpty &&
+                      story.sourceOwnerId != story.uid)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        _openStoryOwnerProfile(
+                          story.copyWith(uid: story.sourceOwnerId),
+                        );
+                      },
+                      child: _SharedFromLine(username: story.sourceUsername),
+                    ),
                 ],
               ),
             ),
@@ -4352,7 +4389,79 @@ class _StoryPollViewState extends State<_StoryPollView> {
 }
 
 //===================================================
-// RESHARED STORY
+// "SHARED FROM ..." UNDER THE NAME ON A RESHARE
+//===================================================
+
+class _SharedFromLine extends StatefulWidget {
+  const _SharedFromLine({required this.username});
+
+  final String username;
+
+  @override
+  State<_SharedFromLine> createState() => _SharedFromLineState();
+}
+
+class _SharedFromLineState extends State<_SharedFromLine> {
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_SharedFromLine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.username != widget.username) {
+      _load();
+    }
+  }
+
+  void _load() {
+    if (Mentions.cachedName(widget.username) != null) {
+      return;
+    }
+    Mentions.loadName(widget.username).then((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String fullName = (Mentions.cachedName(widget.username) ?? '').trim();
+    final String name = fullName.isNotEmpty
+        ? NubifyNames.display(fullName)
+        : (widget.username.trim().isEmpty ? '' : '@${widget.username.trim()}');
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.repeat_rounded, color: Color(0xFF29B6F6), size: 13),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              name.isEmpty
+                  ? context.tr('Shared Story')
+                  : context.tr('Shared from {name}', <String, Object>{'name': name}),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFF29B6F6),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+//===================================================
+// RESHARED STORY (older reshares: a card)
 //===================================================
 
 class _StoryReshare extends StatefulWidget {

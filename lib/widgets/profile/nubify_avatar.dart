@@ -88,6 +88,16 @@ abstract final class NubifyAvatarColors {
 
     return byFacultyId[match.id] ?? match.color;
   }
+
+  /// Names the avatar picture for this style and faculty.
+  /// Saved with the picture as `avatarKey`: when it no
+  /// longer matches the profile (a new faculty, avatar or
+  /// colour) the picture is drawn again, so the same avatar
+  /// shows everywhere in the app.
+  static String keyFor(String style, String? faculty) {
+    final String colour = forFaculty(faculty).toARGB32().toRadixString(16);
+    return 'v2-$style-$colour';
+  }
 }
 
 //===================================================
@@ -99,6 +109,7 @@ class NubifyAvatarPainter extends CustomPainter {
     required this.style,
     required this.color,
     this.square = false,
+    this.fill = false,
   });
 
   /// One of [NubifyAvatarStyle].
@@ -108,6 +119,10 @@ class NubifyAvatarPainter extends CustomPainter {
   /// A rounded square (the profile screen) instead of a
   /// circle.
   final bool square;
+
+  /// Fills the whole square, uncut (the saved picture:
+  /// each screen cuts it to its own shape).
+  final bool fill;
 
   Color _shade(double amount) =>
       Color.lerp(color, Colors.black, amount) ?? color;
@@ -126,11 +141,13 @@ class NubifyAvatarPainter extends CustomPainter {
     final bool male = style == NubifyAvatarStyle.male;
 
     canvas.save();
-    canvas.clipPath(
-      square
-          ? (Path()..addRRect(RRect.fromRectAndRadius(box, Radius.circular(s * 0.28))))
-          : (Path()..addOval(box)),
-    );
+    if (!fill) {
+      canvas.clipPath(
+        square
+            ? (Path()..addRRect(RRect.fromRectAndRadius(box, Radius.circular(s * 0.28))))
+            : (Path()..addOval(box)),
+      );
+    }
 
     // Background: the faculty colour, lighter at the top.
     canvas.drawRect(
@@ -332,7 +349,8 @@ class NubifyAvatarPainter extends CustomPainter {
   bool shouldRepaint(NubifyAvatarPainter oldDelegate) =>
       oldDelegate.style != style ||
       oldDelegate.color != color ||
-      oldDelegate.square != square;
+      oldDelegate.square != square ||
+      oldDelegate.fill != fill;
 
   //===================================================
   // SAVE AS A PICTURE
@@ -349,6 +367,7 @@ class NubifyAvatarPainter extends CustomPainter {
     NubifyAvatarPainter(
       style: style,
       color: color,
+      fill: true,
     ).paint(canvas, Size(size.toDouble(), size.toDouble()));
 
     final ui.Image image = await recorder.endRecording().toImage(size, size);

@@ -160,6 +160,7 @@ abstract final class AuthText {
       'Egyptian mobile number': 'رقم الهاتف المصري',
       'Hobby/Hobbies': 'الهواية/الهوايات',
       'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': 'أدخل رقمًا مصريًا صحيحًا يبدأ بـ 010 أو 011 أو 012 أو 015، أو اتركه فارغًا',
+      'Choose your faculty. This is required: it also gives your Nubify avatar its colour.': 'اختر كليتك. هذا مطلوب: فهو يمنح أيضًا صورتك الرمزية في Nubify لونها.',
     },
 
     //=============================================
@@ -291,6 +292,7 @@ abstract final class AuthText {
       'Egyptian mobile number': 'Numéro de mobile égyptien',
       'Hobby/Hobbies': 'Loisir/Loisirs',
       'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': 'Saisissez un numéro égyptien valide commençant par 010, 011, 012 ou 015, ou laissez vide',
+      'Choose your faculty. This is required: it also gives your Nubify avatar its colour.': 'Choisissez votre faculté. C’est obligatoire : elle donne aussi sa couleur à votre avatar Nubify.',
     },
 
     //=============================================
@@ -425,6 +427,7 @@ abstract final class AuthText {
       'Egyptian mobile number': 'Lambar wayar Masar',
       'Hobby/Hobbies': 'Abin sha’awa/Abubuwan sha’awa',
       'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': 'Shigar da ingantacciyar lambar Masar mai farawa da 010, 011, 012 ko 015, ko ka bar ta babu komai',
+      'Choose your faculty. This is required: it also gives your Nubify avatar its colour.': 'Zaɓi tsangayarka. Wannan dole ne: tana kuma ba avatar ɗinka na Nubify launinsa.',
     },
 
     //=============================================
@@ -555,6 +558,7 @@ abstract final class AuthText {
       'Egyptian mobile number': 'Nọ́mbà fóònù Íjíbítì',
       'Hobby/Hobbies': 'Ìfẹ́ àfẹ́ṣe/Àwọn ìfẹ́ àfẹ́ṣe',
       'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': 'Tẹ nọ́mbà Íjíbítì tó tọ̀nà tí ó bẹ̀rẹ̀ pẹ̀lú 010, 011, 012 tàbí 015, tàbí fi sílẹ̀ ní òfo',
+      'Choose your faculty. This is required: it also gives your Nubify avatar its colour.': 'Yan ẹ̀ka rẹ. Èyí jẹ́ dandan: ó tún ń fún avatar Nubify rẹ ní àwọ̀ rẹ̀.',
     },
 
     //=============================================
@@ -685,6 +689,7 @@ abstract final class AuthText {
       'Egyptian mobile number': 'मिस्र का मोबाइल नंबर',
       'Hobby/Hobbies': 'शौक़',
       'Enter a valid Egyptian number starting with 010, 011, 012 or 015, or leave it empty': '010, 011, 012 या 015 से शुरू होने वाला सही मिस्री नंबर डालें, या इसे खाली छोड़ दें',
+      'Choose your faculty. This is required: it also gives your Nubify avatar its colour.': 'अपनी फ़ैकल्टी चुनें। यह ज़रूरी है: इसी से आपके Nubify अवतार का रंग भी तय होता है।',
     },
   };
 }

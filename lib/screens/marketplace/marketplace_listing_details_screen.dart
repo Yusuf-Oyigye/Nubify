@@ -348,7 +348,13 @@ class _MarketplaceListingDetailsScreenState
                         ),
                         PopupMenuItem(
                           value: 'delete',
-                          child: Text(context.tr('Delete')),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(Icons.delete_outline_rounded),
+                              SizedBox(width: 10),
+                              Text(context.tr('Delete')),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -391,7 +397,13 @@ class _MarketplaceListingDetailsScreenState
                         ),
                         PopupMenuItem(
                           value: 'report',
-                          child: Text(context.tr('Report Listing')),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(Icons.flag_outlined),
+                              SizedBox(width: 10),
+                              Text(context.tr('Report Listing')),
+                            ],
+                          ),
                         ),
                       ],
                     ),

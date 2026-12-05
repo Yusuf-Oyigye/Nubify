@@ -17,8 +17,9 @@ import '../../l10n/nubify_text.dart';
 // UNIVERSAL LINK TEXT
 //
 // Links open in the app or browser; @usernames show in
-// sky blue and open that person's profile; long text
-// gets a sky-blue "See more".
+// sky blue and open that person's profile; long text is
+// cut short: tap the text (or "See more") to open it, and
+// tap again (or "See less") to close it.
 //===================================================
 
 /// Sky blue used for @mentions and "See more".
@@ -311,9 +312,9 @@ class _UniversalLinkTextState extends State<UniversalLinkText> {
                     // In a box of fixed height the text gives way,
                     // so "See less" always stays on screen.
                     if (constraints.hasBoundedHeight)
-                      Flexible(child: fullText)
+                      Flexible(child: _tapToToggle(fullText, expand: false))
                     else
-                      fullText,
+                      _tapToToggle(fullText, expand: false),
                     _moreOrLess(context.tr('See less'), expand: false),
                   ],
                 ),
@@ -383,18 +384,35 @@ class _UniversalLinkTextState extends State<UniversalLinkText> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text.rich(
-              span,
+            _tapToToggle(
+              Text.rich(
+                span,
 
-              maxLines: maxLines,
+                maxLines: maxLines,
 
-              overflow: TextOverflow.ellipsis,
+                overflow: TextOverflow.ellipsis,
+              ),
+              expand: true,
             ),
 
             _moreOrLess(context.tr('See more'), expand: true),
           ],
         );
       },
+    );
+  }
+
+  // Tapping the text itself opens or closes it (links and
+  // @names inside it still open what they point to).
+  Widget _tapToToggle(Widget text, {required bool expand}) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () {
+        setState(() {
+          _expanded = expand;
+        });
+      },
+      child: text,
     );
   }
 

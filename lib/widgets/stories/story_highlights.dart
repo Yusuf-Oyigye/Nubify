@@ -79,8 +79,10 @@ class HeartHighlightCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
-    // Same thin grey ring as an empty heart on Home.
-    final Color ring = ringColor ?? const Color(0xFF737373);
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    // A grey ring around every highlight, like Instagram's.
+    final Color ring =
+        ringColor ?? (dark ? const Color(0xFF8E8E93) : const Color(0xFFBDBDBD));
 
     Widget storyCover() {
       if (story != null) {
@@ -125,10 +127,14 @@ class HeartHighlightCover extends StatelessWidget {
       inside = storyCover();
     }
 
-    // The Home Story heart: 76 wide for 70 high, the
-    // picture filling the whole heart, the ring on top.
+    // The Home Story heart: 76 wide for 70 high. The grey
+    // ring runs round the outside and the picture sits
+    // inside it with a small gap, like a highlight circle on
+    // Instagram.
     final double height = size + 6;
     final double width = height * 76 / 70;
+    final double ringWidth = size >= 90 ? 2.2 : 1.8;
+    final double gap = ringWidth + (size >= 90 ? 4 : 3);
 
     return SizedBox(
       width: width,
@@ -136,12 +142,18 @@ class HeartHighlightCover extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          ClipPath(clipper: const HomeHeartClipper(), child: inside),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: gap * 76 / 70,
+              vertical: gap,
+            ),
+            child: ClipPath(clipper: const HomeHeartClipper(), child: inside),
+          ),
           IgnorePointer(
             child: CustomPaint(
               painter: HomeHeartBorderPainter(
                 color: ring,
-                strokeWidth: size >= 90 ? 2 : 1.4,
+                strokeWidth: ringWidth,
               ),
             ),
           ),

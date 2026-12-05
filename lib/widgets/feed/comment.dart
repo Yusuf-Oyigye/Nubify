@@ -111,6 +111,8 @@ class CommentWidget extends StatelessWidget {
                     text: shown,
                     compactPreview: true,
                     style: const TextStyle(fontSize: 15),
+                    // Long comments: tap to read more, tap again for less.
+                    collapsedMaxLines: 6,
                   ),
                 ),
 
@@ -177,6 +179,8 @@ class CommentWidget extends StatelessWidget {
                     text: shown,
                     compactPreview: true,
                     style: const TextStyle(fontSize: 14),
+                    // Long comments: tap to read more, tap again for less.
+                    collapsedMaxLines: 6,
                   ),
                 ),
 

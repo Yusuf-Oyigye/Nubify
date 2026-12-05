@@ -372,6 +372,14 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
 
+    // The faculty is compulsory.
+    if (_selectedFacultyId == null ||
+        _facultyController.text.trim().isEmpty) {
+      showSnackBar(_t('Please choose your faculty'), context);
+      _goToStep(_campusStep);
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
@@ -880,6 +888,14 @@ class _SignupScreenState extends State<SignupScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            // The faculty is compulsory: Next stays on this
+            // step until one is chosen.
+            _intro(
+              _t(
+                'Choose your faculty. This is required: it also gives your Nubify avatar its colour.',
+              ),
+            ),
+
             FacultySelectionField(
               selectedId: _selectedFacultyId,
               otherController: _facultyController,

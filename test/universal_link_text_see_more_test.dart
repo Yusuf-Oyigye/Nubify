@@ -62,4 +62,33 @@ void main() {
 
     expect(find.text('See more'), findsNothing);
   });
+
+  testWidgets('tapping the text opens it, tapping again closes it', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        SingleChildScrollView(
+          child: UniversalLinkText(text: longText, collapsedMaxLines: 5),
+        ),
+      ),
+    );
+
+    final double collapsedHeight =
+        tester.getSize(find.byType(UniversalLinkText)).height;
+
+    // Tap the words themselves, not the See more link.
+    await tester.tapAt(tester.getTopLeft(find.byType(UniversalLinkText)) + const Offset(40, 10));
+    await tester.pump();
+    expect(find.text('See less'), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(UniversalLinkText)).height,
+      greaterThan(collapsedHeight),
+    );
+
+    await tester.tapAt(tester.getTopLeft(find.byType(UniversalLinkText)) + const Offset(40, 10));
+    await tester.pump();
+    expect(find.text('See more'), findsOneWidget);
+    expect(find.text('See less'), findsNothing);
+  });
 }

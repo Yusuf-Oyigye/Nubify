@@ -1059,11 +1059,49 @@ class StoryService {
   // RESHARE STORY
   //===================================================
 
+  /// Someone else's story can go on your Story (not polls:
+  /// their votes belong to the original).
+  static bool canReshare(NubifyStory story) {
+    return story.type != 'poll';
+  }
+
+  // The reshare is a copy of the story itself (same photo,
+  // video, voice note, layout or text), so it plays exactly
+  // like the original, marked with whose story it was. A
+  // reshare of a reshare still points to the first owner.
   Future<String> reshareStory(NubifyStory source) async {
+    final bool fromReshare = source.sourceOwnerId.trim().isNotEmpty;
+
     final String storyId = await createStory(
-      type: 'reshare',
+      type: source.type,
+
+      mediaUrl: source.mediaUrl,
+
+      mediaUrls: source.mediaUrls,
+
+      text: source.text,
 
       caption: source.caption,
+
+      thumbnailUrl: source.thumbnailUrl,
+
+      linkUrl: source.linkUrl,
+
+      linkStyle: source.linkStyle,
+
+      linkX: source.linkX,
+
+      linkY: source.linkY,
+
+      linkScale: source.linkScale,
+
+      sticker: source.sticker,
+
+      stickerX: source.stickerX,
+
+      stickerY: source.stickerY,
+
+      stickerSize: source.stickerSize,
 
       backgroundColor: source.backgroundColor,
 
@@ -1087,19 +1125,23 @@ class StoryService {
 
       layoutStyle: source.layoutStyle,
 
-      sourceStoryId: source.storyId,
+      postId: source.postId,
 
-      sourceOwnerId: source.uid,
+      sourceStoryId: fromReshare ? source.sourceStoryId : source.storyId,
 
-      sourceUsername: source.username,
+      sourceOwnerId: fromReshare ? source.sourceOwnerId : source.uid,
 
-      sourceType: source.type,
+      sourceUsername: fromReshare ? source.sourceUsername : source.username,
 
-      sourceMediaUrl: source.mediaUrl,
+      sourceType: fromReshare ? source.sourceType : source.type,
 
-      sourceMediaUrls: source.mediaUrls,
+      sourceMediaUrl: fromReshare ? source.sourceMediaUrl : source.mediaUrl,
 
-      sourceText: source.text,
+      sourceMediaUrls: fromReshare
+          ? source.sourceMediaUrls
+          : source.mediaUrls,
+
+      sourceText: fromReshare ? source.sourceText : source.text,
     );
 
     try {

@@ -1915,7 +1915,7 @@ class _PostCardState extends State<PostCard> {
                 if (!isOwner)
                   ListTile(
                     leading: const Icon(Icons.flag_outlined),
-                    title: Text(context.tr('Report')),
+                    title: Text(context.tr('Report Post')),
                     onTap: () {
                       closeThen(_reportPost);
                     },
@@ -2990,9 +2990,10 @@ class _PostCardState extends State<PostCard> {
 
           style: const TextStyle(fontSize: 16, height: 1.4),
 
-          // Long posts show a short preview in the feed. The post's own
-          // page (comments screen) always shows the full text.
-          collapsedMaxLines: widget.inCommentsScreen ? null : 5,
+          // Long posts show a short preview, in the feed and on
+          // the post's own page: tap to read more, tap again to
+          // read less.
+          collapsedMaxLines: 5,
         ),
       ),
     );
@@ -3377,9 +3378,9 @@ class _PostCardState extends State<PostCard> {
                         // separate link preview card.
                         showPreview: false,
 
-                        // Same as normal posts: short preview in the feed,
-                        // full text on the post's own page.
-                        collapsedMaxLines: widget.inCommentsScreen ? null : 5,
+                        // Same as normal posts: a short preview, tap to
+                        // read more or less.
+                        collapsedMaxLines: 5,
                       ),
                     ),
                   ),

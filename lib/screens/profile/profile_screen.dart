@@ -1116,9 +1116,17 @@ class _ProfileScreenState extends State<ProfileScreen>
     final NubifyFaculty facultyStyle = NubifyFacultyCatalog.displayFor(faculty);
 
     // No photo of their own: the faculty avatar, drawn here
-    // as a rounded square to match the profile shape.
-    final bool avatarPhoto = data['avatarPhoto'] == true || photoUrl.isEmpty;
+    // as a rounded square to match the profile shape, but
+    // only while it is the same avatar as the saved picture
+    // the feed, stories and chats show. Until that picture
+    // is redrawn (when its owner next opens the app), the
+    // profile shows the saved picture too, so it always
+    // looks the same everywhere.
     final String avatarStyle = NubifyAvatarStyle.fromProfile(data);
+    final bool avatarPhoto =
+        photoUrl.isEmpty ||
+        (data['avatarPhoto'] == true &&
+            data['avatarKey'] == NubifyAvatarColors.keyFor(avatarStyle, faculty));
 
     final String hobbies = (data['hobbies'] ?? '').toString().trim();
 

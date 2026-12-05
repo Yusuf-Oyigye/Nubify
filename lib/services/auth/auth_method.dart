@@ -375,6 +375,8 @@ class AuthMethods {
           // True when the picture is the generated avatar, so it
           // can be redrawn if the faculty or avatar changes.
           'avatarPhoto': file == null,
+          if (file == null)
+            'avatarKey': NubifyAvatarColors.keyFor(avatarStyle, cleanFaculty),
           'updatedAt': FieldValue.serverTimestamp(),
         });
       } catch (error) {
