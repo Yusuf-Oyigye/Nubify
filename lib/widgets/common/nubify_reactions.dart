@@ -130,11 +130,11 @@ class ReactionBurst extends StatelessWidget {
 //===================================================
 // LONG-PRESS PICKER
 //
-// A small bubble with the six reactions, just above the
-// like button (below it when there is no room). Each
-// reaction flies out of the button along an arc into its
-// place, one after another. Returns the one picked, or null
-// when dismissed.
+// The six reactions fan out on an arc over the like
+// button (under it when there is no room above): a curved
+// band sweeps open and each reaction slides along it into
+// place, one after another. Returns the one picked, or
+// null when dismissed.
 //===================================================
 
 Future<NubifyReaction?> showReactionPicker(
@@ -181,11 +181,19 @@ class _ReactionPicker extends StatefulWidget {
 class _ReactionPickerState extends State<_ReactionPicker>
     with SingleTickerProviderStateMixin {
   static const double _item = 50;
-  static const double _padding = 6;
+
+  /// Distance from the arc's centre to the reactions.
+  static const double _radius = 118;
+
+  /// The band behind the reactions is this much wider.
+  static const double _bandPadding = 6;
+
+  /// From the first reaction to the last, along the arc.
+  static const double _sweepDegrees = 140;
 
   late final AnimationController _pop = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 420),
+    duration: const Duration(milliseconds: 520),
   )..forward();
 
   NubifyReaction? _pressed;
@@ -206,87 +214,110 @@ class _ReactionPickerState extends State<_ReactionPicker>
     final Size screen = MediaQuery.sizeOf(context);
     final EdgeInsets safe = MediaQuery.paddingOf(context);
     final bool dark = Theme.of(context).brightness == Brightness.dark;
-
-    // Each option is 50 wide, a little less on very narrow
-    // phones so all six always fit on screen.
     final int count = NubifyReaction.values.length;
-    final double item = math.min(
-      _item,
-      (screen.width - 16 - _padding * 2) / count,
-    );
-    final double width = item * count + _padding * 2;
-    final double height = item + _padding * 2;
 
-    // Centred on the button, kept on screen.
-    final double left = (widget.anchor.center.dx - width / 2).clamp(
-      8.0,
-      math.max(8.0, screen.width - width - 8),
-    );
-    final double above = widget.anchor.top - height - 10;
-    final bool overButton = above >= safe.top + 8;
-    final double top = overButton ? above : widget.anchor.bottom + 10;
+    // A little smaller on very narrow phones.
+    final double scale = math.min(1, (screen.width - 16) / (_radius * 2 + _item + 24));
+    final double item = _item * scale;
+    final double radius = _radius * scale;
+    final double band = item + _bandPadding * 2;
 
-    // Where each reaction starts its arc: the like button,
-    // measured from the reaction's own place in the bubble.
-    Offset fromButton(int index) =>
-        widget.anchor.center -
-        Offset(left + _padding + item * (index + 0.5), top + _padding + item / 2);
+    // Over the button, or under it when there is no room.
+    final bool up = widget.anchor.center.dy - radius - band / 2 >= safe.top + 8;
+    final double sweep = _sweepDegrees * math.pi / 180;
+    // Screen angles: 0 = right, -90° = straight up.
+    final double first = up ? -math.pi / 2 - sweep / 2 : math.pi / 2 + sweep / 2;
+    final double last = up ? -math.pi / 2 + sweep / 2 : math.pi / 2 - sweep / 2;
 
-    return Stack(
-      children: <Widget>[
-        Positioned(
-          left: left,
-          top: top,
-          width: width,
-          height: height,
-          child: Material(
-            color: dark ? const Color(0xFF1E2733) : Colors.white,
-            elevation: 10,
-            shadowColor: Colors.black54,
-            borderRadius: BorderRadius.circular(height / 2),
-            child: Padding(
-              padding: const EdgeInsets.all(_padding),
-              child: AnimatedBuilder(
-                animation: _pop,
-                builder: (BuildContext context, _) => Row(
-                  children: <Widget>[
-                    for (final NubifyReaction reaction in NubifyReaction.values)
-                      _option(
-                        reaction,
-                        item,
-                        from: fromButton(reaction.index),
-                        // The arc bulges away from the button.
-                        lift: overButton ? -item * 1.4 : item * 1.4,
-                      ),
-                  ],
+    Offset onArc(Offset centre, double angle) =>
+        centre + Offset(math.cos(angle), math.sin(angle)) * radius;
+
+    // Keep the whole arc on screen: move it sideways (and
+    // down/up) when the button is near an edge.
+    Offset centre = widget.anchor.center;
+    double minX = double.infinity, maxX = -double.infinity;
+    double minY = double.infinity, maxY = -double.infinity;
+    for (int i = 0; i < count; i++) {
+      final Offset p = onArc(centre, first + (last - first) * i / (count - 1));
+      minX = math.min(minX, p.dx);
+      maxX = math.max(maxX, p.dx);
+      minY = math.min(minY, p.dy);
+      maxY = math.max(maxY, p.dy);
+    }
+    final double edge = band / 2 + 8;
+    double dx = 0;
+    if (minX - edge < 0) dx = edge - minX;
+    if (maxX + edge > screen.width) dx = screen.width - edge - maxX;
+    double dy = 0;
+    if (minY - edge < safe.top) dy = safe.top + edge - minY;
+    if (maxY + edge > screen.height - safe.bottom) {
+      dy = screen.height - safe.bottom - edge - maxY;
+    }
+    centre = centre.translate(dx, dy);
+
+    return AnimatedBuilder(
+      animation: _pop,
+      builder: (BuildContext context, _) {
+        final double v = _pop.value;
+        // The band sweeps open from the first reaction's end.
+        final double open = Curves.easeOutCubic.transform((v / 0.75).clamp(0.0, 1.0));
+
+        return Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _ArcBandPainter(
+                    centre: centre,
+                    radius: radius,
+                    start: first,
+                    sweep: (last - first) * open,
+                    width: band,
+                    colour: dark ? const Color(0xFF1E2733) : Colors.white,
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ],
+            for (final NubifyReaction reaction in NubifyReaction.values)
+              _placed(reaction, item, centre, first, last, count, onArc),
+          ],
+        );
+      },
     );
   }
 
-  Widget _option(
+  // One reaction: slides along the arc from the first
+  // place to its own, popping in as it goes.
+  Widget _placed(
     NubifyReaction reaction,
-    double item, {
-    required Offset from,
-    required double lift,
-  }) {
+    double item,
+    Offset centre,
+    double first,
+    double last,
+    int count,
+    Offset Function(Offset, double) onArc,
+  ) {
+    final int i = reaction.index;
+    final double target = first + (last - first) * i / (count - 1);
+    final double slide = Curves.easeOutCubic.transform(
+      ((_pop.value - i * 0.06) / 0.6).clamp(0.0, 1.0),
+    );
+    final Offset at = onArc(centre, first + (target - first) * slide);
+
+    return Positioned(
+      left: at.dx - item / 2,
+      top: at.dy - item / 2,
+      width: item,
+      height: item,
+      child: _option(reaction, item),
+    );
+  }
+
+  Widget _option(NubifyReaction reaction, double item) {
     // Each one pops in a moment after the one before.
-    final double start = reaction.index * 0.1;
+    final double start = reaction.index * 0.08;
     final double t = ((_pop.value - start) / 0.6).clamp(0.0, 1.0);
     final double pop = Curves.elasticOut.transform(t);
-
-    // ...travelling from the button along a curved path
-    // (a quadratic Bézier from [from] to its place).
-    final double travel = Curves.easeOutCubic.transform(
-      ((_pop.value - start) / 0.5).clamp(0.0, 1.0),
-    );
-    final double rest = 1 - travel;
-    final Offset bend = from / 2 + Offset(0, lift);
-    final Offset arc = from * (rest * rest) + bend * (2 * rest * travel);
     final bool selected = widget.current == reaction;
     final bool pressed = _pressed == reaction;
 
@@ -299,43 +330,96 @@ class _ReactionPickerState extends State<_ReactionPicker>
         onTapDown: (_) => setState(() => _pressed = reaction),
         onTapCancel: () => setState(() => _pressed = null),
         onTap: () => _pick(reaction),
-        child: SizedBox(
-          width: item,
-          height: item,
-          child: Transform.translate(
-            offset: arc,
-            child: Center(
-            child: Transform.scale(
-              scale:
-                  pop *
-                  (pressed ? 1.35 : (selected ? 1.12 : 1)) *
-                  (item / _item),
-              child: Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: selected
-                    ? BoxDecoration(
-                        color: nubifyLikeBlue.withValues(alpha: 0.16),
-                        shape: BoxShape.circle,
-                      )
-                    : null,
-                child: reaction == NubifyReaction.heart
-                    ? const Icon(
-                        Icons.favorite,
-                        color: nubifyLikeBlue,
-                        size: 30,
-                      )
-                    : Text(
-                        reaction.emoji,
-                        style: const TextStyle(fontSize: 28, height: 1),
-                      ),
-              ),
-            ),
+        child: Center(
+          child: Transform.scale(
+            scale:
+                pop *
+                (pressed ? 1.35 : (selected ? 1.12 : 1)) *
+                (item / _item),
+            child: Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: selected
+                  ? BoxDecoration(
+                      color: nubifyLikeBlue.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    )
+                  : null,
+              child: reaction == NubifyReaction.heart
+                  ? const Icon(
+                      Icons.favorite,
+                      color: nubifyLikeBlue,
+                      size: 30,
+                    )
+                  : Text(
+                      reaction.emoji,
+                      style: const TextStyle(fontSize: 28, height: 1),
+                    ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+//===================================================
+// THE CURVED BAND BEHIND THE REACTIONS
+//===================================================
+
+class _ArcBandPainter extends CustomPainter {
+  const _ArcBandPainter({
+    required this.centre,
+    required this.radius,
+    required this.start,
+    required this.sweep,
+    required this.width,
+    required this.colour,
+  });
+
+  final Offset centre;
+  final double radius;
+  final double start;
+  final double sweep;
+  final double width;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect circle = Rect.fromCircle(center: centre, radius: radius);
+    // A dot at the start while the band is still closed.
+    final double drawn = sweep.abs() < 0.001 ? 0.001 * sweep.sign : sweep;
+
+    canvas.drawArc(
+      circle.shift(const Offset(0, 4)),
+      start,
+      drawn,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = width
+        ..color = Colors.black.withValues(alpha: 0.28)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+    );
+    canvas.drawArc(
+      circle,
+      start,
+      drawn,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = width
+        ..color = colour,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ArcBandPainter old) =>
+      old.sweep != sweep ||
+      old.centre != centre ||
+      old.colour != colour ||
+      old.radius != radius;
 }
