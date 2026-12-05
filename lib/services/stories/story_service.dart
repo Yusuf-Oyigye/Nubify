@@ -908,9 +908,8 @@ class StoryService {
 
     // Like Instagram: a reply is a private chat message to
     // the owner, shown in their chat with the story it
-    // answers, not part of the story's activity. The chat
-    // message itself notifies the owner, so there is no
-    // separate "replied to your story" notification.
+    // answers. It is also listed in their Notifications
+    // ("replied to your story"), without a second ring.
     await _chat.sendStoryReply(
       receiverId: story.uid,
       storyId: story.storyId,
@@ -919,6 +918,13 @@ class StoryService {
       storyType: story.type,
       storyPreviewUrl: storyPreviewImage(story),
       text: clean,
+    );
+
+    _notify(
+      _notifications.notifyStoryReply(
+        storyOwnerId: story.uid,
+        storyId: story.storyId,
+      ),
     );
   }
 

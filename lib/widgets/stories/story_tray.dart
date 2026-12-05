@@ -1,5 +1,10 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../screens/onboarding/nubify_onboarding.dart' show nubifyDeveloperUsername;
+import '../../utils/feed/mentions.dart';
 import '../../utils/profile/username_rules.dart';
 
 import '../../models/stories/story.dart';
@@ -12,8 +17,14 @@ import '../../utils/profile/name_transliteration.dart';
 
 //===================================================
 // STORY TRAY
+//
+// Everyone's stories, in this order:
+// 1. Your story / Add story
+// 2. The super admin (the developer, @digitaldoc)
+// 3. People you follow or who follow you
+// 4. Everyone else
+// Newest first inside each group.
 //===================================================
-
 class StoryTray extends StatefulWidget {
   const StoryTray({
     super.key,
@@ -101,11 +112,64 @@ class _StoryTrayState extends State<StoryTray> {
   // INIT
   //===================================================
 
+  //===================================================
+  // ORDER: SUPER ADMIN, THEN YOUR PEOPLE
+  //===================================================
+
+  String? _superAdminUid;
+
+  Set<String> _connections = <String>{};
+
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _meSubscription;
+
   @override
   void initState() {
     super.initState();
-
     _loadCurrentUser();
+    _loadOrder();
+  }
+
+  @override
+  void dispose() {
+    _meSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _loadOrder() {
+    Mentions.uidFor(nubifyDeveloperUsername).then((String? uid) {
+      if (mounted && uid != _superAdminUid) {
+        setState(() => _superAdminUid = uid);
+      }
+    });
+
+    final String uid = _auth.currentUser?.uid ?? '';
+    if (uid.isEmpty) return;
+
+    _meSubscription = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .snapshots()
+        .listen(
+          (DocumentSnapshot<Map<String, dynamic>> me) {
+            final Map<String, dynamic> data = me.data() ?? <String, dynamic>{};
+            final Set<String> people = <String>{
+              for (final Object? id in (data['following'] as List<dynamic>? ?? <dynamic>[])) '$id',
+              for (final Object? id in (data['followers'] as List<dynamic>? ?? <dynamic>[])) '$id',
+            };
+            if (mounted && (people.length != _connections.length || !people.containsAll(_connections))) {
+              setState(() => _connections = people);
+            }
+          },
+          onError: (Object error) => debugPrint('Story tray order: $error'),
+        );
+  }
+
+  /// 0 = super admin, 1 = your people, 2 = everyone else.
+  int _rank(StoryGroup group) {
+    final String uid = group.owner.uid;
+    if (_superAdminUid != null && uid == _superAdminUid) return 0;
+    if (_connections.contains(uid)) return 1;
+    return 2;
   }
 
   //===================================================
@@ -462,6 +526,20 @@ class _StoryTrayState extends State<StoryTray> {
             );
           }
         }
+
+        //===================================================
+        // THEN: SUPER ADMIN, YOUR PEOPLE, EVERYONE ELSE
+        // (newest first inside each)
+        //===================================================
+        otherGroups.sort((StoryGroup a, StoryGroup b) {
+          final int byRank = _rank(a).compareTo(_rank(b));
+          if (byRank != 0) return byRank;
+          final DateTime aTime =
+              a.latestStory?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final DateTime bTime =
+              b.latestStory?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          return bTime.compareTo(aTime);
+        });
 
         return SizedBox(
           height:

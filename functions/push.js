@@ -180,6 +180,9 @@ exports.nubifyPushNotification = onDocumentCreated(
       const type = String(notification.type || "");
 
       if (!receiverId || receiverId === senderId) return;
+      // Listed in Notifications only: a chat message already
+      // rang the phone (e.g. a story reply).
+      if (notification.silent === true) return;
       if (await hasBlocked(receiverId, senderId)) return;
 
       const sender = await profile(senderId);

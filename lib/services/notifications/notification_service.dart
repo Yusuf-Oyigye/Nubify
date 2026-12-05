@@ -53,6 +53,9 @@ class NotificationService {
     String? commentId,
     String? replyId,
     String? storyId,
+    // Listed in Notifications without ringing the phone
+    // (when a chat message already did).
+    bool silent = false,
   }) async {
     final User? user =
         _auth.currentUser;
@@ -126,6 +129,8 @@ class NotificationService {
 
         'isRead':
         false,
+
+        if (silent) 'silent': true,
 
         'createdAt':
         FieldValue
@@ -381,6 +386,10 @@ class NotificationService {
 
       storyId:
       storyId,
+
+      // The reply's chat message already rings the phone.
+      silent:
+      true,
     );
   }
 
