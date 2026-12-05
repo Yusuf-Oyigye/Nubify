@@ -288,14 +288,35 @@ class _UniversalLinkTextState extends State<UniversalLinkText> {
 
     final int? collapsedMaxLines = widget.collapsedMaxLines;
 
-    final Widget textWidget = collapsedMaxLines != null && !_expanded
+    final Widget fullText = Text.rich(
+      span,
+
+      maxLines: widget.maxLines,
+
+      overflow: widget.overflow ?? TextOverflow.clip,
+    );
+
+    // Long text: "See more" opens it, then "See less"
+    // closes it again (like Facebook and X).
+    final Widget textWidget = collapsedMaxLines == null
+        ? fullText
+        : !_expanded
         ? _buildCollapsibleText(span, collapsedMaxLines)
-        : Text.rich(
-            span,
-
-            maxLines: widget.maxLines,
-
-            overflow: widget.overflow ?? TextOverflow.clip,
+        : LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) =>
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    // In a box of fixed height the text gives way,
+                    // so "See less" always stays on screen.
+                    if (constraints.hasBoundedHeight)
+                      Flexible(child: fullText)
+                    else
+                      fullText,
+                    _moreOrLess(context.tr('See less'), expand: false),
+                  ],
+                ),
           );
 
     if (_previewFuture == null) {
@@ -370,27 +391,33 @@ class _UniversalLinkTextState extends State<UniversalLinkText> {
               overflow: TextOverflow.ellipsis,
             ),
 
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                setState(() {
-                  _expanded = true;
-                });
-              },
-              child: Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 2),
-                child: Text(context.tr('See more'),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: kNubifyMentionColor,
-                  ),
-                ),
-              ),
-            ),
+            _moreOrLess(context.tr('See more'), expand: true),
           ],
         );
       },
+    );
+  }
+
+  // The sky-blue "See more" / "See less" under the text.
+  Widget _moreOrLess(String label, {required bool expand}) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        setState(() {
+          _expanded = expand;
+        });
+      },
+      child: Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 2),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: kNubifyMentionColor,
+          ),
+        ),
+      ),
     );
   }
 

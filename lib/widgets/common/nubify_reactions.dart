@@ -130,11 +130,13 @@ class ReactionBurst extends StatelessWidget {
 //===================================================
 // LONG-PRESS PICKER
 //
-// The six reactions fan out on an arc over the like
-// button (under it when there is no room above): a curved
-// band sweeps open and each reaction slides along it into
-// place, one after another. Returns the one picked, or
-// null when dismissed.
+// The six reactions fan out sideways from the like
+// button on a curved band: the first sits just over the
+// button, the band runs towards the side with more room
+// and curves down at its end (up when it opens under the
+// button). The band sweeps open and each reaction slides
+// along it into place, one after another. Returns the one
+// picked, or null when dismissed.
 //===================================================
 
 Future<NubifyReaction?> showReactionPicker(
@@ -183,13 +185,17 @@ class _ReactionPickerState extends State<_ReactionPicker>
   static const double _item = 50;
 
   /// Distance from the arc's centre to the reactions.
-  static const double _radius = 118;
+  static const double _radius = 112;
 
   /// The band behind the reactions is this much wider.
   static const double _bandPadding = 6;
 
-  /// From the first reaction to the last, along the arc.
-  static const double _sweepDegrees = 140;
+  /// Where the first reaction sits on the circle (screen
+  /// angle: 0 = right, -90 = straight up)...
+  static const double _firstDegrees = -125;
+
+  /// ...and how far the band runs from it, clockwise.
+  static const double _sweepDegrees = 145;
 
   late final AnimationController _pop = AnimationController(
     vsync: this,
@@ -222,23 +228,36 @@ class _ReactionPickerState extends State<_ReactionPicker>
     final double radius = _radius * scale;
     final double band = item + _bandPadding * 2;
 
-    // Over the button, or under it when there is no room.
-    final bool up = widget.anchor.center.dy - radius - band / 2 >= safe.top + 8;
-    final double sweep = _sweepDegrees * math.pi / 180;
-    // Screen angles: 0 = right, -90° = straight up.
-    final double first = up ? -math.pi / 2 - sweep / 2 : math.pi / 2 + sweep / 2;
-    final double last = up ? -math.pi / 2 + sweep / 2 : math.pi / 2 - sweep / 2;
+    // Sideways from the button, towards the side with more
+    // room; under the button when there is no room above.
+    final Offset button = widget.anchor.center;
+    final bool toRight = button.dx <= screen.width / 2;
+    final bool up = button.dy - item * 1.2 - radius * 0.6 - band >= safe.top + 8;
+
+    double first = _firstDegrees * math.pi / 180;
+    double sweep = _sweepDegrees * math.pi / 180;
+    if (!toRight) {
+      first = math.pi - first;
+      sweep = -sweep;
+    }
+    if (!up) {
+      first = -first;
+      sweep = -sweep;
+    }
 
     Offset onArc(Offset centre, double angle) =>
         centre + Offset(math.cos(angle), math.sin(angle)) * radius;
 
-    // Keep the whole arc on screen: move it sideways (and
-    // down/up) when the button is near an edge.
-    Offset centre = widget.anchor.center;
+    // The first reaction just over (or under) the button.
+    final Offset firstAt = button + Offset(0, up ? -item * 1.2 : item * 1.2);
+    Offset centre =
+        firstAt - Offset(math.cos(first), math.sin(first)) * radius;
+
+    // Keep the whole band on screen near the edges.
     double minX = double.infinity, maxX = -double.infinity;
     double minY = double.infinity, maxY = -double.infinity;
     for (int i = 0; i < count; i++) {
-      final Offset p = onArc(centre, first + (last - first) * i / (count - 1));
+      final Offset p = onArc(centre, first + sweep * i / (count - 1));
       minX = math.min(minX, p.dx);
       maxX = math.max(maxX, p.dx);
       minY = math.min(minY, p.dy);
@@ -262,25 +281,30 @@ class _ReactionPickerState extends State<_ReactionPicker>
         // The band sweeps open from the first reaction's end.
         final double open = Curves.easeOutCubic.transform((v / 0.75).clamp(0.0, 1.0));
 
-        return Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _ArcBandPainter(
-                    centre: centre,
-                    radius: radius,
-                    start: first,
-                    sweep: (last - first) * open,
-                    width: band,
-                    colour: dark ? const Color(0xFF1E2733) : Colors.white,
+        // Material gives the emojis their normal text style
+        // (without it Flutter draws yellow lines under them).
+        return Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _ArcBandPainter(
+                      centre: centre,
+                      radius: radius,
+                      start: first,
+                      sweep: sweep * open,
+                      width: band,
+                      colour: dark ? const Color(0xFF1E2733) : Colors.white,
+                    ),
                   ),
                 ),
               ),
-            ),
-            for (final NubifyReaction reaction in NubifyReaction.values)
-              _placed(reaction, item, centre, first, last, count, onArc),
-          ],
+              for (final NubifyReaction reaction in NubifyReaction.values)
+                _placed(reaction, item, centre, first, sweep, count, onArc),
+            ],
+          ),
         );
       },
     );
@@ -293,12 +317,12 @@ class _ReactionPickerState extends State<_ReactionPicker>
     double item,
     Offset centre,
     double first,
-    double last,
+    double sweep,
     int count,
     Offset Function(Offset, double) onArc,
   ) {
     final int i = reaction.index;
-    final double target = first + (last - first) * i / (count - 1);
+    final double target = first + sweep * i / (count - 1);
     final double slide = Curves.easeOutCubic.transform(
       ((_pop.value - i * 0.06) / 0.6).clamp(0.0, 1.0),
     );

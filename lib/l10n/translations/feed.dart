@@ -260,6 +260,7 @@ feedTranslations = <String, Map<String, String>>{
     'Why are you reporting this listing?': 'لماذا تبلغ عن هذا الإعلان؟',
     'Your report is private. The person will not know who reported them. Our team will review it.': 'بلاغك سري. لن يعرف الشخص من أبلغ عنه. سيراجعه فريقنا.',
     'Tell us more (required)': 'أخبرنا بالمزيد (مطلوب)',
+    'See less': 'عرض أقل',
   },
   'fr': <String, String>{
     'You commented on this post.': 'Vous avez commenté cette publication.',
@@ -538,6 +539,7 @@ feedTranslations = <String, Map<String, String>>{
     'Why are you reporting this listing?': 'Pourquoi signalez-vous cette annonce ?',
     'Your report is private. The person will not know who reported them. Our team will review it.': 'Votre signalement est privé. La personne ne saura pas qui l’a signalée. Notre équipe l’examinera.',
     'Tell us more (required)': 'Dites-nous en plus (obligatoire)',
+    'See less': 'Voir moins',
   },
   'ha': <String, String>{
     'You commented on this post.': 'Ka yi sharhi a kan wannan rubutu.',
@@ -806,6 +808,7 @@ feedTranslations = <String, Map<String, String>>{
     'Why are you reporting this listing?': 'Me yasa kake kai rahoton wannan talla?',
     'Your report is private. The person will not know who reported them. Our team will review it.': 'Rahotonka sirri ne. Mutumin ba zai san wanda ya kai rahotonsa ba. Ƙungiyarmu za ta duba shi.',
     'Tell us more (required)': 'Ƙara mana bayani (dole)',
+    'See less': 'Rage',
   },
   'yo': <String, String>{
     'You commented on this post.': 'O sọ̀rọ̀ lórí ìfìwéránṣẹ́ yìí.',
@@ -1076,6 +1079,7 @@ feedTranslations = <String, Map<String, String>>{
     'Why are you reporting this listing?': 'Kí ló dé tí o fi ń jábọ̀ ìpolówó yìí?',
     'Your report is private. The person will not know who reported them. Our team will review it.': 'Ìjábọ̀ rẹ jẹ́ ìkọ̀kọ̀. Ẹni náà kò ní mọ ẹni tó jábọ̀ rẹ̀. Ẹgbẹ́ wa yóò ṣàyẹ̀wò rẹ̀.',
     'Tell us more (required)': 'Sọ púpọ̀ sí i fún wa (dandan)',
+    'See less': 'Wo díẹ̀',
   },
   'hi': <String, String>{
     'You commented on this post.': 'आपने इस पोस्ट पर कमेंट किया।',
@@ -1338,5 +1342,6 @@ feedTranslations = <String, Map<String, String>>{
     'Why are you reporting this listing?': 'आप इस लिस्टिंग की रिपोर्ट क्यों कर रहे हैं?',
     'Your report is private. The person will not know who reported them. Our team will review it.': 'आपकी रिपोर्ट निजी है। उस व्यक्ति को पता नहीं चलेगा कि किसने रिपोर्ट की। हमारी टीम इसकी जाँच करेगी।',
     'Tell us more (required)': 'हमें और बताएँ (ज़रूरी)',
+    'See less': 'कम देखें',
   },
 };
