@@ -1,0 +1,815 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../../l10n/nubify_text.dart';
+import '../../services/admin/admin_catalog.dart';
+import '../../services/admin/admin_service.dart';
+import '../../widgets/admin/admin_ui.dart';
+import '../map/nub_map_screen.dart';
+import '../menu/honorary_recognition_screen.dart';
+import 'admin_overview_page.dart';
+import 'admin_team_pages.dart';
+import 'admin_users_pages.dart';
+
+//===================================================
+// MY ROLE AND RESPONSIBILITIES
+//
+// Built only from the administrator's own appointment
+// (adminAppointments/{uid}). Confidential restrictions are
+// stored elsewhere and are never read here.
+//===================================================
+
+class MyAdminRoleScreen extends StatelessWidget {
+  const MyAdminRoleScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('My Role and Responsibilities'))),
+      body: StreamBuilder<AdminAccess>(
+        stream: AdminService.watchMyAccess(),
+        builder: (BuildContext context, AsyncSnapshot<AdminAccess> snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final AdminAccess access = snap.data!;
+          if (access.isSuperAdmin) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+              children: <Widget>[
+                const _StatusBanner(status: AdminStatus.active),
+                AdminRoleCard(
+                  title: AdminRoles.superAdmin.title,
+                  purpose: AdminRoles.superAdmin.purpose,
+                  reportsTo: AdminRoles.superAdmin.reportsTo,
+                  responsibilities: AdminRoles.superAdmin.responsibilities,
+                  permissions: AdminPermissions.allKeys,
+                ),
+              ],
+            );
+          }
+          final AdminAppointment? a = access.appointment;
+          if (a == null) {
+            return const AdminMessage(icon: Icons.badge_outlined, title: 'You have no administrative role');
+          }
+          final bool recentlyUpdated = a.lastPermissionUpdate != null &&
+              DateTime.now().difference(a.lastPermissionUpdate!).inDays < 7;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+            children: <Widget>[
+              _StatusBanner(status: a.status),
+              if (recentlyUpdated)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AdminColors.sky.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.update_rounded, color: AdminColors.sky),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${context.tr('Your role or permissions were updated on')} ${adminDate(a.lastPermissionUpdate)}.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              AdminPanel(
+                title: 'Appointment',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _line(context, 'Current role', a.roleTitle),
+                    _line(context, 'Appointment date', adminDate(a.appointedAt)),
+                    _line(context, 'Last permission update', adminDate(a.lastPermissionUpdate)),
+                    _line(context, 'Reports to', a.reportsTo),
+                    _line(context, 'Status', AdminStatus.label(a.status)),
+                  ],
+                ),
+              ),
+              AdminRoleCard(
+                title: a.roleTitle,
+                purpose: a.purpose,
+                reportsTo: a.reportsTo,
+                responsibilities: a.responsibilities,
+                permissions: a.isActive ? a.permissions : <String>{},
+              ),
+              AdminPanel(
+                title: 'Dashboard sections you can open',
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    for (final AdminSectionInfo s in AdminSections.all)
+                      if (access.canSee(s)) AdminChip(s.title, icon: s.icon),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  static Widget _line(BuildContext context, String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(width: 160, child: Text(context.tr(label), style: TextStyle(color: AdminColors.muted(context)))),
+        Expanded(child: Text(context.tr(value), style: const TextStyle(fontWeight: FontWeight.w700))),
+      ],
+    ),
+  );
+}
+
+class _StatusBanner extends StatelessWidget {
+  const _StatusBanner({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = adminStatusColor(status);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(status == AdminStatus.active ? Icons.verified_user_rounded : Icons.info_outline_rounded, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${context.tr('Role status')}: ${context.tr(AdminStatus.label(status))}',
+              style: TextStyle(fontWeight: FontWeight.w800, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+//===================================================
+// SECURITY AND AUDIT LOGS
+//===================================================
+
+class AdminAuditPage extends StatefulWidget {
+  const AdminAuditPage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  State<AdminAuditPage> createState() => _AdminAuditPageState();
+}
+
+class _AdminAuditPageState extends State<AdminAuditPage> {
+  static const Map<String, String> _filters = <String, String>{
+    '': 'Everything',
+    'user.': 'Accounts',
+    'badge.': 'Badges',
+    'admin.': 'Appointments',
+    'role.': 'Roles',
+    'config.': 'Settings',
+    'escalation.': 'Escalations',
+  };
+
+  String _filter = '';
+  int _limit = 50;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.access.can('security.audit')) {
+      return const AdminMessage(icon: Icons.lock_rounded, title: AdminService.notAuthorized);
+    }
+    return Column(
+      children: <Widget>[
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            children: <Widget>[
+              for (final MapEntry<String, String> f in _filters.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ChoiceChip(
+                    label: Text(context.tr(f.value)),
+                    selected: _filter == f.key,
+                    onSelected: (_) => setState(() => _filter = f.key),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance
+                .collection('adminAudit')
+                .orderBy('createdAt', descending: true)
+                .limit(_limit)
+                .snapshots(),
+            builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
+              if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
+              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+              final List<Map<String, dynamic>> rows = snap.data!.docs
+                  .map((QueryDocumentSnapshot<Map<String, dynamic>> d) => d.data())
+                  .where((Map<String, dynamic> r) => (r['action'] ?? '').toString().startsWith(_filter))
+                  .toList();
+              if (rows.isEmpty) return const AdminMessage(icon: Icons.history_rounded, title: 'Nothing recorded yet');
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                children: <Widget>[
+                  for (final Map<String, dynamic> r in rows) AdminAuditTile(data: r),
+                  if (snap.data!.docs.length == _limit)
+                    TextButton(onPressed: () => setState(() => _limit += 50), child: Text(context.tr('Show more'))),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+//===================================================
+// ESCALATED MATTERS
+//===================================================
+
+class AdminEscalationsPage extends StatelessWidget {
+  const AdminEscalationsPage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('adminEscalations');
+    query = access.isSuperAdmin
+        ? query.orderBy('createdAt', descending: true).limit(100)
+        : query.where('fromUid', isEqualTo: access.uid).limit(100);
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: query.snapshots(),
+      builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
+        if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs = snap.data!.docs;
+        if (docs.isEmpty) {
+          return const AdminMessage(
+            icon: Icons.inbox_rounded,
+            title: 'No escalated matters',
+            body: 'Cases that administrators send to the Super Admin show here.',
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+          children: <Widget>[
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> d in docs)
+              Card(
+                color: AdminColors.card(context),
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: AdminColors.line(context)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          AdminChip((d.data()['status'] ?? 'open').toString() == 'open' ? 'Open' : 'Resolved',
+                              color: adminStatusColor((d.data()['status'] ?? 'open').toString())),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${d.data()['fromName'] ?? ''} (${d.data()['fromRole'] ?? ''})',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            adminDate((d.data()['createdAt'] as Timestamp?)?.toDate()),
+                            style: TextStyle(fontSize: 12, color: AdminColors.muted(context)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text((d.data()['summary'] ?? '').toString()),
+                      if ((d.data()['resolution'] ?? '').toString().isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 6),
+                        Text(
+                          '${context.tr('Resolution')}: ${d.data()['resolution']}',
+                          style: const TextStyle(fontStyle: FontStyle.italic),
+                        ),
+                      ],
+                      if (access.isSuperAdmin && (d.data()['status'] ?? 'open') == 'open')
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () async {
+                              final String? note = await adminConfirm(
+                                context,
+                                title: 'Resolve this case',
+                                message: 'Write what was decided.',
+                                action: 'Resolve',
+                                color: AdminColors.green,
+                              );
+                              if (note == null || !context.mounted) return;
+                              try {
+                                await AdminService().resolveEscalation(actor: access, id: d.id, resolution: note);
+                              } catch (error) {
+                                if (context.mounted) adminSnack(context, adminError(error));
+                              }
+                            },
+                            icon: const Icon(Icons.check_circle_rounded),
+                            label: Text(context.tr('Resolve')),
+                          ),
+                        ),
+                      if ((d.data()['targetType'] ?? '') == 'user' && access.can('users.profile'))
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => AdminUserProfileScreen(access: access, uid: (d.data()['targetId'] ?? '').toString()),
+                              ),
+                            ),
+                            child: Text(context.tr('Open the account')),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+//===================================================
+// VERIFICATION MANAGEMENT (badges and Blue rules)
+//===================================================
+
+class AdminVerificationPage extends StatelessWidget {
+  const AdminVerificationPage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    final CollectionReference<Map<String, dynamic>> users = FirebaseFirestore.instance.collection('users');
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      children: <Widget>[
+        AdminGroup(
+          title: 'Badges',
+          subtitle: 'Gold: the Super Admin only. Green: appointed personnel. Blue: eligible members.',
+          children: <Widget>[
+            AdminKpiCard(label: 'Gold', icon: Icons.workspace_premium_rounded, color: AdminColors.gold, load: () async => 1),
+            AdminKpiCard(
+              label: 'Green',
+              icon: Icons.verified_rounded,
+              color: AdminColors.green,
+              load: () => AdminService.count(users.where('verifiedBadge', isEqualTo: 'green')),
+            ),
+            AdminKpiCard(
+              label: 'Blue',
+              icon: Icons.verified_rounded,
+              color: AdminColors.sky,
+              load: () => AdminService.count(users.where('verifiedBadge', isEqualTo: 'blue')),
+              onTap: access.can('users.view')
+                  ? () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => AdminUsersPage(access: access, filter: AdminUserFilter.verified, standalone: true),
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ),
+        const AdminPanel(
+          title: 'How to give a Blue badge',
+          child: Text(
+            'Open Users, choose the person and tap "Give Blue badge". Their profile shows which Blue rules they meet. Every decision is saved with your name, the reason and the time.',
+          ),
+        ),
+        if (access.can('verification.configure')) _BlueRulesEditor(access: access),
+        const AdminPanel(
+          title: 'Verification applications',
+          child: AdminMessage(
+            icon: Icons.pending_actions_rounded,
+            title: 'No application form yet',
+            body: 'Students cannot apply for verification inside the app yet. The application queue (pending, approved, rejected, more information needed) arrives with the next phase.',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BlueRulesEditor extends StatefulWidget {
+  const _BlueRulesEditor({required this.access});
+
+  final AdminAccess access;
+
+  @override
+  State<_BlueRulesEditor> createState() => _BlueRulesEditorState();
+}
+
+class _BlueRulesEditorState extends State<_BlueRulesEditor> {
+  BlueBadgeRules? _rules;
+
+  @override
+  void initState() {
+    super.initState();
+    AdminService().watchBlueRules().first.then((BlueBadgeRules r) {
+      if (mounted) setState(() => _rules = r);
+    }).catchError((Object _) {
+      if (mounted) setState(() => _rules = const BlueBadgeRules());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BlueBadgeRules? rules = _rules;
+    return AdminPanel(
+      title: 'Blue badge rules',
+      child: rules == null
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+          : Column(
+              children: <Widget>[
+                _stepper('Minimum account age (days)', rules.minAccountAgeDays, (int v) => _set(minAge: v)),
+                _stepper('Minimum posts', rules.minPosts, (int v) => _set(minPosts: v)),
+                _stepper('Minimum followers', rules.minFollowers, (int v) => _set(minFollowers: v)),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: rules.requireProfileComplete,
+                  onChanged: (bool v) => _set(complete: v),
+                  title: Text(context.tr('Profile must be complete')),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: rules.requireGoodStanding,
+                  onChanged: (bool v) => _set(standing: v),
+                  title: Text(context.tr('Account must be in good standing')),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      try {
+                        await AdminService().saveBlueRules(actor: widget.access, rules: rules);
+                        if (context.mounted) adminSnack(context, 'Blue badge rules saved.');
+                      } catch (error) {
+                        if (context.mounted) adminSnack(context, adminError(error));
+                      }
+                    },
+                    icon: const Icon(Icons.save_rounded),
+                    label: Text(context.tr('Save rules')),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  void _set({int? minAge, int? minPosts, int? minFollowers, bool? complete, bool? standing}) {
+    final BlueBadgeRules r = _rules!;
+    setState(() {
+      _rules = BlueBadgeRules(
+        minAccountAgeDays: minAge ?? r.minAccountAgeDays,
+        minPosts: minPosts ?? r.minPosts,
+        minFollowers: minFollowers ?? r.minFollowers,
+        requireProfileComplete: complete ?? r.requireProfileComplete,
+        requireGoodStanding: standing ?? r.requireGoodStanding,
+      );
+    });
+  }
+
+  Widget _stepper(String label, int value, ValueChanged<int> onChanged) => Row(
+    children: <Widget>[
+      Expanded(child: Text(context.tr(label))),
+      IconButton(onPressed: value <= 0 ? null : () => onChanged(value - 1), icon: const Icon(Icons.remove_circle_outline_rounded)),
+      SizedBox(width: 36, child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800))),
+      IconButton(onPressed: () => onChanged(value + 1), icon: const Icon(Icons.add_circle_outline_rounded)),
+    ],
+  );
+}
+
+//===================================================
+// REPORTS AND MODERATION (read-only queue for now)
+//===================================================
+
+class AdminReportsPage extends StatelessWidget {
+  const AdminReportsPage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!access.can('moderation.view')) {
+      return const AdminMessage(icon: Icons.lock_rounded, title: AdminService.notAuthorized);
+    }
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('reports').orderBy('createdAt', descending: true).limit(100).snapshots(),
+      builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
+        if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs = snap.data!.docs;
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+          children: <Widget>[
+            const AdminPanel(
+              title: 'Moderation actions',
+              child: Text(
+                'Reports are listed here as they come in. Dismiss, remove, warn and the other moderation actions on each report arrive with the next phase; until then, open the reported account to restrict, suspend or ban it.',
+              ),
+            ),
+            if (docs.isEmpty) const AdminMessage(icon: Icons.flag_outlined, title: 'No reports'),
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> d in docs)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: AdminColors.red.withValues(alpha: 0.15),
+                  child: const Icon(Icons.flag_rounded, color: AdminColors.red, size: 19),
+                ),
+                title: Text(
+                  '${(d.data()['type'] ?? 'content').toString()} · ${(d.data()['reason'] ?? '').toString()}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  <String>[
+                    adminDate((d.data()['createdAt'] as Timestamp?)?.toDate(), withTime: true),
+                    if ((d.data()['details'] ?? '').toString().isNotEmpty) (d.data()['details']).toString(),
+                  ].join('\n'),
+                ),
+                trailing: AdminChip((d.data()['status'] ?? 'pending').toString(), color: AdminColors.amber),
+                onTap: (d.data()['reportedPostOwnerId'] ?? '').toString().isEmpty || !access.can('users.profile')
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => AdminUserProfileScreen(access: access, uid: (d.data()['reportedPostOwnerId']).toString()),
+                        ),
+                      ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+//===================================================
+// PLATFORM SETTINGS (Super Admin)
+//===================================================
+
+class AdminSettingsPage extends StatelessWidget {
+  const AdminSettingsPage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!access.isSuperAdmin) {
+      return const AdminMessage(icon: Icons.lock_rounded, title: AdminService.notAuthorized);
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      children: <Widget>[
+        AdminPanel(
+          title: 'Default confidential restrictions',
+          subtitle: 'Written on the server only, so no administrator\'s phone ever receives them.',
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: () async {
+                final String message = await AdminService().setupDefaultRestrictions();
+                if (context.mounted) adminSnack(context, message);
+              },
+              icon: const Icon(Icons.lock_reset_rounded),
+              label: Text(context.tr('Add default restrictions to built-in roles')),
+            ),
+          ),
+        ),
+        _BlueRulesEditor(access: access),
+      ],
+    );
+  }
+}
+
+//===================================================
+// SECTIONS WHOSE TOOLS COME NEXT: real numbers now
+//===================================================
+
+class AdminSectionSoonPage extends StatelessWidget {
+  const AdminSectionSoonPage({
+    super.key,
+    required this.info,
+    required this.access,
+    this.kpis = const <Widget>[],
+    this.coming = const <String>[],
+    this.actions = const <Widget>[],
+  });
+
+  final AdminSectionInfo info;
+  final AdminAccess access;
+  final List<Widget> kpis;
+  final List<String> coming;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      children: <Widget>[
+        if (kpis.isNotEmpty) AdminGroup(title: info.title, children: kpis),
+        if (actions.isNotEmpty) ...<Widget>[
+          Wrap(spacing: 8, runSpacing: 8, children: actions),
+          const SizedBox(height: 16),
+        ],
+        if (coming.isNotEmpty)
+          AdminPanel(
+            title: 'Coming in the next phase',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                for (final String c in coming)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Padding(padding: EdgeInsets.only(top: 3, right: 8), child: Icon(Icons.schedule_rounded, size: 15, color: AdminColors.amber)),
+                        Expanded(child: Text(context.tr(c))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The page for each section.
+Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess access) {
+  final FirebaseFirestore db = FirebaseFirestore.instance;
+  final CollectionReference<Map<String, dynamic>> posts = db.collection('posts');
+  final DateTime now = DateTime.now();
+  final Timestamp today = Timestamp.fromDate(DateTime(now.year, now.month, now.day));
+  final AdminSectionInfo info = AdminSections.of(section);
+
+  switch (section) {
+    case AdminSection.overview:
+      return AdminOverviewPage(access: access);
+    case AdminSection.analytics:
+      return AdminOverviewPage(access: access, analyticsOnly: true);
+    case AdminSection.users:
+      return AdminUsersPage(access: access);
+    case AdminSection.verification:
+      return AdminVerificationPage(access: access);
+    case AdminSection.team:
+      return AdminTeamPage(access: access);
+    case AdminSection.reports:
+      return AdminReportsPage(access: access);
+    case AdminSection.security:
+      return AdminAuditPage(access: access);
+    case AdminSection.settings:
+      return AdminSettingsPage(access: access);
+    case AdminSection.content:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        kpis: <Widget>[
+          AdminKpiCard(label: 'Official posts', icon: Icons.verified_rounded, color: AdminColors.gold, load: () => AdminService.count(posts.where('uid', isEqualTo: nubifySuperAdminUid))),
+          AdminKpiCard(label: 'Official stories', icon: Icons.auto_stories_rounded, color: AdminColors.gold, load: () => AdminService.count(db.collection('stories').where('uid', isEqualTo: nubifySuperAdminUid))),
+        ],
+        coming: const <String>[
+          'Create, edit, publish and unpublish official posts and stories.',
+          'Global pinned posts (up to three, with an end date), labelled "Pinned by Nubify".',
+          'Official Nubify account management.',
+        ],
+      );
+    case AdminSection.posts:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        kpis: <Widget>[
+          AdminKpiCard(label: 'Total posts', icon: Icons.article_rounded, load: () => AdminService.count(posts)),
+          AdminKpiCard(label: 'Posts today', icon: Icons.post_add_rounded, load: () => AdminService.count(posts.where('createdAt', isGreaterThanOrEqualTo: today))),
+          AdminKpiCard(label: 'Total comments', icon: Icons.chat_bubble_outline_rounded, load: () => AdminService.count(db.collectionGroup('comments'))),
+          AdminKpiCard(label: 'Reported posts', icon: Icons.flag_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('reports').where('type', isEqualTo: 'post'))),
+        ],
+        coming: const <String>['Remove and restore posts and comments from the dashboard.', 'Pin and unpin posts globally.'],
+      );
+    case AdminSection.stories:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        kpis: <Widget>[
+          AdminKpiCard(label: 'Stories (all time)', icon: Icons.auto_stories_rounded, load: () => AdminService.count(db.collection('stories'))),
+          AdminKpiCard(label: 'Active stories', icon: Icons.bolt_rounded, color: AdminColors.amber, load: () => AdminService.count(db.collection('stories').where('expiresAt', isGreaterThan: Timestamp.fromDate(now)))),
+        ],
+        coming: const <String>['Remove reported stories.', 'Official stories already show first in everyone\'s story bar.'],
+      );
+    case AdminSection.nubuzz:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        kpis: <Widget>[
+          AdminKpiCard(label: 'NUBuzz videos', icon: Icons.play_circle_rounded, color: AdminColors.violet, load: () => AdminService.count(posts.where('isNUBuzz', isEqualTo: true))),
+        ],
+        coming: const <String>['Reported videos queue with remove and restore.', 'Video creation trends.'],
+      );
+    case AdminSection.marketplace:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        kpis: <Widget>[
+          AdminKpiCard(label: 'Listings', icon: Icons.storefront_rounded, color: AdminColors.amber, load: () => AdminService.count(db.collection('marketplaceProducts'))),
+          AdminKpiCard(label: 'Reported listings', icon: Icons.report_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('marketplaceReports'))),
+        ],
+        coming: const <String>['Review, approve, reject, remove and restore listings from here.', 'Listing trends.'],
+      );
+    case AdminSection.ai:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        coming: const <String>[
+          'NUBI AI is not live on the server yet, so no usage exists to show.',
+          'Study sessions, questions, flashcards, files, input/output/total tokens, by student and faculty.',
+          'Model, limits and fallback settings (API keys stay on the server).',
+        ],
+      );
+    case AdminSection.arabic:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        coming: const <String>['Create, edit and publish Egyptian Arabic decks with vocabulary, transliteration and audio.', 'Students only see published decks.'],
+      );
+    case AdminSection.spaces:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        coming: const <String>['Live Spaces (Huddles) are not live on the server yet.', 'Rooms, participants and reported rooms will show here (up to seven speakers per room stays unchanged).'],
+      );
+    case AdminSection.messaging:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        coming: const <String>['Messaging activity counts only. Message contents stay private.'],
+      );
+    case AdminSection.map:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        kpis: <Widget>[
+          AdminKpiCard(label: 'Campus Map places', icon: Icons.place_rounded, color: AdminColors.green, load: () => AdminService.count(db.collection('campusPlaces'))),
+        ],
+        actions: <Widget>[
+          FilledButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const NubMapScreen())),
+            icon: const Icon(Icons.map_rounded),
+            label: Text(context.tr('Open NUB Map')),
+          ),
+        ],
+        coming: const <String>['Campus Map Managers editing places (today only the Super Admin can).', 'Map usage analytics.'],
+      );
+    case AdminSection.honorary:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        actions: <Widget>[
+          FilledButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const HonoraryRecognitionScreen())),
+            icon: const Icon(Icons.military_tech_rounded),
+            label: Text(context.tr('Open Honorary Recognition')),
+          ),
+        ],
+        coming: const <String>['Add, edit, reorder, publish and delete recipients from the dashboard.'],
+      );
+    case AdminSection.announcements:
+      return AdminSectionSoonPage(
+        info: info,
+        access: access,
+        coming: const <String>['Announcements with title, body, image, faculty targeting, schedule and expiry.', 'Delivery statistics.'],
+      );
+  }
+}

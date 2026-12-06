@@ -1,0 +1,600 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../l10n/nubify_text.dart';
+
+//===================================================
+// ADMIN DASHBOARD BUILDING BLOCKS
+//===================================================
+
+abstract final class AdminColors {
+  static const Color sky = Color(0xFF29B6F6);
+  static const Color royal = Color(0xFF1565C0);
+  static const Color gold = Color(0xFFF2B01E);
+  static const Color green = Color(0xFF22B567);
+  static const Color red = Color(0xFFE5484D);
+  static const Color amber = Color(0xFFF59E0B);
+  static const Color violet = Color(0xFF8B5CF6);
+
+  static Color card(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF15202E)
+      : Colors.white;
+
+  static Color line(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? Colors.white12
+      : Colors.black12;
+
+  static Color muted(BuildContext context) => Theme.of(context).colorScheme.onSurfaceVariant;
+}
+
+String adminNumber(num? value) {
+  if (value == null) return '–';
+  final int n = value.round();
+  if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(n >= 10000000 ? 0 : 1)}M';
+  if (n >= 10000) return '${(n / 1000).toStringAsFixed(0)}K';
+  if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
+  return '$n';
+}
+
+String adminDate(DateTime? time, {bool withTime = false}) {
+  if (time == null) return '–';
+  final DateTime t = time.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final String date = '${two(t.day)}/${two(t.month)}/${t.year}';
+  return withTime ? '$date · ${two(t.hour)}:${two(t.minute)}' : date;
+}
+
+/// A titled group of cards.
+class AdminGroup extends StatelessWidget {
+  const AdminGroup({super.key, required this.title, required this.children, this.subtitle});
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            context.tr(title),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.2),
+          ),
+          if (subtitle != null) ...<Widget>[
+            const SizedBox(height: 3),
+            Text(context.tr(subtitle!), style: TextStyle(color: AdminColors.muted(context), fontSize: 12.5)),
+          ],
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) {
+              final int columns = box.maxWidth >= 1000
+                  ? 4
+                  : box.maxWidth >= 640
+                  ? 3
+                  : 2;
+              final double width = (box.maxWidth - (columns - 1) * 10) / columns;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: <Widget>[
+                  for (final Widget child in children) SizedBox(width: width, child: child),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A KPI: loads its real number, tap to open the records
+/// behind it.
+class AdminKpiCard extends StatefulWidget {
+  const AdminKpiCard({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.load,
+    this.color = AdminColors.sky,
+    this.onTap,
+    this.note,
+  });
+
+  final String label;
+  final IconData icon;
+  final Future<num?> Function() load;
+  final Color color;
+  final VoidCallback? onTap;
+
+  /// Small text under the number (e.g. "since tracking began").
+  final String? note;
+
+  @override
+  State<AdminKpiCard> createState() => _AdminKpiCardState();
+}
+
+class _AdminKpiCardState extends State<AdminKpiCard> {
+  late Future<num?> _value = widget.load();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AdminColors.card(context),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: widget.onTap,
+        onLongPress: () => setState(() => _value = widget.load()),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AdminColors.line(context)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: widget.color.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(widget.icon, color: widget.color, size: 18),
+                  ),
+                  const Spacer(),
+                  if (widget.onTap != null)
+                    Icon(Icons.chevron_right_rounded, size: 18, color: AdminColors.muted(context)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              FutureBuilder<num?>(
+                future: _value,
+                builder: (BuildContext context, AsyncSnapshot<num?> snap) {
+                  if (snap.connectionState != ConnectionState.done) {
+                    return const SizedBox(
+                      height: 30,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AdminColors.sky),
+                        ),
+                      ),
+                    );
+                  }
+                  final num? value = snap.data;
+                  return Text(
+                    value == null ? context.tr('Not available') : adminNumber(value),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: value == null ? 14 : 26,
+                      height: 1.15,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
+                      color: value == null ? AdminColors.muted(context) : null,
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 2),
+              Text(
+                context.tr(widget.label),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AdminColors.muted(context)),
+              ),
+              if (widget.note != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    context.tr(widget.note!),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: AdminColors.muted(context)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A rounded panel with a title (charts, lists).
+class AdminPanel extends StatelessWidget {
+  const AdminPanel({super.key, required this.title, required this.child, this.trailing, this.subtitle});
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(
+        color: AdminColors.card(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AdminColors.line(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(context.tr(title), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    if (subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          context.tr(subtitle!),
+                          style: TextStyle(fontSize: 12, color: AdminColors.muted(context)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class AdminChip extends StatelessWidget {
+  const AdminChip(this.text, {super.key, this.color = AdminColors.sky, this.icon});
+
+  final String text;
+  final Color color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (icon != null) ...<Widget>[Icon(icon, size: 13, color: color), const SizedBox(width: 4)],
+          Flexible(
+            child: Text(
+              context.tr(text),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Color adminStatusColor(String status) => switch (status) {
+  'active' => AdminColors.green,
+  'restricted' => AdminColors.amber,
+  'suspended' => AdminColors.amber,
+  'inactive' => Colors.grey,
+  'banned' || 'revoked' => AdminColors.red,
+  'open' => AdminColors.amber,
+  'resolved' => AdminColors.green,
+  _ => Colors.grey,
+};
+
+/// Empty, error and "not tracked yet" messages.
+class AdminMessage extends StatelessWidget {
+  const AdminMessage({super.key, required this.icon, required this.title, this.body});
+
+  final IconData icon;
+  final String title;
+  final String? body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+      child: Column(
+        children: <Widget>[
+          Icon(icon, size: 40, color: AdminColors.muted(context)),
+          const SizedBox(height: 10),
+          Text(context.tr(title), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
+          if (body != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              context.tr(body!),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AdminColors.muted(context), fontSize: 13),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks to confirm a sensitive action, with a reason.
+/// Returns the reason, or null when cancelled.
+Future<String?> adminConfirm(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+  bool needsReason = true,
+  Color color = AdminColors.red,
+}) {
+  final TextEditingController reason = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (BuildContext dialogContext) => AlertDialog(
+      title: Text(context.tr(title)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(context.tr(message)),
+          if (needsReason) ...<Widget>[
+            const SizedBox(height: 12),
+            TextField(
+              controller: reason,
+              maxLines: 3,
+              minLines: 1,
+              decoration: InputDecoration(
+                labelText: context.tr('Reason (kept in the audit log)'),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(context.tr('Cancel'))),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: color),
+          onPressed: () {
+            if (needsReason && reason.text.trim().isEmpty) return;
+            Navigator.pop(dialogContext, reason.text.trim());
+          },
+          child: Text(context.tr(action)),
+        ),
+      ],
+    ),
+  ).whenComplete(reason.dispose);
+}
+
+void adminSnack(BuildContext context, String text) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(context.tr(text))));
+}
+
+/// A refused action always shows the same neutral message.
+String adminError(Object error) {
+  final String text = error.toString();
+  if (text.contains('not authorized') || text.contains('permission-denied')) {
+    return 'You are not authorized to perform this action.';
+  }
+  return 'Something went wrong. Please try again.';
+}
+
+//===================================================
+// CHARTS (drawn here, no extra package)
+//===================================================
+
+class AdminChartPoint {
+  const AdminChartPoint(this.label, this.value);
+
+  final String label;
+  final double value;
+}
+
+/// Bars with their value on top; tap a bar to highlight it.
+class AdminBarChart extends StatefulWidget {
+  const AdminBarChart({super.key, required this.points, this.color = AdminColors.sky, this.height = 180});
+
+  final List<AdminChartPoint> points;
+  final Color color;
+  final double height;
+
+  @override
+  State<AdminBarChart> createState() => _AdminBarChartState();
+}
+
+class _AdminBarChartState extends State<AdminBarChart> {
+  int? _selected;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.points.isEmpty) {
+      return const AdminMessage(icon: Icons.bar_chart_rounded, title: 'No data yet');
+    }
+    final double max = widget.points.map((AdminChartPoint p) => p.value).fold<double>(0, math.max);
+    final TextStyle small = TextStyle(fontSize: 10.5, color: AdminColors.muted(context));
+    return SizedBox(
+      height: widget.height,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          for (int i = 0; i < widget.points.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _selected = _selected == i ? null : i),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: <Widget>[
+                      Text(
+                        adminNumber(widget.points[i].value),
+                        style: small.copyWith(
+                          fontWeight: _selected == i ? FontWeight.w900 : FontWeight.w600,
+                          color: _selected == i ? widget.color : null,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 450),
+                        curve: Curves.easeOutCubic,
+                        height: max <= 0
+                            ? 2
+                            : math.max(2, (widget.height - 44) * widget.points[i].value / max),
+                        decoration: BoxDecoration(
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: <Color>[
+                              widget.color.withValues(alpha: _selected == null || _selected == i ? 0.75 : 0.3),
+                              widget.color.withValues(alpha: _selected == null || _selected == i ? 1 : 0.4),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.points[i].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: small,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A line with a soft fill under it.
+class AdminLineChart extends StatelessWidget {
+  const AdminLineChart({super.key, required this.points, this.color = AdminColors.sky, this.height = 170});
+
+  final List<AdminChartPoint> points;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (points.isEmpty) {
+      return const AdminMessage(icon: Icons.show_chart_rounded, title: 'No data yet');
+    }
+    final TextStyle small = TextStyle(fontSize: 10.5, color: AdminColors.muted(context));
+    return Column(
+      children: <Widget>[
+        SizedBox(
+          height: height,
+          width: double.infinity,
+          child: CustomPaint(
+            painter: _LinePainter(points, color, AdminColors.line(context), small),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: <Widget>[
+            for (final AdminChartPoint point in points)
+              Expanded(
+                child: Text(point.label, textAlign: TextAlign.center, maxLines: 1, style: small),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _LinePainter extends CustomPainter {
+  const _LinePainter(this.points, this.color, this.grid, this.textStyle);
+
+  final List<AdminChartPoint> points;
+  final Color color;
+  final Color grid;
+  final TextStyle textStyle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double max = points.map((AdminChartPoint p) => p.value).fold<double>(0, math.max);
+    final double top = 16;
+    final double usable = size.height - top - 4;
+    final double slot = size.width / points.length;
+    Offset at(int i) => Offset(
+      slot * i + slot / 2,
+      top + usable - (max <= 0 ? 0 : usable * points[i].value / max),
+    );
+
+    final Paint gridPaint = Paint()
+      ..color = grid
+      ..strokeWidth = 1;
+    for (int g = 0; g <= 3; g++) {
+      final double y = top + usable * g / 3;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    final Path line = Path()..moveTo(at(0).dx, at(0).dy);
+    for (int i = 1; i < points.length; i++) {
+      final Offset a = at(i - 1);
+      final Offset b = at(i);
+      final double mid = (a.dx + b.dx) / 2;
+      line.cubicTo(mid, a.dy, mid, b.dy, b.dx, b.dy);
+    }
+    final Path fill = Path.from(line)
+      ..lineTo(at(points.length - 1).dx, top + usable)
+      ..lineTo(at(0).dx, top + usable)
+      ..close();
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[color.withValues(alpha: 0.35), color.withValues(alpha: 0.02)],
+        ).createShader(Rect.fromLTWH(0, top, size.width, usable)),
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.6
+        ..strokeCap = StrokeCap.round,
+    );
+    for (int i = 0; i < points.length; i++) {
+      canvas.drawCircle(at(i), 3.4, Paint()..color = color);
+      final TextPainter label = TextPainter(
+        text: TextSpan(text: adminNumber(points[i].value), style: textStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      label.paint(canvas, at(i) - Offset(label.width / 2, label.height + 4));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) => old.points != points || old.color != color;
+}

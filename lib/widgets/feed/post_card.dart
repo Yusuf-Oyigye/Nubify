@@ -29,6 +29,7 @@ import '../common/translatable_text.dart';
 import '../links/universal_link_text.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../profile/person_picture.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //===================================================
 // POST CARD
@@ -2842,7 +2843,7 @@ class _PostCardState extends State<PostCard> {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Expanded(
+                    Flexible(
                       child: Text(
                         widget.post.fullName.isNotEmpty
                             ? NubifyNames.display(widget.post.fullName)
@@ -2855,6 +2856,11 @@ class _PostCardState extends State<PostCard> {
                         ),
                       ),
                     ),
+
+                    // Verification seal beside the name.
+                    UserVerifiedBadge(uid: widget.post.uid, size: 16),
+
+                    const Spacer(),
 
                     //===================================================
                     // "文A TRANSLATE" AT THE END OF THE NAME LINE,

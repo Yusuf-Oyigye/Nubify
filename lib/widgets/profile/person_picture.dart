@@ -22,6 +22,7 @@ class PersonPictureInfo {
     required this.photoUrl,
     required this.style,
     required this.faculty,
+    this.badge = '',
   });
 
   factory PersonPictureInfo.fromProfile(Map<String, dynamic> data) {
@@ -29,12 +30,16 @@ class PersonPictureInfo {
       photoUrl: (data['photoUrl'] ?? '').toString().trim(),
       style: NubifyAvatarStyle.fromProfile(data),
       faculty: (data['faculty'] ?? '').toString().trim(),
+      badge: (data['verifiedBadge'] ?? '').toString().trim(),
     );
   }
 
   final String photoUrl;
   final String style;
   final String faculty;
+
+  /// Their verification badge ('blue', 'green' or '').
+  final String badge;
 }
 
 abstract final class PersonPictures {

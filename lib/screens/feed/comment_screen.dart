@@ -16,6 +16,7 @@ import '../../widgets/common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/profile/person_picture.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // COMMENTS SCREEN
@@ -979,6 +980,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
                               fontSize: 14,
                             ),
                           ),
+
+                          UserVerifiedBadge(uid: uid, size: 14, padding: EdgeInsets.zero),
 
                         ],
                       ),
@@ -2821,6 +2824,8 @@ class _RepliesSectionState extends State<_RepliesSection> {
                                   fontSize: 13,
                                 ),
                               ),
+
+                              UserVerifiedBadge(uid: uid, size: 13, padding: EdgeInsets.zero),
 
                             ],
                           ),

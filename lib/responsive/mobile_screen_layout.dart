@@ -18,6 +18,10 @@ import '../services/notifications/notification_service.dart';
 import '../services/profile/profile_service.dart';
 import '../widgets/marketplace/marketplace_brand_icon.dart';
 import '../widgets/profile/person_picture.dart';
+import '../screens/admin/admin_dashboard_screen.dart';
+import '../screens/admin/admin_more_pages.dart';
+import '../services/admin/admin_service.dart';
+import '../widgets/admin/nubify_verification_badge.dart';
 import '../widgets/common/nubify_count_badge.dart';
 import '../widgets/huddles/huddle_mini_bar.dart';
 import '../l10n/nubify_text.dart';
@@ -43,6 +47,11 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
   // Live counts on the Chat and Notifications icons. They
   // go down as each message, call or notification is seen.
   StreamSubscription<int>? _chatPendingSubscription;
+
+  // Officials (Super Admin, moderators, officers, managers)
+  // get the ☰ menu with the Admin Dashboard.
+  StreamSubscription<AdminAccess>? _adminSubscription;
+  AdminAccess _admin = AdminAccess.none;
   StreamSubscription<int>? _notificationUnreadSubscription;
   int _chatPendingCount = 0;
   int _notificationUnreadCount = 0;
@@ -94,6 +103,13 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
     super.initState();
     // People without a profile picture get their faculty avatar.
     unawaited(ProfileService().ensureAvatarPhoto());
+    // Counts towards daily / weekly / monthly active users.
+    unawaited(AdminService.markActive());
+    _adminSubscription = AdminService.watchMyAccess().listen((AdminAccess access) {
+      if (mounted && (access.isOfficial != _admin.isOfficial || access.roleTitle != _admin.roleTitle)) {
+        setState(() => _admin = access);
+      }
+    });
     _chatPendingSubscription = ChatBadgeService.instance
         .totalPendingStream()
         .listen((int count) {
@@ -214,6 +230,7 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
 
   @override
   void dispose() {
+    _adminSubscription?.cancel();
     _chatPendingSubscription?.cancel();
     _notificationUnreadSubscription?.cancel();
     _homePlaybackEnabled.value = false;
@@ -307,6 +324,9 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // The ☰ menu: officials only.
+      drawer: _admin.isOfficial ? _AdminDrawer(access: _admin) : null,
+
       //===================================================
       // NUBUZZ HAS ITS OWN HEADER
       //===================================================
@@ -327,6 +347,20 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
               scrolledUnderElevation: 0,
 
               automaticallyImplyLeading: false,
+
+              // ☰ for officials only; everyone else sees the
+              // header exactly as before.
+              leading: _admin.isOfficial
+                  ? Builder(
+                      builder: (BuildContext menuContext) => IconButton(
+                        tooltip: context.tr('Admin menu'),
+                        icon: const Icon(Icons.menu_rounded, size: 28),
+                        onPressed: () => Scaffold.of(menuContext).openDrawer(),
+                      ),
+                    )
+                  : null,
+              leadingWidth: _admin.isOfficial ? 48 : null,
+              titleSpacing: _admin.isOfficial ? 0 : null,
 
               title: _page == 1
                   // Shrinks to fit beside the top-bar icons on small phones.
@@ -512,3 +546,76 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
     );
   }
 }
+
+//===================================================
+// THE ☰ MENU (officials only)
+//===================================================
+
+class _AdminDrawer extends StatelessWidget {
+  const _AdminDrawer({required this.access});
+
+  final AdminAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool gold = access.isSuperAdmin;
+    void open(Widget screen) {
+      Navigator.pop(context);
+      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+    }
+
+    return Drawer(
+      child: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 16, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      PersonCircle(uid: access.uid, radius: 26),
+                      const SizedBox(width: 12),
+                      NubifyVerificationBadge(
+                        level: gold ? NubifyBadgeLevel.gold : NubifyBadgeLevel.green,
+                        size: 22,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    context.tr(access.roleTitle),
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      color: gold ? const Color(0xFFF2B01E) : const Color(0xFF22B567),
+                    ),
+                  ),
+                  Text(
+                    context.tr('Nubify administration'),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.space_dashboard_rounded, color: Color(0xFF29B6F6)),
+              title: Text(context.tr('Admin Dashboard'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(context.tr(gold ? 'Every section' : 'The sections your role allows')),
+              onTap: () => open(const AdminDashboardScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.badge_rounded, color: Color(0xFF29B6F6)),
+              title: Text(context.tr('My Role and Responsibilities')),
+              onTap: () => open(const MyAdminRoleScreen()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

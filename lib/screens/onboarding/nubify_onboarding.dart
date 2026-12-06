@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/nubify_text.dart';
 import '../../services/auth/auth_method.dart';
 import '../../services/profile/profile_service.dart';
 import '../profile/edit_profile_screen.dart';
 import '../profile/user_connections_screen.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // FIRST STEPS AFTER SIGNING UP
@@ -121,6 +121,15 @@ class _NubifyOnboardingGateState extends State<NubifyOnboardingGate> {
           return _SettingUp(showMessage: newAccount);
         }
 
+        // Suspended or banned by an administrator.
+        final String status = (doc.data()?['accountStatus'] ?? 'active').toString();
+        if (status == 'suspended' || status == 'banned') {
+          return _AccountBlocked(
+            banned: status == 'banned',
+            reason: (doc.data()?['accountStatusReason'] ?? '').toString(),
+          );
+        }
+
         // A profile saved without its details (by the old
         // signup problem: no faculty, the username as the
         // full name): add them back once, first.
@@ -144,6 +153,66 @@ class _NubifyOnboardingGateState extends State<NubifyOnboardingGate> {
 // details): Edit Profile puts back the full name,
 // faculty, hobbies, favourite quote and picture.
 //===================================================
+
+//===================================================
+// ACCOUNT SUSPENDED OR BANNED
+//===================================================
+
+class _AccountBlocked extends StatelessWidget {
+  const _AccountBlocked({required this.banned, required this.reason});
+
+  final bool banned;
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = banned ? const Color(0xFFE5484D) : const Color(0xFFF59E0B);
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Icon(banned ? Icons.gpp_bad_rounded : Icons.pause_circle_rounded, size: 64, color: color),
+              const SizedBox(height: 18),
+              Text(
+                context.tr(banned ? 'Your account has been banned' : 'Your account is suspended'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                context.tr(
+                  banned
+                      ? 'A Nubify administrator removed this account for breaking the community rules.'
+                      : 'A Nubify administrator has paused this account. You can use Nubify again once it is reactivated.',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15, height: 1.4),
+              ),
+              if (reason.trim().isNotEmpty) ...<Widget>[
+                const SizedBox(height: 14),
+                Text(
+                  '${context.tr('Reason')}: $reason',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
+              const SizedBox(height: 28),
+              OutlinedButton.icon(
+                onPressed: () => FirebaseAuth.instance.signOut(),
+                icon: const Icon(Icons.logout_rounded),
+                label: Text(context.tr('Log out')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _FinishProfile extends StatelessWidget {
   const _FinishProfile();
@@ -482,10 +551,8 @@ class _FollowDeveloperStepState extends State<FollowDeveloperStep> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        const Icon(
-                          Symbols.verified_rounded,
-                          fill: 1,
-                          color: _gold,
+                        const NubifyVerificationBadge(
+                          level: NubifyBadgeLevel.gold,
                           size: 22,
                         ),
                       ],

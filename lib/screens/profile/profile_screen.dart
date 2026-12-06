@@ -33,6 +33,7 @@ import '../../widgets/profile/profile_vertical_feed.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../onboarding/nubify_onboarding.dart' show nubifyDeveloperUid;
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // PROFILE SCREEN
@@ -1307,19 +1308,17 @@ class _ProfileScreenState extends State<ProfileScreen>
             TextSpan(
               children: <InlineSpan>[
                 TextSpan(text: displayName),
-                // The developer (super admin): a gold tick.
-                if (_profileUid == nubifyDeveloperUid)
-                  const WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 6),
-                      child: Icon(
-                        Icons.verified_rounded,
-                        color: _founderGold,
-                        size: 21,
-                      ),
-                    ),
+                // Their verification seal: gold (Super Admin),
+                // green (official) or blue (verified member).
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: UserVerifiedBadge(
+                    uid: _profileUid,
+                    storedBadge: (data['verifiedBadge'] ?? '').toString(),
+                    size: 21,
+                    padding: const EdgeInsets.only(left: 6),
                   ),
+                ),
               ],
             ),
 

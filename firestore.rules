@@ -638,6 +638,100 @@ match /calls/{callId} {
     }
 
     //===================================================
+    // NUBIFY ADMINISTRATION (roles and permissions)
+    //
+    // The Super Admin is one fixed account. Everyone else's
+    // powers come from their own appointment document
+    // (adminAppointments/{uid}): status "active" plus the
+    // permission keys listed in it. Only the Super Admin can
+    // write appointments, so nobody can raise their own
+    // permissions.
+    //===================================================
+
+    function nubifySuperAdminUid() {
+      return 'kLMNyzE7q9eoatfHuZrXZ7sb7vb2';
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.uid == nubifySuperAdminUid();
+    }
+
+    function nubifyAppointment() {
+      return get(/databases/$(database)/documents/adminAppointments/$(request.auth.uid));
+    }
+
+    function isActiveAdmin() {
+      return isSuperAdmin() ||
+          (
+            isSignedIn() &&
+            exists(/databases/$(database)/documents/adminAppointments/$(request.auth.uid)) &&
+            nubifyAppointment().data.status == 'active'
+          );
+    }
+
+    function hasAdminPermission(permission) {
+      return isSuperAdmin() ||
+          (
+            isActiveAdmin() &&
+            permission in nubifyAppointment().data.get('permissions', [])
+          );
+    }
+
+    // Restricted, suspended and banned accounts cannot post,
+    // comment, reply or add stories.
+    function nubifyAccountActive() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('accountStatus', 'active') == 'active';
+    }
+
+    // Fields on a profile that only administrators change.
+    function nubifyAdminFieldsUnchanged() {
+      return !request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasAny(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId']);
+    }
+
+    // An administrator changing someone's badge or account
+    // status: only with the matching permission, never on
+    // the Super Admin or themselves, never to Gold, and
+    // always together with its audit record.
+    function nubifyAdminUserUpdate(uid) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let actionId = request.resource.data.get('adminActionId', '');
+      let newBadge = request.resource.data.get('verifiedBadge', null);
+      let oldBadge = resource.data.get('verifiedBadge', null);
+      let newStatus = request.resource.data.get('accountStatus', 'active');
+      return isActiveAdmin() &&
+          uid != nubifySuperAdminUid() &&
+          uid != request.auth.uid &&
+          changed.hasOnly(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId']) &&
+          actionId is string &&
+          actionId != '' &&
+          existsAfter(/databases/$(database)/documents/adminAudit/$(actionId)) &&
+          getAfter(/databases/$(database)/documents/adminAudit/$(actionId)).data.actorUid == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/adminAudit/$(actionId)).data.targetId == uid &&
+          newBadge != 'gold' &&
+          (
+            !changed.hasAny(['verifiedBadge']) ||
+            (
+              (oldBadge == 'green' || newBadge == 'green')
+                  ? isSuperAdmin()
+                  : (newBadge == 'blue'
+                      ? hasAdminPermission('badges.blue_assign')
+                      : hasAdminPermission('badges.blue_revoke'))
+            )
+          ) &&
+          (
+            !changed.hasAny(['accountStatus']) ||
+            (newStatus == 'active' && hasAdminPermission('users.reactivate')) ||
+            (newStatus == 'restricted' && (hasAdminPermission('moderation.restrict') || hasAdminPermission('users.suspend'))) ||
+            (newStatus == 'suspended' && (hasAdminPermission('users.suspend') || hasAdminPermission('moderation.suspend'))) ||
+            (newStatus == 'banned' && (hasAdminPermission('users.ban') || hasAdminPermission('moderation.ban')))
+          );
+    }
+
+    //===================================================
     // REACTIONS (🩵 🔥 😂 🥲 😍 🚀)
     //
     // reactions.{uid} on a post or story: anyone may set or
@@ -1521,7 +1615,8 @@ match /calls/{callId} {
 
       allow create: if isSignedIn() &&
           request.resource.data.uid ==
-              request.auth.uid;
+              request.auth.uid &&
+          nubifyAccountActive();
 
       //===================================================
       // UPDATE
@@ -1672,7 +1767,8 @@ match /calls/{callId} {
 
         allow create: if isSignedIn() &&
             request.resource.data.uid ==
-                request.auth.uid;
+                request.auth.uid &&
+            nubifyAccountActive();
 
         //===================================================
         // UPDATE
@@ -1745,7 +1841,8 @@ match /calls/{callId} {
 
           allow create: if isSignedIn() &&
               request.resource.data.uid ==
-                  request.auth.uid;
+                  request.auth.uid &&
+              nubifyAccountActive();
 
           allow update: if isSignedIn() &&
               (
@@ -1894,7 +1991,8 @@ match /calls/{callId} {
       allow create: if isCurrentUser(
         uid
       ) &&
-          nubifyHoldsUsername(uid);
+          nubifyHoldsUsername(uid) &&
+          !request.resource.data.keys().hasAny(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId']);
 
       //===================================================
       // PROFILE OWNER CAN UPDATE OWN PROFILE.
@@ -1909,6 +2007,7 @@ match /calls/{callId} {
             (
               request.auth.uid ==
                   uid &&
+              nubifyAdminFieldsUnchanged() &&
               (
                 nubifyUsernameUnchanged() ||
                 (
@@ -1923,6 +2022,10 @@ match /calls/{callId} {
             changedOnly([
               'followers'
             ])
+
+            ||
+
+            nubifyAdminUserUpdate(uid)
           );
 
       allow delete: if isCurrentUser(
@@ -2115,6 +2218,9 @@ match /calls/{callId} {
       // Public discovery queries must filter status == available and
       // publicVisible == true. Owner management queries must filter sellerId
       // to the caller. Review dashboards require a reviewer custom claim.
+      // Dashboard totals for the Marketplace team.
+      allow list: if hasAdminPermission('market.view');
+
       allow list: if marketplaceHasSafeListLimit(50) &&
           (
             isMarketplaceReviewer() ||
@@ -2167,6 +2273,83 @@ match /calls/{callId} {
     // private details no longer name it (account deleted
     // or signup undone).
     //===================================================
+
+    //===================================================
+    // ADMINISTRATION
+    //
+    // adminRoles          what holders of a role see
+    // adminRolesPrivate   confidential restrictions: the
+    //                     Super Admin only (no other account
+    //                     can read or query them)
+    // adminAppointments   one per administrator: they read
+    //                     their own; only the Super Admin
+    //                     writes (nobody raises their own
+    //                     permissions)
+    // adminAudit          append-only record of actions
+    // adminEscalations    cases sent to the Super Admin
+    //===================================================
+
+    match /adminRoles/{roleId} {
+      allow read: if isSuperAdmin() || hasAdminPermission('team.view');
+      allow write: if isSuperAdmin() && roleId != 'super_admin';
+    }
+
+    match /adminRolesPrivate/{roleId} {
+      allow read, write: if isSuperAdmin();
+    }
+
+    match /adminAppointments/{uid} {
+      allow get: if isSignedIn() &&
+          (request.auth.uid == uid || isSuperAdmin() || hasAdminPermission('team.view'));
+      allow list: if isSuperAdmin() || hasAdminPermission('team.view');
+      allow create, update: if isSuperAdmin() &&
+          uid != nubifySuperAdminUid() &&
+          request.resource.data.roleId != 'super_admin' &&
+          request.resource.data.uid == uid &&
+          request.resource.data.status in ['active', 'suspended', 'inactive', 'revoked'];
+      allow delete: if isSuperAdmin();
+    }
+
+    match /adminAppointmentsPrivate/{uid} {
+      allow read, write: if isSuperAdmin();
+    }
+
+    match /adminAudit/{entryId} {
+      allow create: if isActiveAdmin() &&
+          request.resource.data.actorUid == request.auth.uid &&
+          request.resource.data.createdAt == request.time;
+      allow read: if isSuperAdmin() ||
+          hasAdminPermission('security.audit') ||
+          (isActiveAdmin() && resource.data.actorUid == request.auth.uid);
+      allow update, delete: if false;
+    }
+
+    match /adminEscalations/{caseId} {
+      allow create: if isActiveAdmin() &&
+          request.resource.data.fromUid == request.auth.uid &&
+          request.resource.data.status == 'open';
+      allow read: if isSuperAdmin() ||
+          (isSignedIn() && resource.data.fromUid == request.auth.uid);
+      allow update: if isSuperAdmin();
+      allow delete: if false;
+    }
+
+    // Platform settings (e.g. Blue badge rules).
+    match /platformConfig/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin() ||
+          (docId == 'verification' && hasAdminPermission('verification.configure'));
+    }
+
+    // One record per person per active day (real DAU).
+    match /userActivity/{entryId} {
+      allow create, update: if isSignedIn() &&
+          request.resource.data.uid == request.auth.uid &&
+          entryId == request.resource.data.day + '_' + request.auth.uid;
+      allow read: if hasAdminPermission('dashboard.analytics') ||
+          hasAdminPermission('dashboard.overview');
+      allow delete: if false;
+    }
 
     match /studentEmails/{mail} {
 
@@ -2298,6 +2481,8 @@ match /calls/{callId} {
     //===================================================
 
     match /marketplaceReports/{reportId} {
+
+      allow read: if hasAdminPermission('market.view');
 
       allow create: if isAuthenticated() &&
           marketplaceValidReportCreate(
@@ -2633,7 +2818,8 @@ match /calls/{callId} {
 
       allow create: if isSignedIn() &&
           request.resource.data.uid ==
-              request.auth.uid;
+              request.auth.uid &&
+          nubifyAccountActive();
 
       //===================================================
       // STORY UPDATE
@@ -2857,6 +3043,9 @@ match /calls/{callId} {
 
       allow create: if isSignedIn();
 
+      // Moderators and the Super Admin review reports.
+      allow read: if hasAdminPermission('moderation.view');
+
       //===================================================
       // NORMAL USERS SHOULD NOT BROWSE OTHER REPORTS.
       //
@@ -2891,12 +3080,19 @@ match /calls/{callId} {
       allow read: if isSignedIn() &&
           resource.data.uid ==
               request.auth.uid;
+
+      // Dashboard totals and a user's admin profile.
+      allow read: if hasAdminPermission('dashboard.analytics') ||
+          hasAdminPermission('users.profile');
     }
 
     match /{path=**}/replies/{replyId} {
       allow read: if isSignedIn() &&
           resource.data.uid ==
               request.auth.uid;
+
+      allow read: if hasAdminPermission('dashboard.analytics') ||
+          hasAdminPermission('users.profile');
     }
 
     //===================================================

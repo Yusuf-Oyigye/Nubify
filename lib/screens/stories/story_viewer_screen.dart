@@ -28,6 +28,7 @@ import '../common/report_screen.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../utils/feed/mentions.dart';
 import '../../widgets/profile/person_picture.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // STORY VIEWER SCREEN
@@ -1988,6 +1989,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                           ),
                         ),
                       ),
+
+                      UserVerifiedBadge(uid: story.uid, size: 15),
 
                       const SizedBox(width: 7),
 

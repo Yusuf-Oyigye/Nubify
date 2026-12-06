@@ -1591,3 +1591,6 @@ Object.assign(exports, require("./push"));
 //GAMES (leaderboards when a game finishes)
 Object.assign(exports, require("./games"));
 
+//ADMINISTRATION (default confidential role restrictions)
+Object.assign(exports, require("./admin"));
+
