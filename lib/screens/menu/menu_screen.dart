@@ -21,6 +21,7 @@ import '../games/games_hub_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../../services/notifications/push_notifications.dart';
 import '../map/nub_map_screen.dart';
+import '../../widgets/profile/person_picture.dart';
 
 //===================================================
 // NUBIFY — PREMIUM MENU SCREEN
@@ -699,10 +700,12 @@ class _MenuScreenState extends State<MenuScreen> {
                 // PROFILE PICTURE
                 //===================================
 
+                // A round picture inside a sky-blue ring, the same
+                // round picture as on the feed.
                 Container(
                   width: 42,
                   height: 42,
-                  clipBehavior: Clip.antiAlias,
+                  padding: const EdgeInsets.all(2.2),
 
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -713,23 +716,11 @@ class _MenuScreenState extends State<MenuScreen> {
                     ),
                   ),
 
-                  child: photoUrl.isEmpty
-                      ? const Icon(
-                          Icons.person_rounded,
-                          color: nubifySky,
-                          size: 24,
-                        )
-                      : Image.network(
-                          photoUrl,
-                          fit: BoxFit.cover,
-
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(
-                                Icons.person_rounded,
-                                color: nubifySky,
-                                size: 24,
-                              ),
-                        ),
+                  child: PersonCircle(
+                    uid: account.uid,
+                    photoUrl: photoUrl,
+                    radius: 16.6,
+                  ),
                 ),
 
                 const SizedBox(width: 11),

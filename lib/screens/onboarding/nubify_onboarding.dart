@@ -431,7 +431,7 @@ class _FollowDeveloperStepState extends State<FollowDeveloperStep> {
               const SizedBox(height: 6),
               Text(
                 context.tr(
-                  'Be the first to hear about new features, updates and tips for Nubify.',
+                  'Follow the developer of the app to get the latest updates about Nubify.',
                 ),
                 style: TextStyle(
                   color: colors.onSurfaceVariant,
@@ -509,7 +509,7 @@ class _FollowDeveloperStepState extends State<FollowDeveloperStep> {
                         borderRadius: BorderRadius.circular(30),
                       ),
                       child: Text(
-                        context.tr('Founder & Developer of Nubify'),
+                        context.tr('Founder, Developer & Super Admin of Nubify'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: colors.onSurface,

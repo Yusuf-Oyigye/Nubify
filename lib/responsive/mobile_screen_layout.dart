@@ -13,10 +13,12 @@ import '../screens/notifications/notifications_screen.dart';
 import '../screens/nubi/nub_ai_tutor_screen.dart';
 import '../screens/nubuzz/nubuzz_screen.dart';
 import '../screens/profile/profile_screen.dart';
+import '../services/auth/auth_method.dart';
 import '../services/chat/chat_badge_service.dart';
 import '../services/notifications/notification_service.dart';
 import '../services/profile/profile_service.dart';
 import '../widgets/marketplace/marketplace_brand_icon.dart';
+import '../widgets/profile/person_picture.dart';
 import '../widgets/common/nubify_count_badge.dart';
 import '../widgets/huddles/huddle_mini_bar.dart';
 import '../l10n/nubify_text.dart';
@@ -93,6 +95,9 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
     super.initState();
     // People without a profile picture get their faculty avatar.
     unawaited(ProfileService().ensureAvatarPhoto());
+    // Accounts made before the one-account-per-Gmail lock
+    // claim their inbox.
+    unawaited(AuthMethods().claimMyEmailKey());
     _chatPendingSubscription = ChatBadgeService.instance
         .totalPendingStream()
         .listen((int count) {
@@ -273,36 +278,23 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
+            // A round picture inside a thin sky-blue ring, the
+            // same round picture as on the feed.
             Container(
               width: 22,
               height: 22,
+              padding: const EdgeInsets.all(1.2),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFF29B6F6), width: 1.2),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: photoUrl.isNotEmpty
-                  ? Image.network(
-                      photoUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder:
-                          (
-                            BuildContext context,
-                            Object error,
-                            StackTrace? stackTrace,
-                          ) {
-                            return const Icon(
-                              Icons.person_rounded,
-                              size: 17,
-                              color: Color(0xFF29B6F6),
-                            );
-                          },
-                    )
-                  : const Icon(
+              child: uid.isEmpty
+                  ? const Icon(
                       Icons.person_rounded,
                       size: 17,
                       color: Color(0xFF29B6F6),
-                    ),
+                    )
+                  : PersonCircle(uid: uid, photoUrl: photoUrl, radius: 8.6),
             ),
 
             Text(context.tr('Profile'), style: TextStyle(fontSize: 9)),

@@ -25,7 +25,6 @@ import '../../widgets/stories/story_highlights.dart';
 import 'user_connections_screen.dart';
 import '../../widgets/profile/report_user_dialog.dart';
 import '../../widgets/links/universal_link_text.dart';
-import '../../widgets/common/translatable_text.dart';
 import '../../widgets/profile/nubify_avatar.dart';
 import '../../widgets/profile/nubify_profile_grid.dart';
 import '../../widgets/profile/profile_cover.dart';
@@ -33,6 +32,7 @@ import '../../widgets/profile/profile_market_tab.dart';
 import '../../widgets/profile/profile_vertical_feed.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../onboarding/nubify_onboarding.dart' show nubifyDeveloperUid;
 
 //===================================================
 // PROFILE SCREEN
@@ -152,6 +152,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   //===================================================
 
   static const Color _blue = Color(0xFF29B6F6);
+
+  // The founder's gold (tick and card on the developer's profile).
+  static const Color _founderGold = Color(0xFFF2B01E);
 
   //===================================================
   // PROFILE UID
@@ -1300,8 +1303,25 @@ class _ProfileScreenState extends State<ProfileScreen>
           //===================================================
           // NAME
           //===================================================
-          Text(
-            displayName,
+          Text.rich(
+            TextSpan(
+              children: <InlineSpan>[
+                TextSpan(text: displayName),
+                // The developer (super admin): a gold tick.
+                if (_profileUid == nubifyDeveloperUid)
+                  const WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: EdgeInsets.only(left: 6),
+                      child: Icon(
+                        Icons.verified_rounded,
+                        color: _founderGold,
+                        size: 21,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
 
             maxLines: 2,
 
@@ -1329,6 +1349,45 @@ class _ProfileScreenState extends State<ProfileScreen>
                 color: Colors.grey.shade500,
                 fontSize: 14.5,
                 fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+
+          //===================================================
+          // FOUNDER CARD (the developer's own profile)
+          //===================================================
+          if (_profileUid == nubifyDeveloperUid) ...<Widget>[
+            const SizedBox(height: 10),
+
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _founderGold.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(
+                  color: _founderGold.withValues(alpha: 0.55),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.workspace_premium_rounded,
+                    color: _founderGold,
+                    size: 17,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      context.tr('Founder, Developer & Super Admin of Nubify'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -1370,10 +1429,9 @@ class _ProfileScreenState extends State<ProfileScreen>
           if (favoriteQuote.isNotEmpty) ...<Widget>[
             const SizedBox(height: 12),
 
-            TranslatableText(
+            // No Translate button under the quote.
+            UniversalLinkText(
               text: favoriteQuote,
-              builder: (String shown) => UniversalLinkText(
-              text: shown,
 
               compactPreview: true,
 
@@ -1422,7 +1480,6 @@ class _ProfileScreenState extends State<ProfileScreen>
 
                 decoration: TextDecoration.none,
               ),
-            ),
             ),
           ],
 

@@ -184,6 +184,8 @@ const Map<String, Map<String, String>> profileTranslations =
         'Finish your profile': 'أكمل ملفك الشخصي',
         'Finish my profile': 'إكمال ملفي الشخصي',
         'Some of your profile details are missing. Add your full name, faculty, hobbies and favourite quote so they show on your profile and posts.': 'بعض تفاصيل ملفك الشخصي مفقودة. أضف اسمك الكامل وكليتك وهواياتك واقتباسك المفضل لتظهر في ملفك الشخصي ومنشوراتك.',
+        'Follow the developer of the app to get the latest updates about Nubify.': 'تابع مطوّر التطبيق لتصلك آخر التحديثات عن Nubify.',
+        'Founder, Developer & Super Admin of Nubify': 'مؤسس ومطوّر والمشرف العام على Nubify',
       },
       'fr': <String, String>{
         'Unable to load your profile.': 'Impossible de charger votre profil.',
@@ -366,6 +368,8 @@ const Map<String, Map<String, String>> profileTranslations =
         'Finish your profile': 'Complétez votre profil',
         'Finish my profile': 'Compléter mon profil',
         'Some of your profile details are missing. Add your full name, faculty, hobbies and favourite quote so they show on your profile and posts.': 'Certaines informations de votre profil manquent. Ajoutez votre nom complet, votre faculté, vos loisirs et votre citation préférée pour qu’ils apparaissent sur votre profil et vos publications.',
+        'Follow the developer of the app to get the latest updates about Nubify.': 'Suivez le développeur de l’application pour recevoir les dernières nouvelles de Nubify.',
+        'Founder, Developer & Super Admin of Nubify': 'Fondateur, développeur et super administrateur de Nubify',
       },
       'ha': <String, String>{
         'Unable to load your profile.': 'Ba a iya loda bayananka ba.',
@@ -548,6 +552,8 @@ const Map<String, Map<String, String>> profileTranslations =
         'Finish your profile': 'Kammala bayananka',
         'Finish my profile': 'Kammala bayanaina',
         'Some of your profile details are missing. Add your full name, faculty, hobbies and favourite quote so they show on your profile and posts.': 'Wasu bayanan shafinka sun ɓace. Ƙara cikakken sunanka, tsangayarka, abubuwan sha’awarka da maganar da ka fi so don su bayyana a shafinka da rubuce-rubucenka.',
+        'Follow the developer of the app to get the latest updates about Nubify.': 'Bi mai haɓaka manhajar don samun sabbin labarai game da Nubify.',
+        'Founder, Developer & Super Admin of Nubify': 'Wanda ya kafa, mai haɓakawa kuma babban mai gudanarwa na Nubify',
       },
       'yo': <String, String>{
         'Unable to load your profile.': 'Kò ṣeé gbé profaili rẹ wá.',
@@ -730,6 +736,8 @@ const Map<String, Map<String, String>> profileTranslations =
         'Finish your profile': 'Parí profaili rẹ',
         'Finish my profile': 'Parí profaili mi',
         'Some of your profile details are missing. Add your full name, faculty, hobbies and favourite quote so they show on your profile and posts.': 'Àwọn àlàyé kan nínú profaili rẹ kò sí. Fi orúkọ kíkún rẹ, ẹ̀ka rẹ, àwọn ìfẹ́ rẹ àti ọ̀rọ̀ tí o fẹ́ràn jù kún un kí wọ́n lè hàn lórí profaili àti àwọn ìfiránṣẹ́ rẹ.',
+        'Follow the developer of the app to get the latest updates about Nubify.': 'Tẹ̀lé olùgbéejáde ohun èlò náà láti gba ìròyìn tuntun nípa Nubify.',
+        'Founder, Developer & Super Admin of Nubify': 'Olùdásílẹ̀, olùgbéejáde àti alábòójútó àgbà Nubify',
       },
       'hi': <String, String>{
         'Unable to load your profile.': 'आपकी प्रोफ़ाइल लोड नहीं हो सकी।',
@@ -912,5 +920,7 @@ const Map<String, Map<String, String>> profileTranslations =
         'Finish your profile': 'अपनी प्रोफ़ाइल पूरी करें',
         'Finish my profile': 'मेरी प्रोफ़ाइल पूरी करें',
         'Some of your profile details are missing. Add your full name, faculty, hobbies and favourite quote so they show on your profile and posts.': 'आपकी प्रोफ़ाइल की कुछ जानकारी नहीं है। अपना पूरा नाम, फ़ैकल्टी, शौक और पसंदीदा उद्धरण जोड़ें ताकि वे आपकी प्रोफ़ाइल और पोस्ट पर दिखें।',
+        'Follow the developer of the app to get the latest updates about Nubify.': 'Nubify की ताज़ा जानकारी पाने के लिए ऐप के डेवलपर को फ़ॉलो करें।',
+        'Founder, Developer & Super Admin of Nubify': 'Nubify के संस्थापक, डेवलपर और सुपर एडमिन',
       },
     };

@@ -53,7 +53,10 @@ class UniversalLinkText extends StatefulWidget {
   final InlineSpan? trailingSpan;
 
   // When set, text longer than this many lines is cut off with a
-  // "See more" button that reveals the rest.
+  // "See more" button that reveals the rest. It measures the
+  // width it is given, so never put it inside IntrinsicHeight or
+  // IntrinsicWidth (it cannot be measured there and the whole
+  // row stops showing).
   final int? collapsedMaxLines;
 
   /// Colour of @usernames (bold). Chat bubbles pass the

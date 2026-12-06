@@ -2168,6 +2168,48 @@ match /calls/{callId} {
     // or signup undone).
     //===================================================
 
+    //===================================================
+    // GMAIL INBOXES
+    //
+    // emailKeys/{key}: one Nubify account per email inbox.
+    // The key is the login email in small letters; for
+    // Gmail, without dots and without "+anything" in the
+    // name, and googlemail.com counts as gmail.com. You may
+    // only claim the key of your own login email; only its
+    // owner can read it (a missing one can be read, so the
+    // app can tell "free" from "taken") or free it.
+    //===================================================
+
+    function nubifyEmailKey(email) {
+      let e = email.lower();
+      let parts = e.split('@');
+      let gmail = parts.size() == 2 &&
+          (parts[1] == 'gmail.com' || parts[1] == 'googlemail.com');
+      return gmail
+          ? parts[0].split('[+]')[0].replace('[.]', '') + '@gmail.com'
+          : e;
+    }
+
+    match /emailKeys/{key} {
+
+      allow get: if isSignedIn() &&
+          (resource == null || resource.data.uid == request.auth.uid);
+
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+          request.auth.token.email is string &&
+          key == nubifyEmailKey(request.auth.token.email) &&
+          request.resource.data.keys().hasOnly(['uid', 'createdAt']) &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+          resource.data.uid == request.auth.uid;
+    }
+
     match /studentEmails/{mail} {
 
       allow get: if isSignedIn() &&

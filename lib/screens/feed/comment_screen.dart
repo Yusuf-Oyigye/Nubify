@@ -997,6 +997,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
                           text: shown,
                           compactPreview: true,
                           style: const TextStyle(fontSize: 15),
+                          // Long comments: tap to see more, tap again
+                          // to see less.
+                          collapsedMaxLines: 6,
                         ),
                       ),
 
@@ -2743,9 +2746,12 @@ class _RepliesSectionState extends State<_RepliesSection> {
                 depth * _ReplyThreadPainter.indent,
           ),
 
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          // A plain row (not IntrinsicHeight): the reply text can
+          // open and close (See more / See less), which needs to
+          // measure its real width. The picture and the menu sit
+          // at the top either way.
+          child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
 
               children: <Widget>[
                 //===================================================
@@ -2850,6 +2856,9 @@ class _RepliesSectionState extends State<_RepliesSection> {
                               text: shown,
                               compactPreview: true,
                               style: const TextStyle(fontSize: 14),
+                              // Long replies: tap to see more, tap again
+                              // to see less.
+                              collapsedMaxLines: 6,
                             ),
                           ),
                         //===================================================
@@ -3010,7 +3019,6 @@ class _RepliesSectionState extends State<_RepliesSection> {
                   ),
               ],
             ),
-          ),
         ),
       ),
     );

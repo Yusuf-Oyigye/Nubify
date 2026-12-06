@@ -331,6 +331,19 @@ class AuthMethods {
       final String uid = cred.user!.uid;
 
       //===================================================
+      // ONE ACCOUNT PER GMAIL INBOX
+      //
+      // Firebase already refuses the exact same email; this
+      // also catches the same Gmail written with dots or a
+      // "+" (yusuf.oyigye+2@gmail.com).
+      //===================================================
+
+      if (!await _claimEmailKey(uid: uid, email: cleanEmail)) {
+        await _deleteUnfinishedAccount(cred);
+        return EmailKey.taken;
+      }
+
+      //===================================================
       // ONE ACCOUNT PER STUDENT MAIL
       //
       // Saved with the private details (phone) in one
@@ -343,6 +356,7 @@ class AuthMethods {
         studentEmail: cleanStudentEmail,
         phoneE164: phoneE164,
       )) {
+        await _releaseEmailKey(uid, cleanEmail);
         await _deleteUnfinishedAccount(cred);
         return StudentEmail.taken;
       }
@@ -434,6 +448,7 @@ class AuthMethods {
       if (claimedStudentEmail) {
         await _releaseStudentEmail(cred?.user?.uid, StudentEmail.clean(studentEmail));
       }
+      await _releaseEmailKey(cred?.user?.uid, email);
       await _deleteUnfinishedAccount(cred);
       res = UsernameRules.taken;
     } on FirebaseAuthException catch (e) {
@@ -536,6 +551,82 @@ class AuthMethods {
     }
   }
 
+  //===================================================
+  // GMAIL INBOX LOCK (emailKeys/{key})
+  //===================================================
+
+  /// Locks the inbox of [email] to [uid]. False when another
+  /// account already has it. Before the lock rules are live,
+  /// signup still works (without the lock).
+  Future<bool> _claimEmailKey({required String uid, required String email}) async {
+    final String key = EmailKey.of(email);
+    final DocumentReference<Map<String, dynamic>> lock = _firestore
+        .collection('emailKeys')
+        .doc(key);
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> existing = await lock.get();
+      if (existing.exists) {
+        return existing.data()?['uid'] == uid;
+      }
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      // Someone else's lock (only its owner can read it), or
+      // no lock rules yet: a missing lock is always readable
+      // once the rules are live.
+      return !await _emailLocksLive(uid);
+    }
+    try {
+      await lock.set(<String, dynamic>{
+        'uid': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      // Taken a moment ago by someone else.
+      debugPrint('Gmail lock refused: $error');
+      return false;
+    }
+  }
+
+  Future<bool> _emailLocksLive(String uid) async {
+    try {
+      await _firestore.collection('emailKeys').doc('probe-$uid').get();
+      return true;
+    } on FirebaseException {
+      return false;
+    }
+  }
+
+  /// Frees the inbox lock of a signup that did not finish.
+  Future<void> _releaseEmailKey(String? uid, String email) async {
+    if (uid == null) return;
+    try {
+      final DocumentReference<Map<String, dynamic>> lock = _firestore
+          .collection('emailKeys')
+          .doc(EmailKey.of(email));
+      final DocumentSnapshot<Map<String, dynamic>> existing = await lock.get();
+      if (existing.data()?['uid'] == uid) {
+        await lock.delete();
+      }
+    } catch (error) {
+      debugPrint('Could not free the Gmail lock: $error');
+    }
+  }
+
+  /// Accounts made before the lock existed claim their own
+  /// inbox (at login and when the app opens). Never blocks.
+  Future<void> claimMyEmailKey() async {
+    final User? user = _auth.currentUser;
+    final String email = (user?.email ?? '').trim();
+    if (user == null || email.isEmpty) return;
+    try {
+      await _claimEmailKey(uid: user.uid, email: email);
+    } catch (error) {
+      debugPrint('Gmail lock not claimed: $error');
+    }
+  }
+
   /// Undoes a claim from a signup that did not finish.
   Future<void> _releaseStudentEmail(String? uid, String studentEmail) async {
     if (uid == null) return;
@@ -581,6 +672,9 @@ class AuthMethods {
       // People who joined before usernames were locked get a
       // lock for their current username now. Never blocks login.
       await _usernames.claimMyCurrentUsername();
+
+      // The same for their Gmail inbox.
+      await claimMyEmailKey();
 
       res = 'success';
     } on FirebaseAuthException catch (e) {
