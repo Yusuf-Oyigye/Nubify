@@ -17,31 +17,6 @@ import 'package:flutter/foundation.dart';
 // blocking signup.
 //===================================================
 
-//===================================================
-// ONE INBOX, ONE ACCOUNT
-//
-// Gmail ignores dots and anything after "+" in the name,
-// and googlemail.com is gmail.com, so
-// yusuf.oyigye+2@googlemail.com and yusufoyigye@gmail.com
-// are one inbox. They give the same key, and each key can
-// have only one Nubify account (emailKeys/{key}).
-//===================================================
-
-abstract final class EmailKey {
-  static const String taken =
-      'This Gmail already has a Nubify account. Log in instead.';
-
-  static String of(String email) {
-    final String clean = email.trim().toLowerCase();
-    final int at = clean.lastIndexOf('@');
-    if (at <= 0) return clean;
-    final String domain = clean.substring(at + 1);
-    if (domain != 'gmail.com' && domain != 'googlemail.com') return clean;
-    final String name = clean.substring(0, at).split('+').first.replaceAll('.', '');
-    return '$name@gmail.com';
-  }
-}
-
 abstract final class EmailCheck {
   static final RegExp _format = RegExp(
     r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@"

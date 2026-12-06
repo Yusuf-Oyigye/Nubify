@@ -13,7 +13,6 @@ import '../screens/notifications/notifications_screen.dart';
 import '../screens/nubi/nub_ai_tutor_screen.dart';
 import '../screens/nubuzz/nubuzz_screen.dart';
 import '../screens/profile/profile_screen.dart';
-import '../services/auth/auth_method.dart';
 import '../services/chat/chat_badge_service.dart';
 import '../services/notifications/notification_service.dart';
 import '../services/profile/profile_service.dart';
@@ -95,9 +94,6 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
     super.initState();
     // People without a profile picture get their faculty avatar.
     unawaited(ProfileService().ensureAvatarPhoto());
-    // Accounts made before the one-account-per-Gmail lock
-    // claim their inbox.
-    unawaited(AuthMethods().claimMyEmailKey());
     _chatPendingSubscription = ChatBadgeService.instance
         .totalPendingStream()
         .listen((int count) {
