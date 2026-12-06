@@ -1875,9 +1875,10 @@ async function saveAiConfig(db, actor, data) {
 
 // ---------------------------------------------------
 // EXPLORE NUB (nubify_explore_places): campus photos with
-// their place name. Only the Super Admin and Campus Map
-// Managers add (map.add), rename (map.edit) or remove
-// (map.delete); students only view.
+// their place name. Only the Super Admin and administrators
+// granted the Explore NUB permissions (separate from NUB Map)
+// add (explore.add), rename (explore.edit) or remove
+// (explore.delete); students only view.
 // ---------------------------------------------------
 
 function placeName(value) {
@@ -1887,7 +1888,7 @@ function placeName(value) {
 }
 
 async function exploreAdd(db, actor, data) {
-  if (!can(actor, "map.add")) deny();
+  if (!can(actor, "explore.add")) deny();
   const name = placeName(data.name);
   const contentType = text(data.contentType, 40);
   const ext = IMAGE_TYPES[contentType];
@@ -1904,7 +1905,7 @@ async function exploreAdd(db, actor, data) {
   const batch = db.batch();
   batch.set(ref, {name, photoUrl, storagePath: path, createdAt: serverNow(), createdBy: actor.uid});
   batch.set(auditRef, auditEntry(actor, {
-    action: "map.explore.add",
+    action: "explore.add",
     targetType: "explore",
     targetId: ref.id,
     targetName: name,
@@ -1915,7 +1916,7 @@ async function exploreAdd(db, actor, data) {
 }
 
 async function exploreRename(db, actor, data) {
-  if (!can(actor, "map.edit")) deny();
+  if (!can(actor, "explore.edit")) deny();
   const id = docId(data.id, "a photo");
   const name = placeName(data.name);
   return db.runTransaction(async (tx) => {
@@ -1926,7 +1927,7 @@ async function exploreRename(db, actor, data) {
     const auditRef = db.collection("adminAudit").doc();
     tx.update(ref, {name, updatedAt: serverNow(), updatedBy: actor.uid});
     tx.set(auditRef, auditEntry(actor, {
-      action: "map.explore.rename",
+      action: "explore.rename",
       targetType: "explore",
       targetId: id,
       targetName: name,
@@ -1938,7 +1939,7 @@ async function exploreRename(db, actor, data) {
 }
 
 async function exploreRemove(db, actor, data) {
-  if (!can(actor, "map.delete")) deny();
+  if (!can(actor, "explore.delete")) deny();
   const id = docId(data.id, "a photo");
   const ref = db.collection("nubify_explore_places").doc(id);
   const snap = await ref.get();
@@ -1948,7 +1949,7 @@ async function exploreRemove(db, actor, data) {
   const batch = db.batch();
   batch.delete(ref);
   batch.set(auditRef, auditEntry(actor, {
-    action: "map.explore.remove",
+    action: "explore.remove",
     targetType: "explore",
     targetId: id,
     targetName: text(place.name, 60),

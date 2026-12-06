@@ -116,6 +116,14 @@ abstract final class AdminPermissions {
       AdminPermission('map.delete', 'Delete locations'),
       AdminPermission('map.publish', 'Publish map updates'),
     ]),
+    // Explore NUB (campus photos in the menu), separate from
+    // NUB Map. No built-in role has these; the Super Admin
+    // grants them to whoever should manage the photos.
+    AdminPermissionGroup('explore', 'Explore NUB', Icons.photo_library_rounded, <AdminPermission>[
+      AdminPermission('explore.add', 'Add Explore NUB photos with their place name'),
+      AdminPermission('explore.edit', 'Rename Explore NUB places'),
+      AdminPermission('explore.delete', 'Remove Explore NUB photos'),
+    ]),
     AdminPermissionGroup('ai', 'NUBI AI', Icons.auto_awesome_rounded, <AdminPermission>[
       AdminPermission('ai.analytics', 'View aggregated AI analytics'),
       AdminPermission('ai.individual', 'View individual student AI usage'),

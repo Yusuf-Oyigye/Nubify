@@ -2665,7 +2665,8 @@ match /calls/{callId} {
           allow read: if isSignedIn();
 
           // Added, renamed and removed only through the server
-          // (nubifyAdminAction: map.add / map.edit / map.delete).
+          // (nubifyAdminAction: explore.add / explore.edit /
+          // explore.delete, separate from NUB Map).
           allow create, update, delete: if false;
         }
     //===================================================

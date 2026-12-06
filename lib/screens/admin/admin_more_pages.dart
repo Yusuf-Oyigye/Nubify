@@ -188,6 +188,14 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     'role': 'Roles',
     'config': 'Settings',
     'content': 'Content',
+    'moderation': 'Moderation',
+    'verification': 'Verification',
+    'market': 'Marketplace',
+    'honorary': 'Honorary',
+    'comms': 'Announcements',
+    'map': 'Campus Map',
+    'explore': 'Explore NUB',
+    'edu': 'Egyptian Arabic',
     'escalation': 'Escalations',
   };
 

@@ -48,6 +48,15 @@ void main() {
       expect(AdminRoles.builtIn.any((AdminRoleTemplate r) => r.id == AdminRoles.superAdminId), isFalse);
     });
 
+    test('Explore NUB has its own permissions, given to no role by default', () {
+      for (final String p in <String>['explore.add', 'explore.edit', 'explore.delete']) {
+        expect(AdminPermissions.isKnown(p), isTrue);
+        for (final AdminRoleTemplate role in AdminRoles.builtIn) {
+          expect(role.permissions, isNot(contains(p)), reason: role.id);
+        }
+      }
+    });
+
     test('no built-in role can inspect confidential information', () {
       expect(AdminPermissions.isKnown('security.confidential'), isTrue);
       for (final AdminRoleTemplate role in AdminRoles.builtIn) {

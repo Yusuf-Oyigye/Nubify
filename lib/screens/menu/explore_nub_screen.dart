@@ -59,9 +59,10 @@ String _heroTag(int index, _CampusPlace place) =>
 // PHOTOS STORED ONLINE
 //
 // Everyone signed in can see them. Only the Super Admin
-// and Campus Map Managers add a photo with its place name
-// (map.add), rename it (map.edit) or remove it
-// (map.delete). The server checks the same and logs it.
+// and administrators granted the Explore NUB permissions
+// (separate from NUB Map) add a photo with its place name
+// (explore.add), rename it (explore.edit) or remove it
+// (explore.delete). The server checks the same and logs it.
 //===================================================
 
 class _ExploreStore {
@@ -91,11 +92,11 @@ class _ExploreStore {
     }
   }
 
-  static bool get canAdd => AdminService.current.value.can('map.add');
+  static bool get canAdd => AdminService.current.value.can('explore.add');
 
-  static bool get canRename => AdminService.current.value.can('map.edit');
+  static bool get canRename => AdminService.current.value.can('explore.edit');
 
-  static bool get canRemove => AdminService.current.value.can('map.delete');
+  static bool get canRemove => AdminService.current.value.can('explore.delete');
 
   static Future<void> add(Uint8List bytes, String fileName, String name) async {
     final String extension = fileName.split('.').last.toLowerCase();
@@ -140,7 +141,7 @@ class _ExploreNubScreenState extends State<ExploreNubScreen> {
   String _query = '';
   bool _busy = false;
 
-  // Admins (Super Admin, Campus Map Managers) see the
+  // Admins (Super Admin, Explore NUB managers) see the
   // add, rename and remove tools; everyone else only views.
   bool get _canAdd => _ExploreStore.canAdd;
 
