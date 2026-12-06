@@ -10,6 +10,9 @@ import '../menu/honorary_recognition_screen.dart';
 import 'admin_overview_page.dart';
 import 'admin_team_pages.dart';
 import 'admin_users_pages.dart';
+import '../../services/feed/global_pin_service.dart';
+import '../../utils/common/cairo_time.dart';
+import '../feed/comment_screen.dart';
 
 //===================================================
 // MY ROLE AND RESPONSIBILITIES
@@ -181,6 +184,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     'admin': 'Appointments',
     'role': 'Roles',
     'config': 'Settings',
+    'content': 'Content',
     'escalation': 'Escalations',
   };
 
@@ -729,6 +733,7 @@ class AdminSectionSoonPage extends StatelessWidget {
     this.kpis = const <Widget>[],
     this.coming = const <String>[],
     this.actions = const <Widget>[],
+    this.panels = const <Widget>[],
   });
 
   final AdminSectionInfo info;
@@ -737,11 +742,15 @@ class AdminSectionSoonPage extends StatelessWidget {
   final List<String> coming;
   final List<Widget> actions;
 
+  /// Working tools shown above the numbers.
+  final List<Widget> panels;
+
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: <Widget>[
+        ...panels,
         if (kpis.isNotEmpty) AdminGroup(title: info.title, children: kpis),
         if (actions.isNotEmpty) ...<Widget>[
           Wrap(spacing: 8, runSpacing: 8, children: actions),
@@ -777,7 +786,7 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
   final FirebaseFirestore db = FirebaseFirestore.instance;
   final CollectionReference<Map<String, dynamic>> posts = db.collection('posts');
   final DateTime now = DateTime.now();
-  final Timestamp today = Timestamp.fromDate(DateTime(now.year, now.month, now.day));
+  final Timestamp today = Timestamp.fromDate(CairoTime.startOfDay(now));
   final AdminSectionInfo info = AdminSections.of(section);
 
   switch (section) {
@@ -805,9 +814,9 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
           AdminKpiCard(label: 'Official posts', icon: Icons.verified_rounded, color: AdminColors.gold, load: () => AdminService.count(posts.where('uid', isEqualTo: nubifySuperAdminUid))),
           AdminKpiCard(label: 'Official stories', icon: Icons.auto_stories_rounded, color: AdminColors.gold, load: () => AdminService.count(db.collection('stories').where('uid', isEqualTo: nubifySuperAdminUid))),
         ],
+        panels: <Widget>[AdminPinnedPostsPanel(access: access)],
         coming: const <String>[
           'Create, edit, publish and unpublish official posts and stories.',
-          'Global pinned posts (up to three, with an end date), labelled "Pinned by Nubify".',
           'Official Nubify account management.',
         ],
       );
@@ -821,7 +830,8 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
           AdminKpiCard(label: 'Total comments', icon: Icons.chat_bubble_outline_rounded, load: () => AdminService.count(db.collectionGroup('comments'))),
           AdminKpiCard(label: 'Reported posts', icon: Icons.flag_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('reports').where('type', isEqualTo: 'post'))),
         ],
-        coming: const <String>['Remove and restore posts and comments from the dashboard.', 'Pin and unpin posts globally.'],
+        panels: <Widget>[AdminPinnedPostsPanel(access: access)],
+        coming: const <String>['Remove and restore posts and comments from the dashboard.'],
       );
     case AdminSection.stories:
       return AdminSectionSoonPage(
@@ -915,5 +925,150 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
         access: access,
         coming: const <String>['Announcements with title, body, image, faculty targeting, schedule and expiry.', 'Delivery statistics.'],
       );
+  }
+}
+
+//===================================================
+// PINNED BY NUBIFY (global pinned posts)
+//===================================================
+
+class AdminPinnedPostsPanel extends StatelessWidget {
+  const AdminPinnedPostsPanel({super.key, required this.access});
+
+  final AdminAccess access;
+
+  static String _days(int d) => d == 1 ? '1 day' : '$d days';
+
+  Future<int?> _chooseDays(BuildContext context, String title) {
+    return showDialog<int>(
+      context: context,
+      builder: (BuildContext dialogContext) => SimpleDialog(
+        title: Text(context.tr(title)),
+        children: <Widget>[
+          for (final int d in GlobalPinService.durations)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, d),
+              child: Text('${context.tr('From today for')} ${context.tr(_days(d))}'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _run(BuildContext context, Future<void> Function() action, String done) async {
+    try {
+      await action();
+      if (context.mounted) adminSnack(context, done);
+    } catch (error) {
+      if (context.mounted) adminSnack(context, adminError(error));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<GlobalPin>>(
+      stream: GlobalPinService.watchRecent(),
+      builder: (BuildContext context, AsyncSnapshot<List<GlobalPin>> snap) {
+        final DateTime now = DateTime.now();
+        final List<GlobalPin> pins = snap.data ?? const <GlobalPin>[];
+        final int active = pins.where((GlobalPin p) => p.isActiveAt(now)).length;
+        return AdminPanel(
+          title: 'Pinned by Nubify',
+          subtitle:
+              'Posts pinned to the top of everyone\'s Home. $active of ${GlobalPinService.maxPins} in use. Pin a post from the ⋯ menu on any post in Home.',
+          trailing: const Icon(Icons.push_pin_rounded, color: AdminColors.sky, size: 18),
+          child: snap.hasError
+              ? AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!))
+              : !snap.hasData
+              ? const AdminSkeletonList(rows: 2, avatar: false)
+              : pins.isEmpty
+              ? const AdminMessage(icon: Icons.push_pin_outlined, title: 'No posts are pinned')
+              : Column(
+                  children: <Widget>[
+                    for (final GlobalPin pin in pins) _pinRow(context, pin, now),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _pinRow(BuildContext context, GlobalPin pin, DateTime now) {
+    final bool active = pin.isActiveAt(now);
+    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      future: FirebaseFirestore.instance.collection('posts').doc(pin.postId).get(),
+      builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> postSnap) {
+        final Map<String, dynamic>? post = postSnap.data?.data();
+        final bool missing = postSnap.hasData && post == null;
+        final String author = (post?['fullName'] ?? '').toString().trim().isNotEmpty
+            ? (post!['fullName']).toString()
+            : '@${post?['username'] ?? ''}';
+        final String caption = (post?['caption'] ?? '').toString().trim();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: !postSnap.hasData
+                        ? const AdminSkeleton(height: 14)
+                        : Text(
+                            missing ? context.tr('This post was deleted') : (caption.isEmpty ? author : '$author: $caption'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  AdminChip(active ? 'Pinned' : 'Ended', color: active ? AdminColors.green : Colors.grey),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                <String>[
+                  '${context.tr(active ? 'Until' : 'Ended')} ${adminDate(pin.expiresAt, withTime: true)}',
+                  if (pin.pinnedByName.isNotEmpty) '${context.tr('by')} ${pin.pinnedByName}',
+                ].join(' · '),
+                style: TextStyle(color: AdminColors.muted(context), fontSize: 12),
+              ),
+              Wrap(
+                spacing: 4,
+                children: <Widget>[
+                  if (!missing)
+                    TextButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(builder: (_) => CommentsScreen(postId: pin.postId)),
+                      ),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                      label: Text(context.tr('Open')),
+                    ),
+                  if (active && !missing && access.can('content.pin'))
+                    TextButton.icon(
+                      onPressed: () async {
+                        final int? days = await _chooseDays(context, 'Change how long it stays pinned');
+                        if (days == null || !context.mounted) return;
+                        await _run(context, () => AdminService().updatePin(pin.postId, days), 'End date changed.');
+                      },
+                      icon: const Icon(Icons.event_rounded, size: 17),
+                      label: Text(context.tr('Change end date')),
+                    ),
+                  if (access.can('content.unpin'))
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: AdminColors.red),
+                      onPressed: () => _run(context, () => AdminService().unpinPost(pin.postId), active ? 'Unpinned for everyone.' : 'Removed from the list.'),
+                      icon: Icon(active ? Icons.push_pin_outlined : Icons.delete_outline_rounded, size: 17),
+                      label: Text(context.tr(active ? 'Unpin' : 'Remove')),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

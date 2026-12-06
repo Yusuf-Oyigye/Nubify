@@ -2360,6 +2360,15 @@ match /calls/{callId} {
       allow write: if false;
     }
 
+    // "Pinned by Nubify": up to three posts at the top of
+    // everyone's Home. Everyone signed in reads them; only
+    // the server writes (nubifyAdminAction checks content.pin
+    // / content.unpin and the limit of three).
+    match /globalPins/{postId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
     match /adminAudit/{entryId} {
       allow create: if isActiveAdmin() &&
           request.resource.data.actorUid == request.auth.uid &&

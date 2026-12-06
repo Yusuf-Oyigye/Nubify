@@ -30,6 +30,9 @@ import '../links/universal_link_text.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../profile/person_picture.dart';
 import '../admin/nubify_verification_badge.dart';
+import '../admin/admin_ui.dart' show adminError;
+import '../../services/admin/admin_service.dart';
+import '../../services/feed/global_pin_service.dart';
 
 //===================================================
 // POST CARD
@@ -40,6 +43,10 @@ class PostCard extends StatefulWidget {
   final bool inCommentsScreen;
   final bool isProfileScreen;
   final bool isPinnedToProfile;
+
+  /// Pinned for everyone by Nubify (shown at the top of
+  /// Home with the "Pinned by Nubify" label).
+  final bool pinnedByNubify;
   final bool showHiddenPost;
   final bool forceMediaPaused;
   //==========================
@@ -53,6 +60,7 @@ class PostCard extends StatefulWidget {
     this.inCommentsScreen = false,
     this.isProfileScreen = false,
     this.isPinnedToProfile = false,
+    this.pinnedByNubify = false,
     this.showHiddenPost = false,
     this.forceMediaPaused = false,
     this.onNewPostCreated,
@@ -1932,6 +1940,34 @@ class _PostCardState extends State<PostCard> {
                     title: Text(context.tr('Block User')),
                     onTap: () {
                       closeThen(_blockUser);
+                    },
+                  ),
+
+                //===================================================
+                // PIN FOR EVERYONE (Super Admin, Content Managers)
+                //===================================================
+                if (_canPinGlobally && !_isPinnedGlobally && !_isGloballyHidden)
+                  ListTile(
+                    leading: const Icon(
+                      Icons.push_pin_outlined,
+                      color: Color(0xFF29B6F6),
+                    ),
+                    title: Text(context.tr('Pin for everyone')),
+                    subtitle: Text(context.tr('Shows at the top of Home as "Pinned by Nubify".')),
+                    onTap: () {
+                      closeThen(_pinForEveryone);
+                    },
+                  ),
+
+                if (_canUnpinGlobally && _isPinnedGlobally)
+                  ListTile(
+                    leading: const Icon(
+                      Icons.push_pin,
+                      color: Color(0xFF29B6F6),
+                    ),
+                    title: Text(context.tr('Unpin for everyone')),
+                    onTap: () {
+                      closeThen(_unpinForEveryone);
                     },
                   ),
 
@@ -4441,11 +4477,83 @@ class _PostCardState extends State<PostCard> {
   }
 
   //===================================================
+  // PIN FOR EVERYONE ("Pinned by Nubify")
+  //
+  // Offered only to the Super Admin and administrators
+  // holding content.pin / content.unpin. The server checks
+  // the same permission and the limit of three again.
+  //===================================================
+
+  bool get _canPinGlobally => AdminService.current.value.can('content.pin');
+
+  bool get _canUnpinGlobally => AdminService.current.value.can('content.unpin');
+
+  bool get _isPinnedGlobally =>
+      widget.pinnedByNubify || GlobalPinService.activeIds.value.contains(widget.post.postId);
+
+  Future<void> _pinForEveryone() async {
+    final int? days = await showDialog<int>(
+      context: context,
+      builder: (BuildContext dialogContext) => SimpleDialog(
+        title: Text(context.tr('Pin for everyone')),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              context.tr('It shows at the top of everyone\'s Home as "Pinned by Nubify" until the end date. Up to 3 posts can be pinned at once.'),
+            ),
+          ),
+          for (final int d in GlobalPinService.durations)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, d),
+              child: Text(
+                d == 1 ? context.tr('For 1 day') : context.tr('For {days} days', <String, Object>{'days': d}),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (days == null || !mounted) return;
+    String message = 'Pinned for everyone.';
+    try {
+      await AdminService().pinPost(widget.post.postId, days);
+    } catch (error) {
+      message = adminError(error);
+    }
+    if (mounted) _showMessage(context.tr(message));
+  }
+
+  Future<void> _unpinForEveryone() async {
+    String message = 'Unpinned for everyone.';
+    try {
+      await AdminService().unpinPost(widget.post.postId);
+    } catch (error) {
+      message = adminError(error);
+    }
+    if (mounted) _showMessage(context.tr(message));
+  }
+
+  //===================================================
   // BUILD
   //===================================================
 
   @override
   Widget build(BuildContext context) {
+    final Widget card = _buildCard(context);
+    if (!widget.pinnedByNubify || (_isDeleted && !widget.showHiddenPost)) {
+      return card;
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const _PinnedByNubifyLabel(),
+        card,
+      ],
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
     if (_isDeleted && !widget.showHiddenPost) {
       return const SizedBox.shrink();
     }
@@ -4573,4 +4681,38 @@ class PollResult {
   final bool isTie;
 
   const PollResult({required this.winnerIndex, required this.isTie});
+}
+
+//===================================================
+// "PINNED BY NUBIFY" (above a post pinned for everyone)
+//===================================================
+
+class _PinnedByNubifyLabel extends StatelessWidget {
+  const _PinnedByNubifyLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      padding: const EdgeInsets.fromLTRB(14, 10, 12, 0),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.push_pin_rounded, size: 15, color: Color(0xFF29B6F6)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              context.tr('Pinned by Nubify'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF29B6F6),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

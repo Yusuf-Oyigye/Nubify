@@ -320,6 +320,10 @@ class AdminService {
   // MY ACCESS (live)
   //===================================================
 
+  /// The signed-in person's access, kept current by the main
+  /// screen (so a post's menu can offer admin actions).
+  static final ValueNotifier<AdminAccess> current = ValueNotifier<AdminAccess>(AdminAccess.none);
+
   static Stream<AdminAccess> watchMyAccess() {
     final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     if (uid.isEmpty) return Stream<AdminAccess>.value(AdminAccess.none);
@@ -985,6 +989,25 @@ class AdminService {
       return null;
     }
   }
+
+  //===================================================
+  // GLOBAL PINNED POSTS (server only: max three, audited)
+  //===================================================
+
+  Future<void> _pinAction(String op, Map<String, dynamic> data) async {
+    final Map<String, dynamic>? done = await _server(op, data);
+    if (done == null) {
+      throw const AdminFailure('Pinning needs the latest Nubify server update.');
+    }
+  }
+
+  Future<void> pinPost(String postId, int days) =>
+      _pinAction('pinPost', <String, dynamic>{'postId': postId, 'days': days});
+
+  Future<void> updatePin(String postId, int days) =>
+      _pinAction('updatePin', <String, dynamic>{'postId': postId, 'days': days});
+
+  Future<void> unpinPost(String postId) => _pinAction('unpinPost', <String, dynamic>{'postId': postId});
 
   /// Super Admin: counts the finished Cairo days now (the
   /// server also does it every night at 00:15 Cairo time).

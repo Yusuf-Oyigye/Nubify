@@ -106,6 +106,9 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
     // Counts towards daily / weekly / monthly active users.
     unawaited(AdminService.markActive());
     _adminSubscription = AdminService.watchMyAccess().listen((AdminAccess access) {
+      // Every change (permissions too), for admin actions
+      // offered elsewhere, e.g. "Pin for everyone" on a post.
+      AdminService.current.value = access;
       if (mounted && (access.isOfficial != _admin.isOfficial || access.roleTitle != _admin.roleTitle)) {
         setState(() => _admin = access);
       }
@@ -231,6 +234,7 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
   @override
   void dispose() {
     _adminSubscription?.cancel();
+    AdminService.current.value = AdminAccess.none;
     _chatPendingSubscription?.cancel();
     _notificationUnreadSubscription?.cancel();
     _homePlaybackEnabled.value = false;

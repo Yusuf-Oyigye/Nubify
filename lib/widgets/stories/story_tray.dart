@@ -122,16 +122,25 @@ class _StoryTrayState extends State<StoryTray> {
 
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _meSubscription;
 
+  // Re-checks every minute so a story (the official one
+  // too) leaves the bar the moment it expires, even while
+  // the app stays open.
+  Timer? _expiryTick;
+
   @override
   void initState() {
     super.initState();
     _loadCurrentUser();
     _loadOrder();
+    _expiryTick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _meSubscription?.cancel();
+    _expiryTick?.cancel();
     super.dispose();
   }
 
@@ -185,13 +194,6 @@ class _StoryTrayState extends State<StoryTray> {
         );
   }
 
-  /// 0 = super admin, 1 = your people, 2 = everyone else.
-  int _rank(StoryGroup group) {
-    final String uid = group.owner.uid;
-    if (_superAdminUid != null && uid == _superAdminUid) return 0;
-    if (_connections.contains(uid)) return 1;
-    return 2;
-  }
 
   //===================================================
   // LOAD CURRENT USER PROFILE
@@ -510,9 +512,13 @@ class _StoryTrayState extends State<StoryTray> {
           AsyncSnapshot<List<NubifyStory>>
           snapshot,
           ) {
+        // Only unexpired stories count (the list was fetched
+        // earlier, so stories may have expired since).
+        final DateTime now = DateTime.now();
         final List<NubifyStory> stories =
-            snapshot.data ??
-                <NubifyStory>[];
+            (snapshot.data ?? <NubifyStory>[])
+                .where((NubifyStory story) => story.expiresAt.isAfter(now))
+                .toList();
 
         final List<StoryGroup> groups =
         _groups(
@@ -552,15 +558,14 @@ class _StoryTrayState extends State<StoryTray> {
         // THEN: SUPER ADMIN, YOUR PEOPLE, EVERYONE ELSE
         // (newest first inside each)
         //===================================================
-        otherGroups.sort((StoryGroup a, StoryGroup b) {
-          final int byRank = _rank(a).compareTo(_rank(b));
-          if (byRank != 0) return byRank;
-          final DateTime aTime =
-              a.latestStory?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-          final DateTime bTime =
-              b.latestStory?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-          return bTime.compareTo(aTime);
-        });
+        otherGroups.setAll(
+          0,
+          orderStoryGroups(
+            otherGroups,
+            officialUid: _superAdminUid ?? '',
+            connections: _connections,
+          ),
+        );
 
         return SizedBox(
           height:
@@ -1107,4 +1112,39 @@ class _TrayHeartBorderPainter
         oldDelegate.glow !=
             glow;
   }
+}
+
+//===================================================
+// STORY BAR ORDER (after "Your story")
+//
+// 1. The official Nubify story (the Super Admin's
+//    account), while it has an unexpired story.
+// 2. People you follow or who follow you.
+// 3. Everyone else.
+// Newest first inside each. Only people with an active
+// story are in the list at all, so the official account
+// never keeps an empty slot, and an expired official story
+// loses its place.
+//===================================================
+
+List<StoryGroup> orderStoryGroups(
+  List<StoryGroup> groups, {
+  required String officialUid,
+  required Set<String> connections,
+}) {
+  int rank(StoryGroup group) {
+    final String uid = group.owner.uid;
+    if (officialUid.isNotEmpty && uid == officialUid) return 0;
+    if (connections.contains(uid)) return 1;
+    return 2;
+  }
+
+  return List<StoryGroup>.from(groups)
+    ..sort((StoryGroup a, StoryGroup b) {
+      final int byRank = rank(a).compareTo(rank(b));
+      if (byRank != 0) return byRank;
+      final DateTime aTime = a.latestStory?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final DateTime bTime = b.latestStory?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bTime.compareTo(aTime);
+    });
 }

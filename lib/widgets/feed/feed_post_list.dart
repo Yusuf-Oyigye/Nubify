@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/feed/post.dart';
 import '../../services/feed/feed_service.dart';
+import '../../services/feed/global_pin_service.dart';
 import 'post_card.dart';
 import '../../l10n/nubify_text.dart';
 
@@ -29,6 +31,48 @@ class FeedPostListState
   int _shuffleSeed =
       DateTime.now()
           .microsecondsSinceEpoch;
+
+  //===================================================
+  // PINNED BY NUBIFY
+  //
+  // Up to three posts pinned for everyone by the Super
+  // Admin or a Content Manager. The original post moves to
+  // the top (never copied) until its pin ends.
+  //===================================================
+
+  StreamSubscription<List<GlobalPin>>? _pinSubscription;
+
+  List<GlobalPin> _pins = const <GlobalPin>[];
+
+  // Rebuilds Home the moment the next pin ends.
+  Timer? _pinEndTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _pinSubscription = GlobalPinService.watchActive().listen(
+      (List<GlobalPin> pins) {
+        if (!mounted) return;
+        setState(() => _pins = pins);
+        _scheduleNextPinEnd();
+      },
+      onError: (Object error) => debugPrint('Pinned posts: $error'),
+    );
+  }
+
+  void _scheduleNextPinEnd() {
+    _pinEndTimer?.cancel();
+    final DateTime now = DateTime.now();
+    final List<GlobalPin> active = _pins.where((GlobalPin p) => p.isActiveAt(now)).toList();
+    GlobalPinService.activeIds.value = active.map((GlobalPin p) => p.postId).toSet();
+    if (active.isEmpty) return;
+    final DateTime next = active.map((GlobalPin p) => p.expiresAt).reduce((DateTime a, DateTime b) => a.isBefore(b) ? a : b);
+    _pinEndTimer = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleNextPinEnd();
+    });
+  }
   //==========================
 // NEW POST FOCUS
 //==========================
@@ -430,6 +474,8 @@ class FeedPostListState
 
   @override
   void dispose() {
+    _pinSubscription?.cancel();
+    _pinEndTimer?.cancel();
     _scrollController.dispose();
 
     super.dispose();
@@ -641,6 +687,19 @@ class FeedPostListState
         }
 
         //===================================================
+        // PINNED BY NUBIFY: active pinned posts first (moved,
+        // not copied; hidden or deleted ones are skipped)
+        //===================================================
+
+        final Set<String> pinnedIds =
+            GlobalPinService.movePinnedFirst<QueryDocumentSnapshot>(
+          arrangedDocuments,
+          (QueryDocumentSnapshot document) => document.id,
+          _pins,
+          DateTime.now(),
+        );
+
+        //===================================================
         // SCROLLABLE FEED
         //
         // IMPORTANT:
@@ -717,6 +776,11 @@ class FeedPostListState
 
                   post:
                   post,
+
+                  pinnedByNubify:
+                  pinnedIds.contains(
+                    document.id,
+                  ),
 
                   //==========================
                   // NEW REPOST / QUOTE

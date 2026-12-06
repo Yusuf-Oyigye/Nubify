@@ -638,6 +638,141 @@ async function saveBlueRules(db, actor, data) {
   });
 }
 
+// ===================================================
+// GLOBAL PINNED POSTS ("Pinned by Nubify")
+//
+// globalPins/{postId}: one record per pinned post (the
+// post itself is never copied). At most three are active
+// at once; each has an end date. Only the server writes.
+// ===================================================
+
+const MAX_GLOBAL_PINS = 3;
+const PIN_DAYS = [1, 3, 7, 14, 30];
+const DAY = 24 * 3600000;
+
+function postLabel(post) {
+  const who = text(post.fullName, 80) || (post.username ? `@${text(post.username, 40)}` : "");
+  const caption = text(post.caption, 60);
+  return [who, caption].filter((v) => v).join(": ");
+}
+
+function pinDays(value) {
+  const days = Math.round(Number(value));
+  if (!PIN_DAYS.includes(days)) invalid("Choose how long the post stays pinned.");
+  return days;
+}
+
+function pinPostId(value) {
+  const postId = text(value, 200);
+  if (!postId || postId.includes("/")) invalid("Choose a post.");
+  return postId;
+}
+
+function millisOf(value) {
+  return value && typeof value.toMillis === "function" ? value.toMillis() : 0;
+}
+
+async function pinPost(db, actor, data) {
+  if (!can(actor, "content.pin")) deny();
+  const postId = pinPostId(data.postId);
+  const days = pinDays(data.days);
+
+  return db.runTransaction(async (tx) => {
+    const now = Date.now();
+    const postRef = db.collection("posts").doc(postId);
+    const pinRef = db.collection("globalPins").doc(postId);
+    const [postSnap, pinSnap] = await tx.getAll(postRef, pinRef);
+    const activeSnap = await tx.get(db.collection("globalPins").where("expiresAt", ">", Timestamp.fromMillis(now)));
+    if (!postSnap.exists) refuse("This post no longer exists.");
+    const post = postSnap.data();
+    if (post.isHidden === true || post.isRootHidden === true) refuse("Hidden posts cannot be pinned.");
+    if (pinSnap.exists && millisOf(pinSnap.data().expiresAt) > now) {
+      refuse("This post is already pinned. Change how long it stays pinned in the dashboard.");
+    }
+    const others = activeSnap.docs.filter((d) => d.id !== postId);
+    if (others.length >= MAX_GLOBAL_PINS) {
+      refuse(`Up to ${MAX_GLOBAL_PINS} posts can be pinned at once. Unpin one first.`);
+    }
+    const expiresAt = now + days * DAY;
+    const auditRef = db.collection("adminAudit").doc();
+    tx.set(pinRef, {
+      postId,
+      postOwnerUid: text(post.uid, 128),
+      pinnedBy: actor.uid,
+      pinnedByName: actor.name,
+      pinnedAt: FieldValue.serverTimestamp(),
+      expiresAt: Timestamp.fromMillis(expiresAt),
+      days,
+      auditId: auditRef.id,
+    });
+    tx.set(auditRef, auditEntry(actor, {
+      action: "content.pin",
+      targetType: "post",
+      targetId: postId,
+      targetName: postLabel(post),
+      details: `Pinned for everyone for ${days} day${days === 1 ? "" : "s"}`,
+      before: null,
+      after: {pinnedUntil: new Date(expiresAt).toISOString(), days},
+    }));
+    return {auditId: auditRef.id};
+  });
+}
+
+async function updatePin(db, actor, data) {
+  if (!can(actor, "content.pin")) deny();
+  const postId = pinPostId(data.postId);
+  const days = pinDays(data.days);
+
+  return db.runTransaction(async (tx) => {
+    const now = Date.now();
+    const pinRef = db.collection("globalPins").doc(postId);
+    const postRef = db.collection("posts").doc(postId);
+    const [pinSnap, postSnap] = await tx.getAll(pinRef, postRef);
+    if (!pinSnap.exists || millisOf(pinSnap.data().expiresAt) <= now) {
+      refuse("This post is not pinned any more. Pin it again from its menu.");
+    }
+    const old = millisOf(pinSnap.data().expiresAt);
+    const expiresAt = now + days * DAY;
+    const auditRef = db.collection("adminAudit").doc();
+    tx.update(pinRef, {expiresAt: Timestamp.fromMillis(expiresAt), days, updatedBy: actor.uid});
+    tx.set(auditRef, auditEntry(actor, {
+      action: "content.pin.update",
+      targetType: "post",
+      targetId: postId,
+      targetName: postSnap.exists ? postLabel(postSnap.data()) : "",
+      details: `Now pinned for ${days} day${days === 1 ? "" : "s"} from today`,
+      before: {pinnedUntil: new Date(old).toISOString()},
+      after: {pinnedUntil: new Date(expiresAt).toISOString(), days},
+    }));
+    return {auditId: auditRef.id};
+  });
+}
+
+async function unpinPost(db, actor, data) {
+  if (!can(actor, "content.unpin")) deny();
+  const postId = pinPostId(data.postId);
+
+  return db.runTransaction(async (tx) => {
+    const pinRef = db.collection("globalPins").doc(postId);
+    const postRef = db.collection("posts").doc(postId);
+    const [pinSnap, postSnap] = await tx.getAll(pinRef, postRef);
+    if (!pinSnap.exists) refuse("This post is not pinned.");
+    const old = millisOf(pinSnap.data().expiresAt);
+    const auditRef = db.collection("adminAudit").doc();
+    tx.delete(pinRef);
+    tx.set(auditRef, auditEntry(actor, {
+      action: "content.unpin",
+      targetType: "post",
+      targetId: postId,
+      // A deleted post can still be unpinned.
+      targetName: postSnap.exists ? postLabel(postSnap.data()) : "Deleted post",
+      before: {pinnedUntil: old ? new Date(old).toISOString() : null},
+      after: null,
+    }));
+    return {auditId: auditRef.id};
+  });
+}
+
 async function refreshDailyStats(db, actor) {
   if (!actor.superAdmin) deny();
   // eslint-disable-next-line no-use-before-define
@@ -652,6 +787,9 @@ const OPERATIONS = new Map([
   ["saveRole", saveRole],
   ["saveBlueRules", saveBlueRules],
   ["refreshDailyStats", refreshDailyStats],
+  ["pinPost", pinPost],
+  ["updatePin", updatePin],
+  ["unpinPost", unpinPost],
 ]);
 
 exports.nubifyAdminAction = onCall({region: REGION}, async (request) => {
