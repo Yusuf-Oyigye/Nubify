@@ -93,9 +93,10 @@ abstract final class AdminPermissions {
     ]),
     AdminPermissionGroup('marketplace', 'Marketplace', Icons.storefront_rounded, <AdminPermission>[
       AdminPermission('market.view', 'View listings'),
-      AdminPermission('market.review', 'Review listings'),
-      AdminPermission('market.approve', 'Approve listings'),
-      AdminPermission('market.reject', 'Reject listings'),
+      // Students list without anyone's approval: a listing
+      // goes live as soon as it is posted. Staff only review
+      // reports and remove or restore listings.
+      AdminPermission('market.review', 'Review reported listings'),
       AdminPermission('market.remove', 'Remove listings'),
       AdminPermission('market.restore', 'Restore listings'),
       AdminPermission('market.analytics', 'View marketplace analytics'),
@@ -336,7 +337,6 @@ abstract final class AdminRoles {
       title: 'Marketplace Manager',
       purpose: 'Maintain the safety, quality, and administration of the Nubify Marketplace.',
       responsibilities: <String>[
-        'Review marketplace listings.',
         'Monitor reported listings.',
         'Enforce marketplace policies.',
         'Review prohibited products and services.',
@@ -347,8 +347,6 @@ abstract final class AdminRoles {
         'dashboard.overview',
         'market.view',
         'market.review',
-        'market.approve',
-        'market.reject',
         'market.remove',
         'market.restore',
         'market.analytics',

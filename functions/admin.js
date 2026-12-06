@@ -83,7 +83,7 @@ const DEFAULTS = {
       "Cannot list, buy or promote items while acting as manager.",
     ],
     prohibitedActions: [
-      "Approving listings for prohibited products or services.",
+      "Restoring listings for prohibited products or services.",
       "Favouring particular sellers.",
     ],
     internalSecurityNotes: "Removals and restorations are logged; compare with marketplace reports.",
