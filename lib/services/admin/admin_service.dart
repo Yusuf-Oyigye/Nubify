@@ -5,6 +5,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../utils/common/cairo_time.dart';
 import '../notifications/notification_service.dart';
 import 'admin_catalog.dart';
 
@@ -20,9 +21,20 @@ import 'admin_catalog.dart';
 //                               (Super Admin only; never read
 //                               by any other account)
 // adminAudit/{id}               every administrative action
+// adminAuditPrivate/{id}        old and new text of confidential
+//                               changes (Super Admin and
+//                               authorised top-level only)
 // adminEscalations/{id}         cases sent to the Super Admin
 // platformConfig/verification   Blue badge rules
-// userActivity/{day}_{uid}      one record per active day
+// userActivity/{day}_{uid}      one record per active Cairo day
+// adminDailyStats/{day}         each finished Cairo day's totals
+//                               (written by the server nightly)
+//
+// Privileged actions run on the server (nubifyAdminAction),
+// which checks the caller's appointment right before acting
+// and writes the audit record itself. Until that function
+// is deployed the app saves directly, still checked by the
+// Firestore rules.
 //===================================================
 
 class AdminAppointment {
@@ -109,6 +121,31 @@ class AdminAccess {
   }
 
   String get roleTitle => isSuperAdmin ? AdminRoles.superAdmin.title : (appointment?.roleTitle ?? '');
+
+  /// The Super Admin, or a top-level administrator the
+  /// Super Admin allowed to inspect confidential information.
+  bool get canInspectConfidential => can('security.confidential');
+
+  /// A role's confidential restrictions: never those of the
+  /// role the administrator holds themselves.
+  bool canInspectRole(String roleId) =>
+      isSuperAdmin || (canInspectConfidential && appointment?.roleId != roleId);
+
+  /// Confidential notes about an administrator: never
+  /// their own.
+  bool canInspectPerson(String personUid) =>
+      isSuperAdmin || (canInspectConfidential && personUid != uid);
+}
+
+/// A refusal or problem whose message is safe to show
+/// (it never contains confidential information).
+class AdminFailure implements Exception {
+  const AdminFailure(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 /// A role's public description (adminRoles/{id}).
@@ -319,9 +356,8 @@ class AdminService {
     final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     if (uid.isEmpty) return;
     _markedThisSession = true;
-    final DateTime now = DateTime.now().toUtc();
-    final String day =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    // Days are counted in Cairo time, wherever the phone is.
+    final String day = CairoTime.dayKey(DateTime.now());
     try {
       final FirebaseFirestore db = FirebaseFirestore.instance;
       await db.collection('users').doc(uid).update(<String, dynamic>{
@@ -353,6 +389,7 @@ class AdminService {
     Object? before,
     Object? after,
     String outcome = 'done',
+    bool confidential = false,
   }) {
     final User? me = _auth.currentUser;
     return <String, dynamic>{
@@ -360,6 +397,7 @@ class AdminService {
       'actorName': me?.displayName ?? '',
       'actorRole': actor.roleTitle,
       'action': action,
+      'category': action.split('.').first,
       'targetType': targetType,
       'targetId': targetId,
       'targetName': targetName,
@@ -367,8 +405,46 @@ class AdminService {
       'before': before,
       'after': after,
       'outcome': outcome,
+      'confidential': confidential,
+      'source': 'app',
       'createdAt': FieldValue.serverTimestamp(),
     };
+  }
+
+  /// The old and new text of a confidential change: readable
+  /// only by the Super Admin and authorised top-level
+  /// administrators (never about themselves).
+  Future<Map<String, dynamic>?> loadConfidentialAudit(String entryId) async {
+    final DocumentSnapshot<Map<String, dynamic>> doc =
+        await _db.collection('adminAuditPrivate').doc(entryId).get();
+    return doc.data();
+  }
+
+  //===================================================
+  // SERVER ACTIONS
+  //===================================================
+
+  /// Runs a privileged action on the server. Returns the
+  /// result, or null when the function is not deployed yet
+  /// (the caller then saves directly, checked by the rules).
+  Future<Map<String, dynamic>?> _server(String op, Map<String, dynamic> data) async {
+    try {
+      final HttpsCallableResult<dynamic> result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('nubifyAdminAction')
+          .call<dynamic>(<String, dynamic>{'op': op, ...data});
+      final Object? value = result.data;
+      return value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+    } on FirebaseFunctionsException catch (error) {
+      if (error.code == 'not-found' || error.code == 'unimplemented') return null;
+      if (error.code == 'permission-denied' || error.code == 'unauthenticated') {
+        throw const AdminFailure(notAuthorized);
+      }
+      if (error.code == 'invalid-argument' || error.code == 'failed-precondition') {
+        throw AdminFailure(error.message ?? 'This change could not be saved.');
+      }
+      debugPrint('Admin action $op: ${error.code} ${error.message}');
+      throw const AdminFailure('Could not reach Nubify. Check your connection and try again.');
+    }
   }
 
   //===================================================
@@ -377,6 +453,30 @@ class AdminService {
   //===================================================
 
   Future<void> setAccountStatus({
+    required AdminAccess actor,
+    required String uid,
+    required String userName,
+    required String oldStatus,
+    required String newStatus,
+    required String reason,
+  }) async {
+    final Map<String, dynamic>? done = await _server('setAccountStatus', <String, dynamic>{
+      'uid': uid,
+      'status': newStatus,
+      'reason': reason,
+    });
+    if (done != null) return;
+    await _setAccountStatusDirect(
+      actor: actor,
+      uid: uid,
+      userName: userName,
+      oldStatus: oldStatus,
+      newStatus: newStatus,
+      reason: reason,
+    );
+  }
+
+  Future<void> _setAccountStatusDirect({
     required AdminAccess actor,
     required String uid,
     required String userName,
@@ -414,6 +514,12 @@ class AdminService {
     required bool give,
     required String reason,
   }) async {
+    final Map<String, dynamic>? done = await _server('setBlueBadge', <String, dynamic>{
+      'uid': uid,
+      'give': give,
+      'reason': reason,
+    });
+    if (done != null) return;
     final DocumentReference<Map<String, dynamic>> audit = newAuditRef();
     final WriteBatch batch = _db.batch()
       ..set(
@@ -475,6 +581,17 @@ class AdminService {
     AdminRolePrivate? confidential,
     bool isNew = false,
   }) async {
+    final Map<String, dynamic>? done = await _server('saveRole', <String, dynamic>{
+      'roleId': role.id,
+      'isNew': isNew,
+      'role': role.toMap(),
+      'confidential': confidential?.toMap(),
+    });
+    if (done != null) return;
+
+    // Not deployed yet: save directly (rules: Super Admin only).
+    final AdminRolePrivate? oldConfidential =
+        confidential == null ? null : await loadRolePrivate(role.id);
     final DocumentReference<Map<String, dynamic>> audit = newAuditRef();
     final WriteBatch batch = _db.batch()
       ..set(
@@ -497,7 +614,7 @@ class AdminService {
           after: role.permissions.toList()..sort(),
         ),
       );
-    if (confidential != null) {
+    if (confidential != null && oldConfidential != null && !_same(oldConfidential.toMap(), confidential.toMap())) {
       batch.set(
         _db.collection('adminRolesPrivate').doc(role.id),
         <String, dynamic>{
@@ -507,20 +624,35 @@ class AdminService {
         },
         SetOptions(merge: true),
       );
-      // The log says the restrictions changed, never what they say.
-      batch.set(
-        newAuditRef(),
-        auditData(
-          actor: actor,
-          action: 'role.restrictions.update',
-          targetType: 'role',
-          targetId: role.id,
-          targetName: role.title,
-        ),
-      );
+      // The ordinary log says the restrictions changed, never
+      // what they say; the text goes to the private log.
+      final DocumentReference<Map<String, dynamic>> entry = newAuditRef();
+      batch
+        ..set(
+          entry,
+          auditData(
+            actor: actor,
+            action: 'role.restrictions.update',
+            targetType: 'role',
+            targetId: role.id,
+            targetName: role.title,
+            details: 'Confidential restrictions changed',
+            confidential: true,
+          ),
+        )
+        ..set(_db.collection('adminAuditPrivate').doc(entry.id), <String, dynamic>{
+          'action': 'role.restrictions.update',
+          'targetType': 'role',
+          'targetId': role.id,
+          'before': oldConfidential.toMap(),
+          'after': confidential.toMap(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
     }
     await _commit(batch);
   }
+
+  static bool _same(Map<String, dynamic> a, Map<String, dynamic> b) => a.toString() == b.toString();
 
   /// Asks the server to add the default confidential
   /// restrictions of the built-in roles (they are written
@@ -581,16 +713,71 @@ class AdminService {
     required Set<String> permissions,
     required String status,
     required String reportsTo,
-    required String confidentialNotes,
+    // null leaves the confidential notes as they are.
+    required String? confidentialNotes,
     AdminAppointment? previous,
   }) async {
     if (uid == nubifySuperAdminUid) {
-      throw StateError(notAuthorized);
+      throw const AdminFailure(notAuthorized);
     }
     final List<String> granted = permissions.where(AdminPermissions.isKnown).toList()..sort();
     final bool active = status == AdminStatus.active;
+
+    final Map<String, dynamic>? done = await _server('saveAppointment', <String, dynamic>{
+      'uid': uid,
+      'roleId': role.id,
+      'roleTitle': role.title,
+      'purpose': role.purpose,
+      'responsibilities': role.responsibilities,
+      'greenBadge': role.greenBadge,
+      'permissions': granted,
+      'status': status,
+      'reportsTo': reportsTo,
+      'notes': confidentialNotes,
+    });
+    if (done == null) {
+      await _saveAppointmentDirect(
+        actor: actor,
+        uid: uid,
+        person: person,
+        role: role,
+        granted: granted,
+        status: status,
+        reportsTo: reportsTo,
+        confidentialNotes: confidentialNotes,
+        previous: previous,
+      );
+    }
+
+    // Tell them (role and permissions only).
+    try {
+      await NotificationService().createNotification(
+        receiverId: uid,
+        type: 'adminRole',
+        message: active
+            ? 'Your Nubify role is now ${role.title}. Open My Role and Responsibilities to see your permissions.'
+            : 'Your Nubify appointment as ${role.title} is now ${AdminStatus.label(status).toLowerCase()}.',
+      );
+    } catch (error) {
+      debugPrint('Role notification: $error');
+    }
+  }
+
+  Future<void> _saveAppointmentDirect({
+    required AdminAccess actor,
+    required String uid,
+    required Map<String, dynamic> person,
+    required AdminRoleInfo role,
+    required List<String> granted,
+    required String status,
+    required String reportsTo,
+    required String? confidentialNotes,
+    AdminAppointment? previous,
+  }) async {
+    final bool active = status == AdminStatus.active;
     final String currentBadge = (person['verifiedBadge'] ?? '').toString();
     final String fullName = (person['fullName'] ?? '').toString();
+    final String? oldNotes = confidentialNotes == null ? null : await loadAppointmentNotes(uid);
 
     final DocumentReference<Map<String, dynamic>> audit = newAuditRef();
     final WriteBatch batch = _db.batch()
@@ -611,10 +798,6 @@ class AdminService {
             : FieldValue.serverTimestamp(),
         'appointedBy': _me,
         'lastPermissionUpdate': FieldValue.serverTimestamp(),
-      })
-      ..set(_db.collection('adminAppointmentsPrivate').doc(uid), <String, dynamic>{
-        'notes': confidentialNotes,
-        'updatedAt': FieldValue.serverTimestamp(),
       })
       ..set(
         audit,
@@ -650,20 +833,36 @@ class AdminService {
       });
     }
 
-    await _commit(batch);
-
-    // Tell them (role and permissions only).
-    try {
-      await NotificationService().createNotification(
-        receiverId: uid,
-        type: 'adminRole',
-        message: active
-            ? 'Your Nubify role is now ${role.title}. Open My Role and Responsibilities to see your permissions.'
-            : 'Your Nubify appointment as ${role.title} is now ${AdminStatus.label(status).toLowerCase()}.',
-      );
-    } catch (error) {
-      debugPrint('Role notification: $error');
+    if (confidentialNotes != null && confidentialNotes != oldNotes) {
+      final DocumentReference<Map<String, dynamic>> entry = newAuditRef();
+      batch
+        ..set(_db.collection('adminAppointmentsPrivate').doc(uid), <String, dynamic>{
+          'notes': confidentialNotes,
+          'updatedAt': FieldValue.serverTimestamp(),
+        })
+        ..set(
+          entry,
+          auditData(
+            actor: actor,
+            action: 'admin.notes.update',
+            targetType: 'appointment',
+            targetId: uid,
+            targetName: fullName,
+            details: 'Confidential notes about this administrator changed',
+            confidential: true,
+          ),
+        )
+        ..set(_db.collection('adminAuditPrivate').doc(entry.id), <String, dynamic>{
+          'action': 'admin.notes.update',
+          'targetType': 'appointment',
+          'targetId': uid,
+          'before': oldNotes ?? '',
+          'after': confidentialNotes,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
     }
+
+    await _commit(batch);
   }
 
   //===================================================
@@ -740,6 +939,8 @@ class AdminService {
       .map((DocumentSnapshot<Map<String, dynamic>> doc) => BlueBadgeRules.fromMap(doc.data()));
 
   Future<void> saveBlueRules({required AdminAccess actor, required BlueBadgeRules rules}) async {
+    final Map<String, dynamic>? done = await _server('saveBlueRules', <String, dynamic>{'rules': rules.toMap()});
+    if (done != null) return;
     final WriteBatch batch = _db.batch()
       ..set(_db.collection('platformConfig').doc('verification'), <String, dynamic>{
         ...rules.toMap(),
@@ -785,12 +986,44 @@ class AdminService {
     }
   }
 
+  /// Super Admin: counts the finished Cairo days now (the
+  /// server also does it every night at 00:15 Cairo time).
+  Future<String> refreshDailyStats() async {
+    try {
+      final Map<String, dynamic>? done = await _server('refreshDailyStats', <String, dynamic>{});
+      if (done == null) return 'The admin server functions are not deployed yet.';
+      return 'Daily totals updated (${done['written'] ?? 0} days counted).';
+    } on AdminFailure catch (error) {
+      return error.message;
+    }
+  }
+
+  /// Finished Cairo days' totals (adminDailyStats/{day}),
+  /// keyed by day. Days the server has not counted yet are
+  /// simply missing (the caller counts those live).
+  static Future<Map<String, Map<String, dynamic>>> loadDailyStats(String fromDay) async {
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snap = await FirebaseFirestore.instance
+          .collection('adminDailyStats')
+          .where('day', isGreaterThanOrEqualTo: fromDay)
+          .orderBy('day')
+          .limit(60)
+          .get();
+      return <String, Map<String, dynamic>>{
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) doc.id: doc.data(),
+      };
+    } catch (error) {
+      debugPrint('Admin daily stats: $error');
+      return <String, Map<String, dynamic>>{};
+    }
+  }
+
   Future<void> _commit(WriteBatch batch) async {
     try {
       await batch.commit();
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') {
-        throw StateError(notAuthorized);
+        throw const AdminFailure(notAuthorized);
       }
       rethrow;
     }

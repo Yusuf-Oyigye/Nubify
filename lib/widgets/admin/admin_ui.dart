@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
+import '../../services/admin/admin_service.dart' show AdminFailure;
+import '../../utils/common/cairo_time.dart';
 
 //===================================================
 // ADMIN DASHBOARD BUILDING BLOCKS
@@ -37,9 +39,10 @@ String adminNumber(num? value) {
   return '$n';
 }
 
+/// Dates and times in the dashboard are Cairo time.
 String adminDate(DateTime? time, {bool withTime = false}) {
   if (time == null) return '–';
-  final DateTime t = time.toLocal();
+  final DateTime t = CairoTime.wallClock(time);
   String two(int v) => v.toString().padLeft(2, '0');
   final String date = '${two(t.day)}/${two(t.month)}/${t.year}';
   return withTime ? '$date · ${two(t.hour)}:${two(t.minute)}' : date;
@@ -121,6 +124,12 @@ class AdminKpiCard extends StatefulWidget {
 class _AdminKpiCardState extends State<AdminKpiCard> {
   late Future<num?> _value = widget.load();
 
+  void _retry() {
+    setState(() {
+      _value = widget.load();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -129,7 +138,7 @@ class _AdminKpiCardState extends State<AdminKpiCard> {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: widget.onTap,
-        onLongPress: () => setState(() => _value = widget.load()),
+        onLongPress: _retry,
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           decoration: BoxDecoration(
@@ -164,24 +173,44 @@ class _AdminKpiCardState extends State<AdminKpiCard> {
                       height: 30,
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: AdminColors.sky),
-                        ),
+                        child: AdminSkeleton(width: 64, height: 22),
                       ),
                     );
                   }
                   final num? value = snap.data;
+                  if (value == null) {
+                    return SizedBox(
+                      height: 30,
+                      child: Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              context.tr('Not available'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AdminColors.muted(context)),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: context.tr('Try again'),
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 18,
+                            onPressed: _retry,
+                            icon: const Icon(Icons.refresh_rounded),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
                   return Text(
-                    value == null ? context.tr('Not available') : adminNumber(value),
+                    adminNumber(value),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: value == null ? 14 : 26,
+                    style: const TextStyle(
+                      fontSize: 26,
                       height: 1.15,
                       fontWeight: FontWeight.w900,
                       letterSpacing: -0.5,
-                      color: value == null ? AdminColors.muted(context) : null,
                     ),
                   );
                 },
@@ -308,11 +337,14 @@ Color adminStatusColor(String status) => switch (status) {
 
 /// Empty, error and "not tracked yet" messages.
 class AdminMessage extends StatelessWidget {
-  const AdminMessage({super.key, required this.icon, required this.title, this.body});
+  const AdminMessage({super.key, required this.icon, required this.title, this.body, this.onRetry});
 
   final IconData icon;
   final String title;
   final String? body;
+
+  /// Shows a "Try again" button (for errors).
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -331,8 +363,96 @@ class AdminMessage extends StatelessWidget {
               style: TextStyle(color: AdminColors.muted(context), fontSize: 13),
             ),
           ],
+          if (onRetry != null) ...<Widget>[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(context.tr('Try again')),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// A grey placeholder that gently pulses while data loads.
+class AdminSkeleton extends StatefulWidget {
+  const AdminSkeleton({super.key, this.width, this.height = 14, this.radius = 8});
+
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  State<AdminSkeleton> createState() => _AdminSkeletonState();
+}
+
+class _AdminSkeletonState extends State<AdminSkeleton> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    lowerBound: 0.45,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color base = Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black;
+    return FadeTransition(
+      opacity: _pulse,
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: base.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(widget.radius),
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder rows for a list that is loading.
+class AdminSkeletonList extends StatelessWidget {
+  const AdminSkeletonList({super.key, this.rows = 6, this.avatar = true});
+
+  final int rows;
+  final bool avatar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        for (int i = 0; i < rows; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                if (avatar) ...<Widget>[
+                  const AdminSkeleton(width: 40, height: 40, radius: 20),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      FractionallySizedBox(widthFactor: i.isEven ? 0.55 : 0.7, child: const AdminSkeleton(height: 13)),
+                      const SizedBox(height: 7),
+                      FractionallySizedBox(widthFactor: i.isEven ? 0.8 : 0.4, child: const AdminSkeleton(height: 10)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -394,6 +514,7 @@ void adminSnack(BuildContext context, String text) {
 
 /// A refused action always shows the same neutral message.
 String adminError(Object error) {
+  if (error is AdminFailure) return error.message;
   final String text = error.toString();
   if (text.contains('not authorized') || text.contains('permission-denied')) {
     return 'You are not authorized to perform this action.';

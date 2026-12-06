@@ -677,6 +677,19 @@ match /calls/{callId} {
           );
     }
 
+    // An appointed official whose appointment is active.
+    function nubifyIsActiveOfficial(uid) {
+      return exists(/databases/$(database)/documents/adminAppointments/$(uid)) &&
+          get(/databases/$(database)/documents/adminAppointments/$(uid)).data.status == 'active';
+    }
+
+    // Top-level confidential access: the Super Admin, or an
+    // administrator granted 'security.confidential' (never
+    // about their own role or themselves; see below).
+    function nubifyMyAdminRoleId() {
+      return nubifyAppointment().data.get('roleId', '');
+    }
+
     // Restricted, suspended and banned accounts cannot post,
     // comment, reply or add stories.
     function nubifyAccountActive() {
@@ -705,6 +718,7 @@ match /calls/{callId} {
       return isActiveAdmin() &&
           uid != nubifySuperAdminUid() &&
           uid != request.auth.uid &&
+          (isSuperAdmin() || !nubifyIsActiveOfficial(uid)) &&
           changed.hasOnly(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId']) &&
           actionId is string &&
           actionId != '' &&
@@ -2279,14 +2293,24 @@ match /calls/{callId} {
     //
     // adminRoles          what holders of a role see
     // adminRolesPrivate   confidential restrictions: the
-    //                     Super Admin only (no other account
-    //                     can read or query them)
+    //                     Super Admin, and top-level admins
+    //                     granted 'security.confidential'
+    //                     (never their own role's)
     // adminAppointments   one per administrator: they read
     //                     their own; only the Super Admin
     //                     writes (nobody raises their own
     //                     permissions)
     // adminAudit          append-only record of actions
+    // adminAuditPrivate   old/new text of confidential
+    //                     changes (same access as above)
     // adminEscalations    cases sent to the Super Admin
+    // adminDailyStats     finished Cairo days' totals
+    //                     (written by the server only)
+    //
+    // Privileged changes normally run in the server function
+    // nubifyAdminAction, which bypasses these rules and does
+    // the same checks itself; these rules still guard every
+    // direct write.
     //===================================================
 
     match /adminRoles/{roleId} {
@@ -2295,7 +2319,9 @@ match /calls/{callId} {
     }
 
     match /adminRolesPrivate/{roleId} {
-      allow read, write: if isSuperAdmin();
+      allow get: if isSuperAdmin() ||
+          (hasAdminPermission('security.confidential') && nubifyMyAdminRoleId() != roleId);
+      allow list, write: if isSuperAdmin();
     }
 
     match /adminAppointments/{uid} {
@@ -2311,7 +2337,27 @@ match /calls/{callId} {
     }
 
     match /adminAppointmentsPrivate/{uid} {
-      allow read, write: if isSuperAdmin();
+      allow get: if isSuperAdmin() ||
+          (hasAdminPermission('security.confidential') && request.auth.uid != uid);
+      allow list, write: if isSuperAdmin();
+    }
+
+    match /adminAuditPrivate/{entryId} {
+      allow get: if isSuperAdmin() ||
+          (
+            hasAdminPermission('security.confidential') &&
+            resource.data.targetId != request.auth.uid &&
+            resource.data.targetId != nubifyMyAdminRoleId()
+          );
+      allow create: if isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow update, delete: if false;
+    }
+
+    match /adminDailyStats/{day} {
+      allow read: if hasAdminPermission('dashboard.overview') ||
+          hasAdminPermission('dashboard.analytics');
+      allow write: if false;
     }
 
     match /adminAudit/{entryId} {

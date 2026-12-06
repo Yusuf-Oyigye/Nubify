@@ -217,7 +217,11 @@
     {"collectionGroup":"gameTables","queryScope":"COLLECTION","fields":[{"fieldPath":"memberIds","arrayConfig":"CONTAINS"},{"fieldPath":"updatedAt","order":"DESCENDING"}]},
     {"collectionGroup":"gameTables","queryScope":"COLLECTION","fields":[{"fieldPath":"visibility","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"updatedAt","order":"DESCENDING"}]},
     {"collectionGroup":"gameStats","queryScope":"COLLECTION","fields":[{"fieldPath":"game","order":"ASCENDING"},{"fieldPath":"wins","order":"DESCENDING"},{"fieldPath":"points","order":"DESCENDING"}]},
-    {"collectionGroup":"gameStats","queryScope":"COLLECTION","fields":[{"fieldPath":"game","order":"ASCENDING"},{"fieldPath":"weekKey","order":"ASCENDING"},{"fieldPath":"weekWins","order":"DESCENDING"},{"fieldPath":"weekPoints","order":"DESCENDING"}]}
+    {"collectionGroup":"gameStats","queryScope":"COLLECTION","fields":[{"fieldPath":"game","order":"ASCENDING"},{"fieldPath":"weekKey","order":"ASCENDING"},{"fieldPath":"weekWins","order":"DESCENDING"},{"fieldPath":"weekPoints","order":"DESCENDING"}]},
+    {"collectionGroup":"adminAudit","queryScope":"COLLECTION","fields":[{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
+    {"collectionGroup":"adminAudit","queryScope":"COLLECTION","fields":[{"fieldPath":"targetId","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
+    {"collectionGroup":"adminAudit","queryScope":"COLLECTION","fields":[{"fieldPath":"actorUid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
+    {"collectionGroup":"adminAudit","queryScope":"COLLECTION","fields":[{"fieldPath":"targetId","order":"ASCENDING"},{"fieldPath":"actorUid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]}
   ],
   "fieldOverrides": [
     {

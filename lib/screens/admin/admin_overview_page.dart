@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
 import '../../services/admin/admin_service.dart';
+import '../../utils/common/cairo_time.dart';
 import '../../utils/faculties/faculty_catalog.dart';
 import '../../widgets/admin/admin_ui.dart';
 import 'admin_users_pages.dart';
@@ -10,19 +11,21 @@ import 'admin_users_pages.dart';
 //===================================================
 // OVERVIEW AND ANALYTICS
 //
-// Every number is counted live from Firestore. Nothing is
-// estimated: when something is not recorded yet the card
-// says "Not available" or explains when tracking began.
+// Every number is real. Totals are counted live; the daily
+// charts read finished days from adminDailyStats (counted
+// by the server each night, Cairo time) and count only the
+// days it has not stored yet. Nothing is estimated: when
+// something is not recorded the card says so.
+//
+// Days, "today" and months are Cairo days (Africa/Cairo).
 //===================================================
 
 /// Activity tracking (lastActiveAt / userActivity) started
 /// with this release.
 const String kActivityTrackingNote = 'Counted since activity tracking began (6 Dec 2026).';
 
-String adminDayKey(DateTime time) {
-  final DateTime t = time.toUtc();
-  return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
-}
+/// The Cairo day of [time] ("2026-12-06").
+String adminDayKey(DateTime time) => CairoTime.dayKey(time);
 
 class AdminOverviewPage extends StatelessWidget {
   const AdminOverviewPage({super.key, required this.access, this.analyticsOnly = false});
@@ -38,7 +41,8 @@ class AdminOverviewPage extends StatelessWidget {
     final CollectionReference<Map<String, dynamic>> users = db.collection('users');
     final CollectionReference<Map<String, dynamic>> posts = db.collection('posts');
     final DateTime now = DateTime.now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
+    // The moment today began in Cairo.
+    final DateTime today = CairoTime.startOfDay(now);
     Timestamp ago(int days) => Timestamp.fromDate(now.subtract(Duration(days: days)));
 
     void openUsers(AdminUserFilter filter) {
@@ -285,48 +289,60 @@ class AdminOverviewPage extends StatelessWidget {
     final DateTime now = DateTime.now();
     final List<Future<AdminChartPoint>> parts = <Future<AdminChartPoint>>[];
     for (int i = 5; i >= 0; i--) {
-      final DateTime start = DateTime(now.year, now.month - i);
-      final DateTime end = DateTime(now.year, now.month - i + 1);
+      final DateTime start = CairoTime.startOfMonth(now, monthsAgo: i);
+      final DateTime end = CairoTime.startOfMonth(now, monthsAgo: i - 1);
+      final int month = CairoTime.wallClock(start).month;
       parts.add(
         AdminService.count(
           users
               .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
               .where('createdAt', isLessThan: Timestamp.fromDate(end)),
-        ).then((int? n) => AdminChartPoint(_months[start.month - 1], (n ?? 0).toDouble())),
+        ).then((int? n) => AdminChartPoint(_months[month - 1], (n ?? 0).toDouble())),
       );
     }
     return Future.wait(parts);
   }
 
-  static Future<List<AdminChartPoint>> _activeByDay(FirebaseFirestore db) async {
+  /// The last 7 Cairo days of one daily total: finished days
+  /// from the server's adminDailyStats when it has them,
+  /// otherwise (and always for today) counted live.
+  static Future<List<AdminChartPoint>> _lastSevenDays(
+    String field,
+    Future<int?> Function(DateTime start, DateTime end, String key) live,
+  ) async {
     final DateTime now = DateTime.now();
+    final Map<String, Map<String, dynamic>> stored =
+        await AdminService.loadDailyStats(CairoTime.dayKey(CairoTime.startOfDay(now, daysAgo: 6)));
     final List<Future<AdminChartPoint>> parts = <Future<AdminChartPoint>>[];
     for (int i = 6; i >= 0; i--) {
-      final DateTime day = now.subtract(Duration(days: i));
+      final DateTime start = CairoTime.startOfDay(now, daysAgo: i);
+      final DateTime end = CairoTime.startOfDay(now, daysAgo: i - 1);
+      final String key = CairoTime.dayKey(start);
+      final String label = _days[CairoTime.wallClock(start).weekday - 1];
+      final Object? saved = i == 0 ? null : stored[key]?[field];
       parts.add(
-        AdminService.count(db.collection('userActivity').where('day', isEqualTo: adminDayKey(day)))
-            .then((int? n) => AdminChartPoint(_days[day.weekday - 1], (n ?? 0).toDouble())),
+        saved is num
+            ? Future<AdminChartPoint>.value(AdminChartPoint(label, saved.toDouble()))
+            : live(start, end, key).then((int? n) => AdminChartPoint(label, (n ?? 0).toDouble())),
       );
     }
     return Future.wait(parts);
   }
 
-  static Future<List<AdminChartPoint>> _postsByDay(CollectionReference<Map<String, dynamic>> posts) async {
-    final DateTime now = DateTime.now();
-    final List<Future<AdminChartPoint>> parts = <Future<AdminChartPoint>>[];
-    for (int i = 6; i >= 0; i--) {
-      final DateTime start = DateTime(now.year, now.month, now.day - i);
-      final DateTime end = DateTime(now.year, now.month, now.day - i + 1);
-      parts.add(
-        AdminService.count(
-          posts
-              .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-              .where('createdAt', isLessThan: Timestamp.fromDate(end)),
-        ).then((int? n) => AdminChartPoint(_days[start.weekday - 1], (n ?? 0).toDouble())),
-      );
-    }
-    return Future.wait(parts);
-  }
+  static Future<List<AdminChartPoint>> _activeByDay(FirebaseFirestore db) => _lastSevenDays(
+    'activeUsers',
+    (DateTime start, DateTime end, String key) =>
+        AdminService.count(db.collection('userActivity').where('day', isEqualTo: key)),
+  );
+
+  static Future<List<AdminChartPoint>> _postsByDay(CollectionReference<Map<String, dynamic>> posts) => _lastSevenDays(
+    'posts',
+    (DateTime start, DateTime end, String key) => AdminService.count(
+      posts
+          .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+          .where('createdAt', isLessThan: Timestamp.fromDate(end)),
+    ),
+  );
 
   static Future<List<AdminChartPoint>> _usersByFaculty(CollectionReference<Map<String, dynamic>> users) async {
     final List<Future<AdminChartPoint>> parts = <Future<AdminChartPoint>>[
@@ -360,7 +376,7 @@ class _FutureChart extends StatefulWidget {
 }
 
 class _FutureChartState extends State<_FutureChart> {
-  late final Future<List<AdminChartPoint>> _points = widget.load();
+  late Future<List<AdminChartPoint>> _points = widget.load();
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +386,27 @@ class _FutureChartState extends State<_FutureChart> {
         if (snap.connectionState != ConnectionState.done) {
           return SizedBox(
             height: widget.height,
-            child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: AdminColors.sky)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                for (int i = 0; i < 7; i++)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      child: AdminSkeleton(height: widget.height * (0.3 + (i % 3) * 0.2)),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        }
+        if (snap.hasError) {
+          return AdminMessage(
+            icon: Icons.error_outline_rounded,
+            title: adminError(snap.error!),
+            onRetry: () => setState(() {
+              _points = widget.load();
+            }),
           );
         }
         final List<AdminChartPoint> points = snap.data ?? const <AdminChartPoint>[];

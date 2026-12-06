@@ -172,18 +172,25 @@ class AdminAuditPage extends StatefulWidget {
 }
 
 class _AdminAuditPageState extends State<AdminAuditPage> {
+  // Filters match the "category" every new record carries
+  // (the first part of its action, e.g. "user").
   static const Map<String, String> _filters = <String, String>{
     '': 'Everything',
-    'user.': 'Accounts',
-    'badge.': 'Badges',
-    'admin.': 'Appointments',
-    'role.': 'Roles',
-    'config.': 'Settings',
-    'escalation.': 'Escalations',
+    'user': 'Accounts',
+    'badge': 'Badges',
+    'admin': 'Appointments',
+    'role': 'Roles',
+    'config': 'Settings',
+    'escalation': 'Escalations',
   };
 
   String _filter = '';
-  int _limit = 50;
+
+  Query<Map<String, dynamic>> get _query {
+    Query<Map<String, dynamic>> q = FirebaseFirestore.instance.collection('adminAudit');
+    if (_filter.isNotEmpty) q = q.where('category', isEqualTo: _filter);
+    return q.orderBy('createdAt', descending: true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -211,29 +218,13 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
           ),
         ),
         Expanded(
-          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance
-                .collection('adminAudit')
-                .orderBy('createdAt', descending: true)
-                .limit(_limit)
-                .snapshots(),
-            builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
-              if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
-              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-              final List<Map<String, dynamic>> rows = snap.data!.docs
-                  .map((QueryDocumentSnapshot<Map<String, dynamic>> d) => d.data())
-                  .where((Map<String, dynamic> r) => (r['action'] ?? '').toString().startsWith(_filter))
-                  .toList();
-              if (rows.isEmpty) return const AdminMessage(icon: Icons.history_rounded, title: 'Nothing recorded yet');
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-                children: <Widget>[
-                  for (final Map<String, dynamic> r in rows) AdminAuditTile(data: r),
-                  if (snap.data!.docs.length == _limit)
-                    TextButton(onPressed: () => setState(() => _limit += 50), child: Text(context.tr('Show more'))),
-                ],
-              );
-            },
+          child: AdminPagedList(
+            key: ValueKey<String>(_filter),
+            query: _query,
+            pageSize: 40,
+            empty: const AdminMessage(icon: Icons.history_rounded, title: 'Nothing recorded yet'),
+            itemBuilder: (BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+                AdminAuditTile(data: doc.data(), id: doc.id, access: widget.access),
           ),
         ),
       ],
@@ -525,24 +516,19 @@ class AdminReportsPage extends StatelessWidget {
     if (!access.can('moderation.view')) {
       return const AdminMessage(icon: Icons.lock_rounded, title: AdminService.notAuthorized);
     }
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('reports').orderBy('createdAt', descending: true).limit(100).snapshots(),
-      builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
-        if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs = snap.data!.docs;
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
-          children: <Widget>[
-            const AdminPanel(
-              title: 'Moderation actions',
-              child: Text(
-                'Reports are listed here as they come in. Dismiss, remove, warn and the other moderation actions on each report arrive with the next phase; until then, open the reported account to restrict, suspend or ban it.',
-              ),
-            ),
-            if (docs.isEmpty) const AdminMessage(icon: Icons.flag_outlined, title: 'No reports'),
-            for (final QueryDocumentSnapshot<Map<String, dynamic>> d in docs)
-              ListTile(
+    return AdminPagedList(
+      query: FirebaseFirestore.instance.collection('reports').orderBy('createdAt', descending: true),
+      header: const <Widget>[
+        SizedBox(height: 10),
+        AdminPanel(
+          title: 'Moderation actions',
+          child: Text(
+            'Newest reports first; pull down to refresh. Dismiss, remove, warn and the other moderation actions on each report arrive with a later phase; until then, open the reported account to restrict, suspend or ban it.',
+          ),
+        ),
+      ],
+      empty: const AdminMessage(icon: Icons.flag_outlined, title: 'No reports'),
+      itemBuilder: (BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> d) => ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   backgroundColor: AdminColors.red.withValues(alpha: 0.15),
@@ -568,12 +554,114 @@ class AdminReportsPage extends StatelessWidget {
                         ),
                       ),
               ),
-          ],
-        );
-      },
     );
   }
 }
+
+//===================================================
+// A LIST LOADED ONE PAGE AT A TIME (no live listener on
+// large collections; pull down to refresh)
+//===================================================
+
+class AdminPagedList extends StatefulWidget {
+  const AdminPagedList({
+    super.key,
+    required this.query,
+    required this.itemBuilder,
+    this.header = const <Widget>[],
+    this.empty = const AdminMessage(icon: Icons.inbox_rounded, title: 'Nothing here yet'),
+    this.pageSize = 30,
+  });
+
+  final Query<Map<String, dynamic>> query;
+  final Widget Function(BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> doc) itemBuilder;
+  final List<Widget> header;
+  final Widget empty;
+  final int pageSize;
+
+  @override
+  State<AdminPagedList> createState() => _AdminPagedListState();
+}
+
+class _AdminPagedListState extends State<AdminPagedList> {
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> _rows = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+  bool _loading = false;
+  bool _more = true;
+  String? _error;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  // A different query needs a new list: give it a new key.
+
+  Future<void> _reload() async {
+    _generation++;
+    setState(() {
+      _rows.clear();
+      _more = true;
+      _error = null;
+      _loading = false;
+    });
+    await _loadMore();
+  }
+
+  Future<void> _loadMore() async {
+    if (_loading || !_more) return;
+    final int generation = _generation;
+    bool current() => mounted && generation == _generation;
+    setState(() => _loading = true);
+    try {
+      Query<Map<String, dynamic>> query = widget.query.limit(widget.pageSize);
+      if (_rows.isNotEmpty) query = query.startAfterDocument(_rows.last);
+      final QuerySnapshot<Map<String, dynamic>> snap = await query.get();
+      if (!current()) return;
+      setState(() {
+        _rows.addAll(snap.docs);
+        _more = snap.docs.length == widget.pageSize;
+      });
+    } catch (error) {
+      debugPrint('Admin list: $error');
+      if (current()) setState(() => _error = adminError(error));
+    } finally {
+      if (current()) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> children = <Widget>[
+      ...widget.header,
+      if (_error != null)
+        AdminMessage(icon: Icons.error_outline_rounded, title: _error!, onRetry: _reload)
+      else if (_rows.isEmpty && _loading)
+        const AdminSkeletonList(rows: 6)
+      else if (_rows.isEmpty)
+        widget.empty
+      else ...<Widget>[
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in _rows) widget.itemBuilder(context, doc),
+        if (_loading)
+          const Padding(padding: EdgeInsets.all(16), child: AdminSkeletonList(rows: 2))
+        else if (_more)
+          Center(
+            child: TextButton(onPressed: _loadMore, child: Text(context.tr('Show more'))),
+          ),
+      ],
+    ];
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+        children: children,
+      ),
+    );
+  }
+}
+
 
 //===================================================
 // PLATFORM SETTINGS (Super Admin)
@@ -604,6 +692,22 @@ class AdminSettingsPage extends StatelessWidget {
               },
               icon: const Icon(Icons.lock_reset_rounded),
               label: Text(context.tr('Add default restrictions to built-in roles')),
+            ),
+          ),
+        ),
+        AdminPanel(
+          title: 'Daily totals (Cairo time)',
+          subtitle: 'The server stores each finished day\'s totals every night at 00:15 Cairo time, so charts load quickly. Use this after deploying, or to recount now.',
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                adminSnack(context, 'Counting… this can take a minute.');
+                final String message = await AdminService().refreshDailyStats();
+                if (context.mounted) adminSnack(context, message);
+              },
+              icon: const Icon(Icons.calculate_rounded),
+              label: Text(context.tr('Count daily totals now')),
             ),
           ),
         ),

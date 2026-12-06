@@ -65,7 +65,7 @@ class _TeamTab extends StatelessWidget {
       stream: AdminService().watchAppointments(),
       builder: (BuildContext context, AsyncSnapshot<List<AdminAppointment>> snap) {
         if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (!snap.hasData) return const SingleChildScrollView(child: AdminSkeletonList(rows: 5));
         final List<AdminAppointment> team = snap.data!;
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
@@ -219,7 +219,7 @@ class AdminMemberScreen extends StatelessWidget {
         permissions: a.permissions,
         status: status,
         reportsTo: a.reportsTo,
-        confidentialNotes: await AdminService().loadAppointmentNotes(uid),
+        confidentialNotes: null,
         previous: a,
       );
       if (context.mounted) adminSnack(context, 'Saved and recorded in the audit log.');
@@ -236,7 +236,7 @@ class AdminMemberScreen extends StatelessWidget {
         stream: FirebaseFirestore.instance.collection('adminAppointments').doc(uid).snapshots(),
         builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
           if (snap.hasError) return AdminMessage(icon: Icons.lock_rounded, title: adminError(snap.error!));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData) return const AdminSkeletonList(rows: 4);
           final Map<String, dynamic>? data = snap.data!.data();
           if (data == null) return const AdminMessage(icon: Icons.person_off_rounded, title: 'No appointment');
           final AdminAppointment a = AdminAppointment.fromMap(uid, data);
@@ -251,6 +251,8 @@ class AdminMemberScreen extends StatelessWidget {
                 subtitle:
                     '${context.tr('Appointed')} ${adminDate(a.appointedAt)} · ${context.tr('Last permission update')} ${adminDate(a.lastPermissionUpdate)}',
               ),
+              _MemberAccountLine(uid: uid),
+              const SizedBox(height: 10),
               if (access.isSuperAdmin)
                 Wrap(
                   spacing: 8,
@@ -312,15 +314,24 @@ class AdminMemberScreen extends StatelessWidget {
                 responsibilities: a.responsibilities,
                 permissions: a.permissions,
               ),
-              if (access.isSuperAdmin) _ConfidentialPanel(roleId: a.roleId, uid: uid),
-              if (access.isSuperAdmin)
+              if (access.canInspectRole(a.roleId) || access.canInspectPerson(uid))
+                _ConfidentialPanel(
+                  roleId: a.roleId,
+                  uid: uid,
+                  showRole: access.canInspectRole(a.roleId),
+                  showNotes: access.canInspectPerson(uid),
+                  superAdmin: access.isSuperAdmin,
+                ),
+              if (access.can('security.audit'))
                 _AuditList(
                   title: 'Their administrative actions',
+                  access: access,
                   query: FirebaseFirestore.instance.collection('adminAudit').where('actorUid', isEqualTo: uid),
                 ),
-              if (access.isSuperAdmin)
+              if (access.can('security.audit'))
                 _AuditList(
                   title: 'Appointment and permission history',
+                  access: access,
                   query: FirebaseFirestore.instance.collection('adminAudit').where('targetId', isEqualTo: uid),
                 ),
             ],
@@ -331,31 +342,76 @@ class AdminMemberScreen extends StatelessWidget {
   }
 }
 
-/// Super Admin only: loaded on demand, never part of any
-/// administrator's own data.
+/// The Super Admin, or a top-level administrator allowed
+/// to inspect confidential information (never about their
+/// own role or themselves). Loaded on demand, never part
+/// of any administrator's own data.
 class _ConfidentialPanel extends StatelessWidget {
-  const _ConfidentialPanel({required this.roleId, required this.uid});
+  const _ConfidentialPanel({
+    required this.roleId,
+    required this.uid,
+    required this.showRole,
+    required this.showNotes,
+    required this.superAdmin,
+  });
 
   final String roleId;
   final String uid;
+  final bool showRole;
+  final bool showNotes;
+  final bool superAdmin;
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<(AdminRolePrivate, String)>(
       future: () async {
-        final AdminRolePrivate role = await AdminService().loadRolePrivate(roleId);
-        final String notes = await AdminService().loadAppointmentNotes(uid);
+        final AdminRolePrivate role =
+            showRole ? await AdminService().loadRolePrivate(roleId) : const AdminRolePrivate();
+        final String notes = showNotes ? await AdminService().loadAppointmentNotes(uid) : '';
         return (role, notes);
       }(),
       builder: (BuildContext context, AsyncSnapshot<(AdminRolePrivate, String)> snap) {
         return AdminPanel(
-          title: 'Confidential (Super Admin only)',
+          title: superAdmin ? 'Confidential (Super Admin only)' : 'Confidential (top-level only)',
           trailing: const Icon(Icons.lock_rounded, color: AdminColors.gold, size: 18),
           child: !snap.hasData
               ? (snap.hasError
                     ? AdminMessage(icon: Icons.lock_rounded, title: adminError(snap.error!))
-                    : const Center(child: CircularProgressIndicator(strokeWidth: 2)))
+                    : const AdminSkeletonList(rows: 3, avatar: false))
               : AdminConfidentialView(role: snap.data!.$1, personalNotes: snap.data!.$2),
+        );
+      },
+    );
+  }
+}
+
+/// The administrator's account status and last activity
+/// (from their profile).
+class _MemberAccountLine extends StatelessWidget {
+  const _MemberAccountLine({required this.uid});
+
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      future: FirebaseFirestore.instance.collection('users').doc(uid).get(),
+      builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
+        if (!snap.hasData) return const AdminSkeleton(width: 220, height: 12);
+        final Map<String, dynamic> data = snap.data!.data() ?? <String, dynamic>{};
+        final String status = (data['accountStatus'] ?? 'active').toString();
+        final DateTime? lastActive = data['lastActiveAt'] is Timestamp ? (data['lastActiveAt'] as Timestamp).toDate() : null;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            AdminChip('${context.tr('Account')}: ${context.tr(AccountStatus.label(status))}', color: adminStatusColor(status)),
+            Text(
+              '${context.tr('Last active')}: ${adminDate(lastActive, withTime: true)}',
+              style: TextStyle(color: AdminColors.muted(context), fontSize: 12.5),
+            ),
+          ],
         );
       },
     );
@@ -407,28 +463,29 @@ class AdminConfidentialView extends StatelessWidget {
 }
 
 class _AuditList extends StatelessWidget {
-  const _AuditList({required this.title, required this.query});
+  const _AuditList({required this.title, required this.query, required this.access});
 
   final String title;
   final Query<Map<String, dynamic>> query;
+  final AdminAccess access;
 
   @override
   Widget build(BuildContext context) {
     return AdminPanel(
       title: title,
       child: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        future: query.limit(40).get(),
+        future: query.orderBy('createdAt', descending: true).limit(40).get(),
         builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
           if (snap.hasError) return AdminMessage(icon: Icons.lock_rounded, title: adminError(snap.error!));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-          final List<Map<String, dynamic>> rows = snap.data!.docs.map((QueryDocumentSnapshot<Map<String, dynamic>> d) => d.data()).toList()
-            ..sort((Map<String, dynamic> a, Map<String, dynamic> b) {
-              final Timestamp? x = a['createdAt'] as Timestamp?;
-              final Timestamp? y = b['createdAt'] as Timestamp?;
-              return (y?.millisecondsSinceEpoch ?? 0).compareTo(x?.millisecondsSinceEpoch ?? 0);
-            });
+          if (!snap.hasData) return const AdminSkeletonList(rows: 3, avatar: false);
+          final List<QueryDocumentSnapshot<Map<String, dynamic>>> rows = snap.data!.docs;
           if (rows.isEmpty) return const AdminMessage(icon: Icons.history_rounded, title: 'Nothing recorded yet');
-          return Column(children: <Widget>[for (final Map<String, dynamic> r in rows) AdminAuditTile(data: r)]);
+          return Column(
+            children: <Widget>[
+              for (final QueryDocumentSnapshot<Map<String, dynamic>> r in rows)
+                AdminAuditTile(data: r.data(), id: r.id, access: access),
+            ],
+          );
         },
       ),
     );
@@ -972,12 +1029,15 @@ class _AdminRoleEditorState extends State<AdminRoleEditor> {
   final TextEditingController _approvals = TextEditingController();
   final TextEditingController _instructions = TextEditingController();
   bool _confidentialLoaded = false;
+  // If the confidential part could not be loaded, saving
+  // leaves it untouched (never overwrites it with blanks).
+  bool _confidentialFailed = false;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.access.isSuperAdmin && widget.role != null) {
+    if (widget.role != null && widget.access.canInspectRole(widget.role!.id)) {
       AdminService().loadRolePrivate(widget.role!.id).then((AdminRolePrivate p) {
         if (!mounted) return;
         setState(() {
@@ -991,7 +1051,12 @@ class _AdminRoleEditorState extends State<AdminRoleEditor> {
           _confidentialLoaded = true;
         });
       }).catchError((Object _) {
-        if (mounted) setState(() => _confidentialLoaded = true);
+        if (mounted) {
+          setState(() {
+            _confidentialLoaded = true;
+            _confidentialFailed = true;
+          });
+        }
       });
     } else {
       _confidentialLoaded = true;
@@ -1034,7 +1099,9 @@ class _AdminRoleEditorState extends State<AdminRoleEditor> {
           builtIn: widget.role?.builtIn ?? false,
           greenBadge: _green,
         ),
-        confidential: AdminRolePrivate(
+        confidential: _confidentialFailed
+            ? null
+            : AdminRolePrivate(
           explicitRestrictions: _lines(_restrictions),
           prohibitedActions: _lines(_prohibited),
           internalSecurityNotes: _security.text.trim(),
@@ -1117,9 +1184,9 @@ class _AdminRoleEditorState extends State<AdminRoleEditor> {
               onChanged: (Set<String> next) => setState(() => _permissions = next),
             ),
           ),
-          if (edit)
+          if (edit || (widget.role != null && widget.access.canInspectRole(widget.role!.id)))
             AdminPanel(
-              title: 'Confidential (Super Admin only)',
+              title: edit ? 'Confidential (Super Admin only)' : 'Confidential (top-level only)',
               subtitle: 'Saved separately. Holders of this role never receive this text.',
               trailing: const Icon(Icons.lock_rounded, color: AdminColors.gold, size: 18),
               child: !_confidentialLoaded

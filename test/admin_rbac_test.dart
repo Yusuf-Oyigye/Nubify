@@ -6,6 +6,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nubify/services/admin/admin_catalog.dart';
 import 'package:nubify/services/admin/admin_service.dart';
+import 'package:nubify/screens/admin/admin_users_pages.dart';
+import 'package:nubify/widgets/admin/admin_ui.dart';
 import 'package:nubify/widgets/admin/nubify_verification_badge.dart';
 
 AdminAppointment _appointment({required String status, required Set<String> permissions}) {
@@ -44,6 +46,59 @@ void main() {
 
     test('no built-in role can be the Super Admin', () {
       expect(AdminRoles.builtIn.any((AdminRoleTemplate r) => r.id == AdminRoles.superAdminId), isFalse);
+    });
+
+    test('no built-in role can inspect confidential information', () {
+      expect(AdminPermissions.isKnown('security.confidential'), isTrue);
+      for (final AdminRoleTemplate role in AdminRoles.builtIn) {
+        expect(role.permissions, isNot(contains('security.confidential')), reason: role.id);
+      }
+    });
+  });
+
+  group('Confidential access', () {
+    AdminAccess official(String roleId, Set<String> permissions) => AdminAccess(
+      uid: 'someone',
+      isSuperAdmin: false,
+      appointment: AdminAppointment.fromMap('someone', <String, dynamic>{
+        'roleId': roleId,
+        'roleTitle': roleId,
+        'status': 'active',
+        'permissions': permissions.toList(),
+      }),
+    );
+
+    test('the Super Admin can inspect every role and person', () {
+      const AdminAccess access = AdminAccess(uid: nubifySuperAdminUid, isSuperAdmin: true);
+      expect(access.canInspectRole('moderator'), isTrue);
+      expect(access.canInspectPerson('anyone'), isTrue);
+    });
+
+    test('managers cannot inspect confidential restrictions, not even their own', () {
+      final AdminAccess access = official('moderator', AdminPermissions.allKeys.difference(<String>{'security.confidential'}));
+      expect(access.canInspectConfidential, isFalse);
+      expect(access.canInspectRole('moderator'), isFalse);
+      expect(access.canInspectRole('content_manager'), isFalse);
+      expect(access.canInspectPerson('someone'), isFalse);
+      expect(access.canInspectPerson('another'), isFalse);
+    });
+
+    test('an authorised top-level administrator sees others, never their own', () {
+      final AdminAccess access = official('head_of_security', <String>{'security.confidential'});
+      expect(access.canInspectRole('moderator'), isTrue);
+      expect(access.canInspectRole('head_of_security'), isFalse);
+      expect(access.canInspectPerson('another'), isTrue);
+      expect(access.canInspectPerson('someone'), isFalse);
+    });
+
+    test('a suspended top-level administrator loses it at once', () {
+      final AdminAccess access = AdminAccess(
+        uid: 'someone',
+        isSuperAdmin: false,
+        appointment: _appointment(status: 'suspended', permissions: <String>{'security.confidential'}),
+      );
+      expect(access.canInspectRole('content_manager'), isFalse);
+      expect(access.canInspectPerson('another'), isFalse);
     });
   });
 
@@ -135,6 +190,54 @@ void main() {
         expect(pixels!.getUint8((y * image.width + x) * 4 + 3), greaterThan(200));
         image.dispose();
       });
+    });
+  });
+  group('Dashboard building blocks', () {
+    testWidgets('a card that cannot load offers to try again', (WidgetTester tester) async {
+      int calls = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 200,
+              child: AdminKpiCard(
+                label: 'Registered users',
+                icon: Icons.people_alt_rounded,
+                load: () async {
+                  calls++;
+                  return calls == 1 ? null : 42;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Not available'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.refresh_rounded));
+      await tester.pump();
+      await tester.pump();
+      expect(calls, 2);
+      expect(find.text('42'), findsOneWidget);
+    });
+
+    testWidgets('confidential log entries open only for those allowed', (WidgetTester tester) async {
+      final Map<String, dynamic> entry = <String, dynamic>{
+        'action': 'role.restrictions.update',
+        'targetType': 'role',
+        'targetId': 'moderator',
+        'targetName': 'Moderator',
+        'confidential': true,
+      };
+      Future<void> show(AdminAccess access) => tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: AdminAuditTile(data: entry, id: 'e1', access: access))),
+      );
+      await show(const AdminAccess(uid: nubifySuperAdminUid, isSuperAdmin: true));
+      expect(find.byIcon(Icons.lock_open_rounded), findsOneWidget);
+      // A moderator with audit access sees that it happened, not the text.
+      await show(AdminAccess(uid: 'someone', isSuperAdmin: false, appointment: _appointment(status: 'active', permissions: <String>{'security.audit'})));
+      expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.lock_open_rounded), findsNothing);
     });
   });
 }

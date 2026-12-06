@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
 import '../../services/admin/admin_catalog.dart';
 import '../../services/admin/admin_service.dart';
+import '../../utils/common/cairo_time.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/admin/admin_ui.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
@@ -54,6 +57,16 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   bool _more = true;
   String? _error;
 
+  // Search runs 400 ms after typing stops; an older search
+  // that answers late is ignored.
+  Timer? _debounce;
+  int _generation = 0;
+
+  void _onSearchChanged(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), _reload);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +75,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -74,7 +88,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     }
     final DateTime now = DateTime.now();
     Timestamp ago(int days) => Timestamp.fromDate(now.subtract(Duration(days: days)));
-    final Timestamp today = Timestamp.fromDate(DateTime(now.year, now.month, now.day));
+    // Today in Cairo, wherever the phone is.
+    final Timestamp today = Timestamp.fromDate(CairoTime.startOfDay(now));
     return switch (_filter) {
       AdminUserFilter.all => users.orderBy('createdAt', descending: true),
       AdminUserFilter.verified => users.where('verifiedBadge', whereIn: <String>['blue', 'green']),
@@ -91,31 +106,37 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   }
 
   Future<void> _reload() async {
+    if (!mounted) return;
+    _debounce?.cancel();
+    _generation++;
     setState(() {
       _rows.clear();
       _more = true;
       _error = null;
+      _loading = false;
     });
     await _loadMore();
   }
 
   Future<void> _loadMore() async {
     if (_loading || !_more) return;
+    final int generation = _generation;
     setState(() => _loading = true);
+    bool current() => mounted && generation == _generation;
     try {
       Query<Map<String, dynamic>> query = _query().limit(_page);
       if (_rows.isNotEmpty) query = query.startAfterDocument(_rows.last);
       final QuerySnapshot<Map<String, dynamic>> snap = await query.get();
-      if (!mounted) return;
+      if (!current()) return;
       setState(() {
         _rows.addAll(snap.docs);
         _more = snap.docs.length == _page;
       });
     } catch (error) {
       debugPrint('Admin users: $error');
-      if (mounted) setState(() => _error = adminError(error));
+      if (current()) setState(() => _error = adminError(error));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (current()) setState(() => _loading = false);
     }
   }
 
@@ -132,6 +153,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             controller: _search,
             enabled: widget.access.can('users.search'),
             textInputAction: TextInputAction.search,
+            onChanged: _onSearchChanged,
             onSubmitted: (_) => _reload(),
             decoration: InputDecoration(
               hintText: context.tr('Search by @username'),
@@ -166,8 +188,10 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
         ),
         Expanded(
           child: _error != null
-              ? AdminMessage(icon: Icons.error_outline_rounded, title: _error!)
-              : _rows.isEmpty && !_loading
+              ? AdminMessage(icon: Icons.error_outline_rounded, title: _error!, onRetry: _reload)
+              : _rows.isEmpty && _loading
+              ? const SingleChildScrollView(child: AdminSkeletonList(rows: 8))
+              : _rows.isEmpty
               ? const AdminMessage(icon: Icons.person_search_rounded, title: 'No users found')
               : NotificationListener<ScrollNotification>(
                   onNotification: (ScrollNotification n) {
@@ -279,7 +303,7 @@ class AdminUserProfileScreen extends StatelessWidget {
           if (snap.hasError) {
             return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
           }
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData) return const AdminSkeletonList(rows: 5);
           final Map<String, dynamic>? data = snap.data!.data();
           if (data == null) return const AdminMessage(icon: Icons.person_off_rounded, title: 'This account has no profile');
           return _AdminUserBody(access: access, uid: uid, data: data);
@@ -432,6 +456,7 @@ class _AdminUserBody extends StatelessWidget {
     if (!access.can('security.audit')) {
       history = history.where('actorUid', isEqualTo: access.uid);
     }
+    history = history.orderBy('createdAt', descending: true);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
@@ -532,15 +557,15 @@ class _AdminUserBody extends StatelessWidget {
             future: history.limit(40).get(),
             builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
               if (snap.hasError) return AdminMessage(icon: Icons.lock_rounded, title: adminError(snap.error!));
-              if (!snap.hasData) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-              final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs = snap.data!.docs.toList()
-                ..sort((QueryDocumentSnapshot<Map<String, dynamic>> a, QueryDocumentSnapshot<Map<String, dynamic>> b) {
-                  final Timestamp? x = a.data()['createdAt'] as Timestamp?;
-                  final Timestamp? y = b.data()['createdAt'] as Timestamp?;
-                  return (y?.millisecondsSinceEpoch ?? 0).compareTo(x?.millisecondsSinceEpoch ?? 0);
-                });
+              if (!snap.hasData) return const AdminSkeletonList(rows: 3, avatar: false);
+              final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs = snap.data!.docs;
               if (docs.isEmpty) return const AdminMessage(icon: Icons.history_rounded, title: 'No administrative actions yet');
-              return Column(children: <Widget>[for (final QueryDocumentSnapshot<Map<String, dynamic>> d in docs) AdminAuditTile(data: d.data())]);
+              return Column(
+                children: <Widget>[
+                  for (final QueryDocumentSnapshot<Map<String, dynamic>> d in docs)
+                    AdminAuditTile(data: d.data(), id: d.id, access: access),
+                ],
+              );
             },
           ),
         ),
@@ -609,9 +634,80 @@ class _BlueEligibility extends StatelessWidget {
 
 /// One audit record.
 class AdminAuditTile extends StatelessWidget {
-  const AdminAuditTile({super.key, required this.data});
+  const AdminAuditTile({super.key, required this.data, this.id, this.access});
 
   final Map<String, dynamic> data;
+
+  /// The entry's id and the viewer's access: needed to open
+  /// the confidential details of a confidential entry.
+  final String? id;
+  final AdminAccess? access;
+
+  bool get _canOpenConfidential {
+    final AdminAccess? a = access;
+    if (a == null || id == null || data['confidential'] != true) return false;
+    final String target = (data['targetId'] ?? '').toString();
+    return switch ((data['targetType'] ?? '').toString()) {
+      'role' => a.canInspectRole(target),
+      'appointment' => a.canInspectPerson(target),
+      _ => a.isSuperAdmin,
+    };
+  }
+
+  Future<void> _openConfidential(BuildContext context) async {
+    Map<String, dynamic>? details;
+    try {
+      details = await AdminService().loadConfidentialAudit(id!);
+    } catch (error) {
+      if (context.mounted) adminSnack(context, adminError(error));
+      return;
+    }
+    if (!context.mounted) return;
+    String show(Object? v) {
+      if (v == null) return '–';
+      if (v is String) return v.isEmpty ? '–' : v;
+      if (v is List) return v.isEmpty ? '–' : v.map((Object? e) => '• $e').join('\n');
+      if (v is Map) {
+        return v.entries.map((MapEntry<dynamic, dynamic> e) => '${e.key}:\n${show(e.value)}').join('\n\n');
+      }
+      return '$v';
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Row(
+          children: <Widget>[
+            const Icon(Icons.lock_rounded, color: AdminColors.gold, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text(context.tr('Confidential details'))),
+          ],
+        ),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: details == null
+                ? Text(context.tr('No details were stored for this entry.'))
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(context.tr('Before'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text(show(details['before'])),
+                      const SizedBox(height: 14),
+                      Text(context.tr('After'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text(show(details['after'])),
+                    ],
+                  ),
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(context.tr('Close'))),
+        ],
+      ),
+    );
+  }
 
   static String actionLabel(String action) => switch (action) {
     'user.status.active' => 'Reactivated an account',
@@ -625,6 +721,7 @@ class AdminAuditTile extends StatelessWidget {
     'role.create' => 'Created a role',
     'role.update' => 'Updated a role',
     'role.restrictions.update' => 'Updated confidential restrictions',
+    'admin.notes.update' => 'Updated confidential notes',
     'config.verification.update' => 'Changed Blue badge rules',
     'escalation.create' => 'Escalated a case',
     'escalation.resolve' => 'Resolved an escalation',
@@ -641,12 +738,20 @@ class AdminAuditTile extends StatelessWidget {
     final Object? before = data['before'];
     final Object? after = data['after'];
     String show(Object? v) => v == null ? '–' : (v is List ? v.join(', ') : v is Map ? v.entries.map((MapEntry<dynamic, dynamic> e) => '${e.key}: ${e.value is List ? (e.value as List<dynamic>).length : e.value}').join(' · ') : '$v');
+    final bool confidential = data['confidential'] == true;
+    final bool canOpen = _canOpenConfidential;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: const CircleAvatar(
+      onTap: canOpen ? () => _openConfidential(context) : null,
+      trailing: canOpen ? const Icon(Icons.lock_open_rounded, color: AdminColors.gold, size: 18) : null,
+      leading: CircleAvatar(
         radius: 16,
-        backgroundColor: Color(0x2229B6F6),
-        child: Icon(Icons.history_rounded, size: 17, color: AdminColors.sky),
+        backgroundColor: confidential ? const Color(0x22F2B01E) : const Color(0x2229B6F6),
+        child: Icon(
+          confidential ? Icons.lock_rounded : Icons.history_rounded,
+          size: 17,
+          color: confidential ? AdminColors.gold : AdminColors.sky,
+        ),
       ),
       title: Text(
         '${context.tr(actionLabel((data['action'] ?? '').toString()))}${target.isEmpty ? '' : ' · $target'}',

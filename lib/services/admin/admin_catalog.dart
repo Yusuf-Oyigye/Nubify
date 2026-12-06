@@ -139,6 +139,11 @@ abstract final class AdminPermissions {
     ]),
     AdminPermissionGroup('security', 'Security', Icons.policy_rounded, <AdminPermission>[
       AdminPermission('security.audit', 'View security and audit logs'),
+      // Top-level only: lets a senior administrator read the
+      // confidential restrictions and notes of OTHER roles
+      // and administrators (never their own). No built-in
+      // role includes it; only the Super Admin can grant it.
+      AdminPermission('security.confidential', 'Inspect confidential restrictions (top-level only)'),
     ]),
   ];
 
