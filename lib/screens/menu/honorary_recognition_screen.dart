@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,7 +18,21 @@ class _Honoree {
     required this.role,
     this.photo = '',
     this.avatar = '',
+    this.description = '',
+    this.date = '',
   });
+
+  // A recipient managed from the Admin Dashboard
+  // (honoraryRecipients/{id}).
+  factory _Honoree.fromMap(Map<String, dynamic> data) => _Honoree(
+    name: (data['name'] ?? '').toString(),
+    faculty: (data['faculty'] ?? '').toString(),
+    role: (data['title'] ?? '').toString(),
+    photo: (data['imageUrl'] ?? '').toString(),
+    avatar: (data['avatarUrl'] ?? '').toString(),
+    description: (data['description'] ?? '').toString(),
+    date: (data['date'] ?? '').toString(),
+  );
 
   final String name;
 
@@ -34,6 +49,46 @@ class _Honoree {
   // Optional close crop (head and shoulders) for the small
   // circle; the full [photo] still opens on tap.
   final String avatar;
+
+  // Optional, from the dashboard.
+  final String description;
+  final String date;
+}
+
+/// The list built into the app, for copying into the Admin
+/// Dashboard the first time it is managed there.
+List<Map<String, dynamic>> honoraryBuiltInList() => <Map<String, dynamic>>[
+  for (final _Honoree h in _honorees)
+    <String, dynamic>{
+      'name': h.name,
+      'title': h.role,
+      'faculty': h.faculty,
+      'imageUrl': h.photo,
+      'avatarUrl': h.avatar,
+      'published': true,
+    },
+];
+
+/// The published recipients from the dashboard, or null
+/// while the list is still the one built into the app.
+Stream<List<_Honoree>?> _watchHonorees() {
+  try {
+    final FirebaseFirestore db = FirebaseFirestore.instance;
+    return db.collection('platformConfig').doc('honorary').snapshots().asyncExpand((DocumentSnapshot<Map<String, dynamic>> config) {
+      if (config.data()?['managed'] != true) return Stream<List<_Honoree>?>.value(null);
+      return db
+          .collection('honoraryRecipients')
+          .where('published', isEqualTo: true)
+          .orderBy('order')
+          .snapshots()
+          .map((QuerySnapshot<Map<String, dynamic>> snap) => snap.docs
+              .map((QueryDocumentSnapshot<Map<String, dynamic>> d) => _Honoree.fromMap(d.data()))
+              .toList());
+    }).handleError((Object _) {});
+  } catch (_) {
+    // No Firebase (e.g. in tests): the built-in list.
+    return Stream<List<_Honoree>?>.value(null);
+  }
 }
 
 // Shown in this order.
@@ -104,14 +159,32 @@ class HonoraryRecognitionScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Each card fades in a little after the one before it.
-                    for (int i = 0; i < _honorees.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: NubifyReveal(
-                          delay: Duration(milliseconds: 150 + 60 * i),
-                          child: _HonoreeCard(honoree: _honorees[i]),
-                        ),
-                      ),
+                    StreamBuilder<List<_Honoree>?>(
+                      stream: _watchHonorees(),
+                      builder: (BuildContext context, AsyncSnapshot<List<_Honoree>?> snap) {
+                        if (snap.connectionState == ConnectionState.waiting) {
+                          return const Padding(
+                            padding: EdgeInsets.all(40),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        // null = still the list built into the app.
+                        final List<_Honoree> honorees = snap.data ?? _honorees;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            for (int i = 0; i < honorees.length; i++)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: NubifyReveal(
+                                  delay: Duration(milliseconds: 150 + 60 * i),
+                                  child: _HonoreeCard(honoree: honorees[i]),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
                     const SizedBox(height: 18),
                     Text(context.tr('Recognitions are expressions of gratitude, not '
                           'university appointments or endorsements.'),
@@ -287,6 +360,20 @@ class _HonoreeCard extends StatelessWidget {
                 _FacultyChip(faculty: honoree.faculty),
                 const SizedBox(height: 7),
                 _RolePill(role: honoree.role),
+                if (honoree.description.trim().isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 7),
+                  Text(
+                    honoree.description,
+                    style: TextStyle(color: NubifyHonorColors.muted(context), fontSize: 12.5, height: 1.4),
+                  ),
+                ],
+                if (honoree.date.trim().isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    honoree.date,
+                    style: TextStyle(color: NubifyHonorColors.muted(context), fontSize: 11.5),
+                  ),
+                ],
               ],
             ),
           ),

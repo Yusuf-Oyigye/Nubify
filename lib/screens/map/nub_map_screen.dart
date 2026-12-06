@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/nubify_text.dart';
+import '../../services/admin/admin_service.dart';
 
 //===================================================
 // NUB MAP
@@ -128,7 +129,10 @@ class _NubMapScreenState extends State<NubMapScreen> {
 
   bool _locating = false;
 
-  bool get _isOwner => FirebaseAuth.instance.currentUser?.uid == kMapOwnerUid;
+  // The Super Admin and Campus Map Managers (map.add /
+  // map.edit / map.delete) manage places; the database
+  // rules check the exact permission for each change.
+  bool get _isOwner => AdminService.current.value.canAny(<String>['map.add', 'map.edit', 'map.delete']);
 
   @override
   void dispose() {

@@ -351,7 +351,7 @@ exports.nubiStartRoom = onCall(
       );
 
       const result = await generateJson(
-        uid,
+        {uid, feature: "mindrush"},
         `Generate exactly ${total}
 distinct academic competition MCQs.
 Use only these lecture briefs:

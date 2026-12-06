@@ -136,7 +136,7 @@ exports.nubiImport = onCall(
       );
 
       const structure = await generateJson(
-        uid,
+        {uid, feature: "import"},
         `You are NUBi, a medical university tutor.
 Read the following lecture carefully.
 Return JSON with:
@@ -242,7 +242,7 @@ Saved brief: ${section.brief}`;
     }
 
     const answer = await generateText(
-      uid,
+      {uid, feature: "tutor"},
       `You are NUBi, an accurate university
 learning assistant. Be clear, concise,
 interactive, and helpful.
@@ -341,7 +341,7 @@ exports.nubiCheckpoint = onCall(
       question = snap.data();
     } else {
       const generated = await generateJson(
-        uid,
+        {uid, feature: "quiz"},
         `Create ONE university MCQ from
 this saved lecture section.
 Return JSON:
@@ -500,7 +500,7 @@ exports.nubiCreateQuiz = onCall(
       await requireSource(uid, sourceId);
 
     const generated = await generateJson(
-      uid,
+      {uid, feature: "quiz"},
       `Create exactly ${count} distinct
 university-level MCQs grounded in these
 lecture briefs. No filler.
@@ -653,7 +653,7 @@ exports.nubiCreateFlashcards = onCall(
       await requireSource(uid, sourceId);
 
     const generated = await generateJson(
-      uid,
+      {uid, feature: "flashcards"},
       `Generate 10 high-yield recall cards
 from these lecture briefs.
 Return JSON:

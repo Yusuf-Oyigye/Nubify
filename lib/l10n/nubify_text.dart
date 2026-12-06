@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../services/common/language_preference.dart';
+import 'translations/admin.dart';
 import 'translations/chat.dart';
 import 'translations/common.dart';
 import 'translations/egyptian_arabic.dart';
@@ -54,6 +55,7 @@ abstract final class NubifyText {
         facultiesTranslations,
         egyptianArabicTranslations,
         gamesTranslations,
+        adminTranslations,
       ]);
 
   static Map<String, Map<String, String>> _merge(

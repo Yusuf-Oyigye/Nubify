@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -22,6 +23,7 @@ import '../../widgets/common/translatable_text.dart';
 import '../profile/profile_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../common/report_screen.dart';
+import '../../services/admin/admin_service.dart';
 
 class MarketplaceListingDetailsScreen extends StatefulWidget {
   const MarketplaceListingDetailsScreen({super.key, required this.listingId});
@@ -40,6 +42,65 @@ class _MarketplaceListingDetailsScreenState
   final ChatService _chat = ChatService();
   bool _working = false;
   bool _calling = false;
+
+  //===================================================
+  // NUBIFY MODERATION (remove / restore)
+  //===================================================
+
+  Future<void> _moderateListing(MarketplaceListing listing) async {
+    final DocumentSnapshot<Map<String, dynamic>> doc = await FirebaseFirestore.instance
+        .collection('marketplaceProducts')
+        .doc(listing.listingId)
+        .get();
+    if (!mounted) return;
+    final bool removed = doc.data()?['adminRemoved'] == true;
+    final String action = removed ? 'restore' : 'remove';
+    if (!AdminService.current.value.can(removed ? 'market.restore' : 'market.remove')) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr(AdminService.notAuthorized))));
+      return;
+    }
+    final TextEditingController reason = TextEditingController();
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text(context.tr(removed ? 'Restore this listing?' : 'Remove from Marketplace?')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(context.tr(removed
+                ? 'It goes back to how it was. The seller is told.'
+                : 'It is hidden from everyone and the seller cannot list it again. The seller is told why.')),
+            if (!removed)
+              TextField(
+                controller: reason,
+                maxLines: 3,
+                minLines: 1,
+                decoration: InputDecoration(labelText: context.tr('Reason (kept in the audit log)')),
+              ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.tr(removed ? 'Restore' : 'Remove'))),
+        ],
+      ),
+    );
+    final String note = reason.text.trim();
+    reason.dispose();
+    if (ok != true || !mounted) return;
+    String message = removed ? 'Listing restored.' : 'Listing removed from Marketplace.';
+    try {
+      await AdminService().run('marketModerateListing', <String, dynamic>{
+        'listingId': listing.listingId,
+        'action': action,
+        'note': note,
+      });
+    } catch (error) {
+      message = error is AdminFailure ? error.message : 'Something went wrong. Please try again.';
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr(message))));
+  }
 
   Future<void> _messageSeller(MarketplaceListing listing) async {
     if (_working ||
@@ -406,6 +467,15 @@ class _MarketplaceListingDetailsScreenState
                           ),
                         ),
                       ],
+                    ),
+                  // Marketplace Managers and the Super Admin: remove
+                  // or restore (checked again on the server).
+                  if (!owner &&
+                      AdminService.current.value.canAny(<String>['market.remove', 'market.restore']))
+                    IconButton(
+                      tooltip: context.tr('Nubify moderation'),
+                      icon: const Icon(Icons.gavel_rounded),
+                      onPressed: () => _moderateListing(listing),
                     ),
                 ],
                 flexibleSpace: FlexibleSpaceBar(

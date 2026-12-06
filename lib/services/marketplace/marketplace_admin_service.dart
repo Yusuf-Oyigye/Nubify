@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../admin/admin_service.dart';
+
 import '../../models/marketplace/marketplace_admin_audit.dart';
 
 //===================================================
@@ -21,7 +23,10 @@ class MarketplaceAdminAccess {
   final bool isModerator;
   final bool isReviewer;
 
-  bool get canReview => isOwner || isAdmin || isModerator || isReviewer;
+  // Marketplace staff, or a Nubify administrator holding
+  // market.review (the server checks the same).
+  bool get canReview =>
+      isOwner || isAdmin || isModerator || isReviewer || AdminService.current.value.can('market.review');
   bool get canManageStaff => isOwner;
 }
 

@@ -60,9 +60,22 @@ function isReviewer(request) {
     token.marketplaceReviewer === true;
 }
 
-function requireReviewer(request) {
+// Marketplace staff (custom claims) or a Nubify administrator
+// whose active appointment includes market.review (or the
+// Super Admin).
+async function hasDashboardMarketReview(uid) {
+  if (uid === "kLMNyzE7q9eoatfHuZrXZ7sb7vb2") return true;
+  const snap = await db.collection("adminAppointments").doc(uid).get();
+  if (!snap.exists) return false;
+  const appointment = snap.data();
+  return appointment.status === "active" &&
+    Array.isArray(appointment.permissions) &&
+    appointment.permissions.includes("market.review");
+}
+
+async function requireReviewer(request) {
   requireAuthenticated(request);
-  if (!isReviewer(request)) {
+  if (!isReviewer(request) && !(await hasDashboardMarketReview(request.auth.uid))) {
     throw new HttpsError(
       "permission-denied",
       "Marketplace reviewer access is required.",
@@ -313,6 +326,12 @@ exports.updateMarketplaceListingStatus = onCall(
         );
       }
       if (targetStatus === "available") {
+        if (data.adminRemoved === true) {
+          throw new HttpsError(
+            "permission-denied",
+            "This listing was removed by Nubify.",
+          );
+        }
         validateListingForPublish(data, uid);
       }
       const now = Timestamp.now();
@@ -466,7 +485,7 @@ exports.transferMarketplaceOwnership = onCall(
 exports.reviewMarketplaceReport = onCall(
   {region: REGION, timeoutSeconds: 30, memory: "256MiB"},
   async (request) => {
-    requireReviewer(request);
+    await requireReviewer(request);
     const reviewerUid = request.auth.uid;
     const reportId = cleanString(
       request.data?.reportId,

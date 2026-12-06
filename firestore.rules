@@ -188,26 +188,29 @@ match /nubiGlobalQuotas/{quotaId} {
 
 //===================================================
 // NUBIFY EGYPTIAN ARABIC — SHARED DECKS
-// Every authenticated Nubify user can read and create.
-// The original uploader manages their own deck.
+// Every signed-in student can read and study. Only the
+// Super Admin and Educational Managers (edu.* permissions)
+// create, edit, publish or delete. Changes are logged by
+// nubifyDeckChangeLog / nubifyNoteChangeLog.
 //===================================================
 
 match /egyptianArabicShared/library/decks/{deckId} {
 
   allow read: if request.auth != null;
 
-  allow create: if request.auth != null
+  allow create: if hasAdminPermission('edu.create')
     && request.resource.data.createdBy == request.auth.uid
     && request.resource.data.name is string
     && request.resource.data.name.size() > 0
     && request.resource.data.name.size() <= 80;
 
-  allow update: if request.auth != null
-    && resource.data.createdBy == request.auth.uid
-    && request.resource.data.createdBy == resource.data.createdBy;
+  allow update: if hasAdminPermission('edu.edit') ||
+    (
+      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published', 'updatedAt', 'updatedBy']) &&
+      (request.resource.data.published == true ? hasAdminPermission('edu.publish') : hasAdminPermission('edu.unpublish'))
+    );
 
-  allow delete: if request.auth != null
-    && resource.data.createdBy == request.auth.uid;
+  allow delete: if hasAdminPermission('edu.delete');
 }
 
 //===================================================
@@ -218,19 +221,16 @@ match /egyptianArabicShared/library/notes/{noteId} {
 
   allow read: if request.auth != null;
 
-  allow create: if request.auth != null
+  allow create: if (hasAdminPermission('edu.create') || hasAdminPermission('edu.edit'))
     && request.resource.data.createdBy == request.auth.uid
     && request.resource.data.noteId == noteId
     && request.resource.data.deckId is string
     && request.resource.data.front is string
     && request.resource.data.arabic is string;
 
-  allow update: if request.auth != null
-    && resource.data.createdBy == request.auth.uid
-    && request.resource.data.createdBy == resource.data.createdBy;
+  allow update: if hasAdminPermission('edu.edit');
 
-  allow delete: if request.auth != null
-    && resource.data.createdBy == request.auth.uid;
+  allow delete: if hasAdminPermission('edu.delete');
 }
 
 //===================================================
@@ -241,7 +241,7 @@ match /egyptianArabicShared/library/cards/{cardId} {
 
   allow read: if request.auth != null;
 
-  allow create: if request.auth != null
+  allow create: if (hasAdminPermission('edu.create') || hasAdminPermission('edu.edit'))
     && request.resource.data.createdBy == request.auth.uid
     && request.resource.data.noteId is string
     && request.resource.data.deckId is string
@@ -249,12 +249,9 @@ match /egyptianArabicShared/library/cards/{cardId} {
     && request.resource.data.arabic is string
     && request.resource.data.reversed is bool;
 
-  allow update: if request.auth != null
-    && resource.data.createdBy == request.auth.uid
-    && request.resource.data.createdBy == resource.data.createdBy;
+  allow update: if hasAdminPermission('edu.edit');
 
-  allow delete: if request.auth != null
-    && resource.data.createdBy == request.auth.uid;
+  allow delete: if hasAdminPermission('edu.delete');
 }
 
 //===================================================
@@ -677,12 +674,6 @@ match /calls/{callId} {
           );
     }
 
-    // An appointed official whose appointment is active.
-    function nubifyIsActiveOfficial(uid) {
-      return exists(/databases/$(database)/documents/adminAppointments/$(uid)) &&
-          get(/databases/$(database)/documents/adminAppointments/$(uid)).data.status == 'active';
-    }
-
     // Top-level confidential access: the Super Admin, or an
     // administrator granted 'security.confidential' (never
     // about their own role or themselves; see below).
@@ -705,45 +696,8 @@ match /calls/{callId} {
           .hasAny(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId']);
     }
 
-    // An administrator changing someone's badge or account
-    // status: only with the matching permission, never on
-    // the Super Admin or themselves, never to Gold, and
-    // always together with its audit record.
-    function nubifyAdminUserUpdate(uid) {
-      let changed = request.resource.data.diff(resource.data).affectedKeys();
-      let actionId = request.resource.data.get('adminActionId', '');
-      let newBadge = request.resource.data.get('verifiedBadge', null);
-      let oldBadge = resource.data.get('verifiedBadge', null);
-      let newStatus = request.resource.data.get('accountStatus', 'active');
-      return isActiveAdmin() &&
-          uid != nubifySuperAdminUid() &&
-          uid != request.auth.uid &&
-          (isSuperAdmin() || !nubifyIsActiveOfficial(uid)) &&
-          changed.hasOnly(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId']) &&
-          actionId is string &&
-          actionId != '' &&
-          existsAfter(/databases/$(database)/documents/adminAudit/$(actionId)) &&
-          getAfter(/databases/$(database)/documents/adminAudit/$(actionId)).data.actorUid == request.auth.uid &&
-          getAfter(/databases/$(database)/documents/adminAudit/$(actionId)).data.targetId == uid &&
-          newBadge != 'gold' &&
-          (
-            !changed.hasAny(['verifiedBadge']) ||
-            (
-              (oldBadge == 'green' || newBadge == 'green')
-                  ? isSuperAdmin()
-                  : (newBadge == 'blue'
-                      ? hasAdminPermission('badges.blue_assign')
-                      : hasAdminPermission('badges.blue_revoke'))
-            )
-          ) &&
-          (
-            !changed.hasAny(['accountStatus']) ||
-            (newStatus == 'active' && hasAdminPermission('users.reactivate')) ||
-            (newStatus == 'restricted' && (hasAdminPermission('moderation.restrict') || hasAdminPermission('users.suspend'))) ||
-            (newStatus == 'suspended' && (hasAdminPermission('users.suspend') || hasAdminPermission('moderation.suspend'))) ||
-            (newStatus == 'banned' && (hasAdminPermission('users.ban') || hasAdminPermission('moderation.ban')))
-          );
-    }
+    // Badge and account-status changes: server only
+    // (nubifyAdminAction checks the same permissions).
 
     //===================================================
     // REACTIONS (🩵 🔥 😂 🥲 😍 🚀)
@@ -1144,7 +1098,10 @@ match /calls/{callId} {
           data.createdAt == resource.data.createdAt &&
           marketplaceValidListing(data, listingId) &&
           data.updatedAt == request.time &&
-          marketplaceValidListingTransition();
+          marketplaceValidListingTransition() &&
+          // Removed by Nubify: the seller cannot undo it.
+          data.get('adminRemoved', false) == resource.data.get('adminRemoved', false) &&
+          (!resource.data.get('adminRemoved', false) || data.status != 'available');
     }
 
     function marketplaceIsPublicListing(data) {
@@ -2037,9 +1994,8 @@ match /calls/{callId} {
               'followers'
             ])
 
-            ||
-
-            nubifyAdminUserUpdate(uid)
+            // Badge and account-status changes are made only
+            // by the server (nubifyAdminAction), never here.
           );
 
       allow delete: if isCurrentUser(
@@ -2315,31 +2271,31 @@ match /calls/{callId} {
 
     match /adminRoles/{roleId} {
       allow read: if isSuperAdmin() || hasAdminPermission('team.view');
-      allow write: if isSuperAdmin() && roleId != 'super_admin';
+      allow write: if false; // server only
     }
 
     match /adminRolesPrivate/{roleId} {
       allow get: if isSuperAdmin() ||
           (hasAdminPermission('security.confidential') && nubifyMyAdminRoleId() != roleId);
-      allow list, write: if isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow write: if false; // server only
     }
 
     match /adminAppointments/{uid} {
       allow get: if isSignedIn() &&
           (request.auth.uid == uid || isSuperAdmin() || hasAdminPermission('team.view'));
       allow list: if isSuperAdmin() || hasAdminPermission('team.view');
-      allow create, update: if isSuperAdmin() &&
-          uid != nubifySuperAdminUid() &&
-          request.resource.data.roleId != 'super_admin' &&
-          request.resource.data.uid == uid &&
-          request.resource.data.status in ['active', 'suspended', 'inactive', 'revoked'];
-      allow delete: if isSuperAdmin();
+      // Appointments are written only by the server, which
+      // lets only the Super Admin appoint (so nobody can
+      // raise their own permissions).
+      allow create, update, delete: if false;
     }
 
     match /adminAppointmentsPrivate/{uid} {
       allow get: if isSuperAdmin() ||
           (hasAdminPermission('security.confidential') && request.auth.uid != uid);
-      allow list, write: if isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow write: if false; // server only
     }
 
     match /adminAuditPrivate/{entryId} {
@@ -2349,9 +2305,8 @@ match /calls/{callId} {
             resource.data.targetId != request.auth.uid &&
             resource.data.targetId != nubifyMyAdminRoleId()
           );
-      allow create: if isSuperAdmin();
       allow list: if isSuperAdmin();
-      allow update, delete: if false;
+      allow create, update, delete: if false; // server only
     }
 
     match /adminDailyStats/{day} {
@@ -2369,10 +2324,92 @@ match /calls/{callId} {
       allow write: if false;
     }
 
+    // Honorary Recognition: published recipients for
+    // everyone; drafts for honorary.manage. Server writes.
+    match /honoraryRecipients/{recipientId} {
+      allow read: if isSignedIn() &&
+          (resource.data.published == true || hasAdminPermission('honorary.manage'));
+      allow write: if false;
+    }
+
+    // Removed content kept for review and restore.
+    match /adminRemovedContent/{removedId} {
+      allow read: if hasAdminPermission('moderation.view');
+      allow write: if false;
+    }
+
+    // Warnings a moderator sent (the person reads their own).
+    match /userWarnings/{warningId} {
+      allow read: if isSignedIn() &&
+          (resource.data.uid == request.auth.uid || hasAdminPermission('moderation.view'));
+      allow write: if false;
+    }
+
+    // Blue badge requests: one per person. They send and
+    // resend their own; officers read; decisions are server
+    // made.
+    match /verificationRequests/{uid} {
+      allow get: if isSignedIn() &&
+          (request.auth.uid == uid || hasAdminPermission('verification.view'));
+      allow list: if hasAdminPermission('verification.view');
+      allow create: if isSignedIn() &&
+          request.auth.uid == uid &&
+          request.resource.data.keys().hasOnly(['uid', 'status', 'message', 'createdAt', 'updatedAt']) &&
+          request.resource.data.uid == uid &&
+          request.resource.data.status == 'pending' &&
+          request.resource.data.message is string &&
+          request.resource.data.message.size() <= 1000 &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time;
+      allow update: if isSignedIn() &&
+          request.auth.uid == uid &&
+          resource.data.status in ['needs_info', 'rejected'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'message', 'updatedAt']) &&
+          request.resource.data.status == 'pending' &&
+          request.resource.data.message is string &&
+          request.resource.data.message.size() <= 1000 &&
+          request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      match /history/{entryId} {
+        allow read: if hasAdminPermission('verification.view');
+        allow write: if false;
+      }
+    }
+
+    // Announcements: published ones are opened from a
+    // notification; managers see every state. Server writes.
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() &&
+          (resource.data.status in ['published', 'ended'] ||
+            hasAdminPermission('comms.create') ||
+            hasAdminPermission('comms.reports'));
+      allow list: if hasAdminPermission('comms.create') || hasAdminPermission('comms.reports');
+      allow write: if false;
+    }
+
+    // Profile visits: one record per visitor, profile and
+    // Cairo day. Only analytics can read them.
+    match /profileVisits/{visitId} {
+      allow create, update: if isSignedIn() &&
+          request.resource.data.visitorUid == request.auth.uid &&
+          request.resource.data.profileUid is string &&
+          request.resource.data.profileUid != request.auth.uid &&
+          request.resource.data.day is string &&
+          visitId == request.resource.data.day + '_' + request.auth.uid + '_' + request.resource.data.profileUid;
+      allow read: if hasAdminPermission('users.profile') || hasAdminPermission('dashboard.analytics');
+      allow delete: if false;
+    }
+
+    // NUBI AI usage records (written by NUBI on the server).
+    match /nubiUsage/{entryId} {
+      allow read: if hasAdminPermission('ai.analytics');
+      allow write: if false;
+    }
+
     match /adminAudit/{entryId} {
-      allow create: if isActiveAdmin() &&
-          request.resource.data.actorUid == request.auth.uid &&
-          request.resource.data.createdAt == request.time;
+      // Written only by the server, so every record is true.
+      allow create: if false;
       allow read: if isSuperAdmin() ||
           hasAdminPermission('security.audit') ||
           (isActiveAdmin() && resource.data.actorUid == request.auth.uid);
@@ -2380,20 +2417,15 @@ match /calls/{callId} {
     }
 
     match /adminEscalations/{caseId} {
-      allow create: if isActiveAdmin() &&
-          request.resource.data.fromUid == request.auth.uid &&
-          request.resource.data.status == 'open';
       allow read: if isSuperAdmin() ||
           (isSignedIn() && resource.data.fromUid == request.auth.uid);
-      allow update: if isSuperAdmin();
-      allow delete: if false;
+      allow create, update, delete: if false; // server only
     }
 
     // Platform settings (e.g. Blue badge rules).
     match /platformConfig/{docId} {
       allow read: if isSignedIn();
-      allow write: if isSuperAdmin() ||
-          (docId == 'verification' && hasAdminPermission('verification.configure'));
+      allow write: if false; // server only (no secrets are kept here)
     }
 
     // One record per person per active day (real DAU).
@@ -2587,10 +2619,10 @@ match /calls/{callId} {
 
     match /marketplaceAdminAudit/{eventId} {
 
-      allow get: if isMarketplaceReviewer() &&
+      allow get: if (isMarketplaceReviewer() || hasAdminPermission('market.view')) &&
           marketplaceValidAdminAudit(resource.data, eventId);
 
-      allow list: if isMarketplaceReviewer() &&
+      allow list: if (isMarketplaceReviewer() || hasAdminPermission('market.view')) &&
           marketplaceHasSafeListLimit(100);
 
       allow create, update, delete: if false;
@@ -2852,11 +2884,15 @@ match /calls/{callId} {
       allow read: if isSignedIn();
       allow write: if false;
     }
-        // NUB MAP: everyone signed in can see places; only you can add, edit or delete them.
+        // NUB MAP: everyone signed in can see places; the
+        // Super Admin and Campus Map Managers (map.add /
+        // map.edit / map.delete) change them. Every change is
+        // logged by nubifyMapChangeLog.
         match /campusPlaces/{placeId} {
           allow read: if isSignedIn();
-          allow create, update, delete: if isSignedIn() &&
-              request.auth.uid == 'kLMNyzE7q9eoatfHuZrXZ7sb7vb2';
+          allow create: if hasAdminPermission('map.add');
+          allow update: if hasAdminPermission('map.edit');
+          allow delete: if hasAdminPermission('map.delete');
         }
 
     //===================================================
@@ -3120,6 +3156,12 @@ match /calls/{callId} {
       allow update,
             delete:
           if false;
+
+      // Moderation history (written by the server).
+      match /history/{entryId} {
+        allow read: if hasAdminPermission('moderation.view');
+        allow write: if false;
+      }
     }
 
     //===================================================

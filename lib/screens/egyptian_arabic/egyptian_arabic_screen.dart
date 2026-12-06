@@ -145,6 +145,31 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
     }
   }
 
+  // Publish / unpublish a deck (long-press, managers only).
+  Future<void> _togglePublished(EaDeck deck) async {
+    final bool publish = !deck.published;
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.tr(publish ? 'Publish this deck?' : 'Unpublish this deck?')),
+        content: Text(context.tr(publish
+            ? 'Students will see and study it.'
+            : 'Students will no longer see it. Their progress is kept.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.tr(publish ? 'Publish' : 'Unpublish'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _service.setDeckPublished(deck.id, publish);
+      if (mounted) _eaMessage(context, context.tr(publish ? 'Deck published.' : 'Deck unpublished.'));
+    } catch (error) {
+      if (mounted) _eaMessage(context, error.toString());
+    }
+  }
+
   void _openReview({String? deckId, String title = 'Daily Review'}) {
     Navigator.push(
       context,
@@ -179,15 +204,21 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
       );
     }
 
+    // Only Educational Managers and the Super Admin add
+    // flashcards and decks (the database rules check too).
+    final bool canAddCards = EaLearningService.can('edu.create') || EaLearningService.can('edu.edit');
+
     return Scaffold(
       backgroundColor: palette.canvas,
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: _EAStyle.sky,
-        foregroundColor: _EAStyle.navy,
-        onPressed: _openCreateCard,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(context.tr('Flashcard')),
-      ),
+      floatingActionButton: canAddCards
+          ? FloatingActionButton.extended(
+              backgroundColor: _EAStyle.sky,
+              foregroundColor: _EAStyle.navy,
+              onPressed: _openCreateCard,
+              icon: const Icon(Icons.add_rounded),
+              label: Text(context.tr('Flashcard')),
+            )
+          : null,
       body: SafeArea(
         child: StreamBuilder<List<EaDeck>>(
           stream: _decksStream,
@@ -409,11 +440,12 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                             ),
                           ),
                         ),
-                        TextButton.icon(
-                          onPressed: _addDeck,
-                          icon: const Icon(Icons.add),
-                          label: Text(context.tr('New deck')),
-                        ),
+                        if (EaLearningService.can('edu.create'))
+                          TextButton.icon(
+                            onPressed: _addDeck,
+                            icon: const Icon(Icons.add),
+                            label: Text(context.tr('New deck')),
+                          ),
                       ],
                     ),
 
@@ -432,11 +464,13 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                             Text(context.tr('No shared decks yet'),
                               style: TextStyle(color: palette.text),
                             ),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: _addDeck,
-                              child: Text(context.tr('Create First Deck')),
-                            ),
+                            if (EaLearningService.can('edu.create')) ...[
+                              const SizedBox(height: 12),
+                              FilledButton(
+                                onPressed: _addDeck,
+                                child: Text(context.tr('Create First Deck')),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -448,6 +482,9 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                           child: InkWell(
                             onTap: () =>
                                 _openReview(deckId: deck.id, title: deck.name),
+                            onLongPress: (deck.published ? EaLearningService.can('edu.unpublish') : EaLearningService.can('edu.publish'))
+                                ? () => _togglePublished(deck)
+                                : null,
                             child: Row(
                               children: [
                                 const Icon(
@@ -462,7 +499,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        deck.name,
+                                        deck.published ? deck.name : '${deck.name}  ·  ${context.tr('Not published')}',
                                         style: TextStyle(
                                           color: palette.text,
                                           fontWeight: FontWeight.bold,
@@ -822,8 +859,7 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
                           value: 'suspend',
                           child: Text(context.tr('Suspend card')),
                         ),
-                        if (card.createdBy ==
-                            FirebaseAuth.instance.currentUser?.uid)
+                        if (EaLearningService.can('edu.delete'))
                           PopupMenuItem(
                             value: 'delete',
                             child: Text(context.tr('Delete note')),

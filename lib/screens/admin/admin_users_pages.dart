@@ -545,7 +545,34 @@ class _AdminUserBody extends StatelessWidget {
               color: AdminColors.red,
               load: () => AdminService.count(db.collection('reports').where('reportedPostOwnerId', isEqualTo: uid)),
             ),
-            const AdminKpiCard(label: 'NUBI AI sessions', icon: Icons.auto_awesome_rounded, load: _notRecorded, note: 'Not recorded until NUBI AI is live.'),
+            AdminKpiCard(
+              label: 'Profile visits today',
+              icon: Icons.visibility_rounded,
+              color: AdminColors.green,
+              load: () => AdminService.count(
+                db.collection('profileVisits').where('profileUid', isEqualTo: uid).where('day', isEqualTo: CairoTime.dayKey(DateTime.now())),
+              ),
+            ),
+            AdminKpiCard(
+              label: 'Profile visits (30 days)',
+              icon: Icons.travel_explore_rounded,
+              color: AdminColors.green,
+              note: 'One per visitor per day.',
+              load: () => AdminService.count(
+                db
+                    .collection('profileVisits')
+                    .where('profileUid', isEqualTo: uid)
+                    .where('day', isGreaterThanOrEqualTo: CairoTime.dayKey(CairoTime.startOfDay(DateTime.now(), daysAgo: 29))),
+              ),
+            ),
+            AdminKpiCard(
+              label: 'NUBI AI requests',
+              icon: Icons.auto_awesome_rounded,
+              note: 'Counted once NUBI AI is live.',
+              load: () => access.can('ai.individual')
+                  ? AdminService.count(db.collection('nubiUsage').where('uid', isEqualTo: uid))
+                  : _notRecorded(),
+            ),
           ],
         ),
         if (access.canAny(<String>['badges.view', 'verification.view']) && badge.isEmpty && !isSuper)

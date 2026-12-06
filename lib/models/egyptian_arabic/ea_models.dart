@@ -11,12 +11,17 @@ class EaDeck {
     required this.name,
     this.parentDeckId,
     this.createdBy = '',
+    this.published = true,
   });
 
   final String id;
   final String name;
   final String? parentDeckId;
   final String createdBy;
+
+  /// Students only see published decks (older decks without
+  /// the field count as published).
+  final bool published;
 
   factory EaDeck.fromSnapshot(
       DocumentSnapshot<Map<String, dynamic>> doc,
@@ -28,6 +33,7 @@ class EaDeck {
       name: (data['name'] ?? 'Untitled deck').toString(),
       parentDeckId: data['parentDeckId'] as String?,
       createdBy: (data['createdBy'] ?? '').toString(),
+      published: data['published'] != false,
     );
   }
 }

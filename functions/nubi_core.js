@@ -103,7 +103,105 @@ function periods() {
   ];
 }
 
-async function reserveAiUsage(uid) {
+//===================================================
+// SETTINGS FROM THE ADMIN DASHBOARD (platformConfig/nubiAi):
+// model, fallback model, daily limits, output cap and
+// which features are on. No keys: the API key stays a
+// server secret.
+//===================================================
+
+let aiConfigCache = {at: 0, value: {}};
+
+async function aiConfig() {
+  if (Date.now() - aiConfigCache.at < 60000) return aiConfigCache.value;
+  let value = {};
+  try {
+    const snap = await db.doc("platformConfig/nubiAi").get();
+    value = snap.exists ? snap.data() : {};
+  } catch (_) {
+    value = {};
+  }
+  aiConfigCache = {at: Date.now(), value};
+  return value;
+}
+
+function caller(value) {
+  if (typeof value === "string") return {uid: value, feature: "other"};
+  return {
+    uid: String((value && value.uid) || ""),
+    feature: String((value && value.feature) || "other"),
+  };
+}
+
+function requireFeature(config, feature) {
+  if (config.features && config.features[feature] === false) {
+    throw new HttpsError(
+      "failed-precondition",
+      "This NUBi feature is turned off for now.",
+    );
+  }
+}
+
+function cairoDay() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+// One record per AI request, for the admin dashboard
+// (requests per feature, tokens, faculty, Cairo day).
+async function recordUsage(uid, feature, model, result) {
+  try {
+    const usage = (result && result.usageMetadata) || {};
+    const user = await userRef(uid).get();
+    const inputTokens = Number(usage.promptTokenCount || 0);
+    const outputTokens = Number(usage.candidatesTokenCount || 0);
+    await db.collection("nubiUsage").add({
+      uid,
+      faculty: String(user.data()?.faculty || ""),
+      feature,
+      model,
+      inputTokens,
+      outputTokens,
+      totalTokens: Number(usage.totalTokenCount || inputTokens + outputTokens),
+      day: cairoDay(),
+      createdAt: now(),
+    });
+  } catch (error) {
+    console.warn("NUBi usage not recorded", error);
+  }
+}
+
+async function callModel(config, request) {
+  const ai = new GoogleGenAI({
+    apiKey: secret.value(),
+  });
+  const model = String(config.model || MODEL);
+  try {
+    return {model, result: await ai.models.generateContent({...request, model})};
+  } catch (error) {
+    const fallback = String(config.fallbackModel || "");
+    if (!fallback || fallback === model) throw error;
+    return {
+      model: fallback,
+      result: await ai.models.generateContent({...request, model: fallback}),
+    };
+  }
+}
+
+function outputCap(config, limit) {
+  const cap = Number(config.maxOutputTokens);
+  return Number.isFinite(cap) && cap > 0 ? Math.min(limit, cap) : limit;
+}
+
+async function reserveAiUsage(uid, config = {}) {
+  const perStudent = Number.isFinite(Number(config.perStudentDailyLimit)) ?
+    Number(config.perStudentDailyLimit) : MAX_DAILY_AI;
+  const globalLimit = Number.isFinite(Number(config.globalDailyLimit)) ?
+    Number(config.globalDailyLimit) : MAX_GLOBAL_DAILY_AI;
   const userQuota = db.doc(
     `nubiQuotas/${uid}_${dayKey()}`,
   );
@@ -120,8 +218,8 @@ async function reserveAiUsage(uid) {
     const userUsed = a.data()?.count || 0;
     const globalUsed = b.data()?.count || 0;
 
-    if (userUsed >= MAX_DAILY_AI ||
-        globalUsed >= MAX_GLOBAL_DAILY_AI) {
+    if (userUsed >= perStudent ||
+        globalUsed >= globalLimit) {
       throw new HttpsError(
         "resource-exhausted",
         "NUBi AI daily limit reached.",
@@ -141,41 +239,40 @@ async function reserveAiUsage(uid) {
   });
 }
 
-async function generateText(uid, prompt, limit = 1100) {
-  await reserveAiUsage(uid);
+async function generateText(who, prompt, limit = 1100) {
+  const {uid, feature} = caller(who);
+  const config = await aiConfig();
+  requireFeature(config, feature);
+  await reserveAiUsage(uid, config);
 
-  const ai = new GoogleGenAI({
-    apiKey: secret.value(),
-  });
-
-  const result = await ai.models.generateContent({
-    model: MODEL,
+  const {model, result} = await callModel(config, {
     contents: prompt,
     config: {
-      maxOutputTokens: limit,
+      maxOutputTokens: outputCap(config, limit),
       temperature: 0.2,
     },
   });
 
+  await recordUsage(uid, feature, model, result);
   return String(result.text || "").trim();
 }
 
-async function generateJson(uid, prompt, limit = 2500) {
-  await reserveAiUsage(uid);
+async function generateJson(who, prompt, limit = 2500) {
+  const {uid, feature} = caller(who);
+  const config = await aiConfig();
+  requireFeature(config, feature);
+  await reserveAiUsage(uid, config);
 
-  const ai = new GoogleGenAI({
-    apiKey: secret.value(),
-  });
-
-  const result = await ai.models.generateContent({
-    model: MODEL,
+  const {model, result} = await callModel(config, {
     contents: prompt,
     config: {
       responseMimeType: "application/json",
-      maxOutputTokens: limit,
+      maxOutputTokens: outputCap(config, limit),
       temperature: 0.2,
     },
   });
+
+  await recordUsage(uid, feature, model, result);
 
   try {
     return JSON.parse(result.text || "{}");

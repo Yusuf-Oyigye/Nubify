@@ -6,6 +6,7 @@ import '../../services/admin/admin_service.dart';
 import '../../utils/common/cairo_time.dart';
 import '../../utils/faculties/faculty_catalog.dart';
 import '../../widgets/admin/admin_ui.dart';
+import 'admin_export.dart';
 import 'admin_users_pages.dart';
 
 //===================================================
@@ -164,6 +165,13 @@ class AdminOverviewPage extends StatelessWidget {
             load: () => AdminService.count(users.where('lastActiveAt', isGreaterThanOrEqualTo: ago(365))),
           ),
           AdminKpiCard(
+            label: 'Profile visits today',
+            icon: Icons.visibility_rounded,
+            color: AdminColors.green,
+            note: 'One per visitor and profile per day.',
+            load: () => AdminService.count(db.collection('profileVisits').where('day', isEqualTo: adminDayKey(now))),
+          ),
+          AdminKpiCard(
             label: 'All-time active',
             icon: Icons.all_inclusive_rounded,
             color: AdminColors.green,
@@ -278,7 +286,13 @@ class AdminOverviewPage extends StatelessWidget {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-      children: analyticsOnly ? <Widget>[...charts, ...kpis] : <Widget>[...kpis, ...charts],
+      children: analyticsOnly
+          ? <Widget>[
+              if (access.can('dashboard.export')) AdminExportPanel(access: access),
+              ...charts,
+              ...kpis,
+            ]
+          : <Widget>[...kpis, ...charts],
     );
   }
 

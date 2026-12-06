@@ -34,6 +34,7 @@ import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../onboarding/nubify_onboarding.dart' show nubifyDeveloperUid;
 import '../../widgets/admin/nubify_verification_badge.dart';
+import '../../utils/common/cairo_time.dart';
 
 //===================================================
 // PROFILE SCREEN
@@ -223,8 +224,31 @@ class _ProfileScreenState extends State<ProfileScreen>
   // CONFIGURE
   //===================================================
 
+  //===================================================
+  // PROFILE VISITS (for the Admin Dashboard: one record
+  // per visitor, profile and Cairo day; only analytics
+  // can read them)
+  //===================================================
+
+  void _recordVisit() {
+    final String me = _auth.currentUser?.uid ?? '';
+    final String them = _profileUid;
+    if (me.isEmpty || them.isEmpty || me == them) return;
+    final String day = CairoTime.dayKey(DateTime.now());
+    FirebaseFirestore.instance.collection('profileVisits').doc('${day}_${me}_$them').set(<String, dynamic>{
+      'profileUid': them,
+      'visitorUid': me,
+      'day': day,
+      'at': FieldValue.serverTimestamp(),
+    }).catchError((Object error) {
+      debugPrint('Profile visit not recorded: $error');
+    });
+  }
+
   void _configureProfile() {
     final String uid = _profileUid;
+
+    _recordVisit();
 
     // Posts, Reposts, Market (+ Saved, Comments, Likes for you).
     _tabController = TabController(length: _isOwner ? 6 : 3, vsync: this);

@@ -5,9 +5,11 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:fsrs/fsrs.dart' as fsrs;
 
 import '../../models/egyptian_arabic/ea_models.dart';
+import '../admin/admin_service.dart';
 
 //===================================================
 // NUBIFY EGYPTIAN ARABIC — FIREBASE SERVICE
@@ -116,6 +118,29 @@ class EaLearningService {
   // WATCH SHARED DECKS
   //===================================================
 
+  //===================================================
+  // WHO MAY MANAGE SHARED DECKS
+  //
+  // Only the Super Admin and Educational Managers (edu.*
+  // permissions) create, edit, publish or delete; the
+  // database rules check the same. Students study the
+  // published decks.
+  //===================================================
+
+  static bool can(String permission) => AdminService.current.value.can(permission);
+
+  static bool get canManage => AdminService.current.value.canAny(<String>[
+    'edu.create',
+    'edu.edit',
+    'edu.delete',
+    'edu.publish',
+    'edu.unpublish',
+  ]);
+
+  /// Unpublished decks (their cards stay hidden from
+  /// students).
+  static final ValueNotifier<Set<String>> hiddenDeckIds = ValueNotifier<Set<String>>(<String>{});
+
   Stream<List<EaDeck>> watchDecks() {
     return _decks.snapshots().map((snapshot) {
       final decks = snapshot.docs
@@ -126,7 +151,19 @@ class EaLearningService {
             (a, b) => a.name.compareTo(b.name),
       );
 
-      return decks;
+      hiddenDeckIds.value = decks.where((EaDeck d) => !d.published).map((EaDeck d) => d.id).toSet();
+
+      return canManage ? decks : decks.where((EaDeck d) => d.published).toList();
+    });
+  }
+
+  /// Publish or unpublish a shared deck (edu.publish /
+  /// edu.unpublish).
+  Future<void> setDeckPublished(String deckId, bool published) async {
+    await _decks.doc(deckId).update(<String, dynamic>{
+      'published': published,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedBy': uid,
     });
   }
 
@@ -166,8 +203,15 @@ class EaLearningService {
       };
 
       final cards = <EaCard>[];
+      final bool manager = canManage;
+      final Set<String> hidden = hiddenDeckIds.value;
 
       for (final doc in sharedSnapshot!.docs) {
+        // Cards of unpublished decks: managers only.
+        if (!manager && hidden.contains(doc.data()['deckId'])) {
+          continue;
+        }
+
         final state = personal[doc.id] ??
             <String, dynamic>{};
 
@@ -196,6 +240,7 @@ class EaLearningService {
 
     controller = StreamController<List<EaCard>>(
       onListen: () {
+        hiddenDeckIds.addListener(emitCards);
         sharedSubscription =
             _cards.snapshots().listen(
                   (snapshot) {
@@ -215,6 +260,7 @@ class EaLearningService {
             );
       },
       onCancel: () async {
+        hiddenDeckIds.removeListener(emitCards);
         await sharedSubscription.cancel();
         await progressSubscription.cancel();
       },
@@ -292,6 +338,9 @@ class EaLearningService {
     await ref.set({
       'name': clean,
       'parentDeckId': parentDeckId,
+      // New decks start unpublished: students see them once
+      // a manager publishes them.
+      'published': false,
       'createdBy': uid,
       'createdAt':
       FieldValue.serverTimestamp(),
@@ -317,10 +366,9 @@ class EaLearningService {
     final ref = _decks.doc(deckId);
     final snapshot = await ref.get();
 
-    if (!snapshot.exists ||
-        snapshot.data()?['createdBy'] != uid) {
+    if (!snapshot.exists) {
       throw StateError(
-        'Only the creator can rename this deck.',
+        'This deck no longer exists.',
       );
     }
 
@@ -666,10 +714,9 @@ class EaLearningService {
 
     final note = await noteRef.get();
 
-    if (!note.exists ||
-        note.data()?['createdBy'] != uid) {
+    if (!note.exists) {
       throw StateError(
-        'Only the uploader can delete this flashcard.',
+        'This flashcard no longer exists.',
       );
     }
 

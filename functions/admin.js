@@ -911,3 +911,1020 @@ exports.nubifyAdminDailyStats = onSchedule(
   },
 );
 
+
+// ===================================================
+// REMAINING PHASES (all through nubifyAdminAction)
+// ===================================================
+
+const {onDocumentWrittenWithAuthContext} = require("firebase-functions/v2/firestore");
+const {getStorage, getDownloadURL} = require("firebase-admin/storage");
+const crypto = require("crypto");
+
+function serverNow() {
+  return FieldValue.serverTimestamp();
+}
+
+function docId(value, label) {
+  const id = text(value, 200);
+  if (!id || id.includes("/")) invalid(`Choose ${label}.`);
+  return id;
+}
+
+async function notify(db, receiverId, type, message, extra = {}) {
+  if (!receiverId) return;
+  const ref = db.collection("notifications").doc();
+  await ref.set({
+    notificationId: ref.id,
+    receiverId,
+    senderId: "system",
+    type,
+    message: text(message, 600),
+    postId: null,
+    repostPostId: null,
+    commentId: null,
+    replyId: null,
+    storyId: null,
+    isRead: false,
+    createdAt: Timestamp.now(),
+    ...extra,
+  });
+}
+
+// ---------------------------------------------------
+// ESCALATIONS (server-written, so the log is complete)
+// ---------------------------------------------------
+
+async function escalate(db, actor, data) {
+  const summary = text(data.summary, 1000);
+  if (summary.length < 3) invalid("Describe what the Super Admin should look at.");
+  const ref = db.collection("adminEscalations").doc();
+  const auditRef = db.collection("adminAudit").doc();
+  const batch = db.batch();
+  batch.set(ref, {
+    fromUid: actor.uid,
+    fromName: actor.name,
+    fromRole: actor.roleTitle,
+    category: text(data.category, 40) || "general",
+    targetType: text(data.targetType, 40),
+    targetId: text(data.targetId, 200),
+    summary,
+    status: "open",
+    createdAt: serverNow(),
+  });
+  batch.set(auditRef, auditEntry(actor, {
+    action: "escalation.create",
+    targetType: text(data.targetType, 40) || "escalation",
+    targetId: text(data.targetId, 200) || ref.id,
+    details: text(data.category, 40),
+  }));
+  await batch.commit();
+  return {auditId: auditRef.id, escalationId: ref.id};
+}
+
+async function resolveEscalation(db, actor, data) {
+  if (!actor.superAdmin) deny();
+  const id = docId(data.id, "a case");
+  const resolution = text(data.resolution, 1000);
+  return db.runTransaction(async (tx) => {
+    const ref = db.collection("adminEscalations").doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) refuse("This case no longer exists.");
+    const auditRef = db.collection("adminAudit").doc();
+    tx.update(ref, {status: "resolved", resolution, resolvedAt: serverNow(), resolvedBy: actor.uid});
+    tx.set(auditRef, auditEntry(actor, {
+      action: "escalation.resolve",
+      targetType: "escalation",
+      targetId: id,
+      details: resolution,
+      before: "open",
+      after: "resolved",
+    }));
+    return {auditId: auditRef.id};
+  });
+}
+
+// ---------------------------------------------------
+// IMAGES (honorary photos, official posts, announcements)
+// Sent as base64 so the server checks permission first.
+// ---------------------------------------------------
+
+const IMAGE_PURPOSES = {
+  honorary: "honorary.manage",
+  official: "content.create",
+  announcement: "comms.create",
+};
+const IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"};
+
+async function uploadImage(db, actor, data) {
+  const purpose = text(data.purpose, 20);
+  const permission = IMAGE_PURPOSES[purpose];
+  if (!permission) invalid("Unknown image use.");
+  if (!can(actor, permission)) deny();
+  const contentType = text(data.contentType, 40);
+  const ext = IMAGE_TYPES[contentType];
+  if (!ext) invalid("Choose a JPG, PNG or WEBP picture.");
+  const buffer = Buffer.from(String(data.base64 || ""), "base64");
+  if (buffer.length < 100) invalid("The picture is empty.");
+  if (buffer.length > 4 * 1024 * 1024) invalid("The picture must be smaller than 4 MB.");
+  const path = `adminMedia/${purpose}/${Date.now()}_${crypto.randomBytes(6).toString("hex")}.${ext}`;
+  const file = getStorage().bucket().file(path);
+  await file.save(buffer, {contentType, resumable: false, metadata: {cacheControl: "public,max-age=31536000"}});
+  const url = await getDownloadURL(file);
+  logger.info("Admin image", {purpose, actor: actor.uid, path});
+  return {url, path};
+}
+
+// ---------------------------------------------------
+// HONORARY RECOGNITION (honoraryRecipients)
+// ---------------------------------------------------
+
+function honoraryFields(input) {
+  return {
+    name: text(input.name, 120),
+    title: text(input.title, 160),
+    description: text(input.description, 1200),
+    faculty: text(input.faculty, 160),
+    date: text(input.date, 40),
+    imageUrl: text(input.imageUrl, 2000),
+    avatarUrl: text(input.avatarUrl, 2000),
+    published: input.published !== false,
+  };
+}
+
+async function honorarySave(db, actor, data) {
+  if (!can(actor, "honorary.manage")) deny();
+  const fields = honoraryFields(data.recipient && typeof data.recipient === "object" ? data.recipient : {});
+  if (!fields.name || !fields.title) invalid("Give the recipient a name and a recognition title.");
+  const id = data.id ? docId(data.id, "a recipient") : null;
+  return db.runTransaction(async (tx) => {
+    const col = db.collection("honoraryRecipients");
+    const ref = id ? col.doc(id) : col.doc();
+    const [snap, last] = await Promise.all([
+      tx.get(ref),
+      tx.get(col.orderBy("order", "desc").limit(1)),
+    ]);
+    if (id && !snap.exists) refuse("This recipient no longer exists.");
+    const old = snap.exists ? snap.data() : null;
+    const order = old ? old.order : (last.docs.length ? Number(last.docs[0].data().order || 0) + 1 : 0);
+    const auditRef = db.collection("adminAudit").doc();
+    // From now on the app shows this list, not the built-in one.
+    tx.set(db.collection("platformConfig").doc("honorary"), {managed: true}, {merge: true});
+    tx.set(ref, {
+      ...fields,
+      order,
+      updatedAt: serverNow(),
+      updatedBy: actor.uid,
+      ...(old ? {} : {createdAt: serverNow(), createdBy: actor.uid}),
+    }, {merge: true});
+    tx.set(auditRef, auditEntry(actor, {
+      action: old ? "honorary.update" : "honorary.create",
+      targetType: "honorary",
+      targetId: ref.id,
+      targetName: fields.name,
+      before: old ? {name: old.name || "", title: old.title || "", published: old.published !== false} : null,
+      after: {name: fields.name, title: fields.title, published: fields.published},
+    }));
+    return {auditId: auditRef.id, id: ref.id};
+  });
+}
+
+async function honoraryDelete(db, actor, data) {
+  if (!can(actor, "honorary.manage")) deny();
+  const id = docId(data.id, "a recipient");
+  return db.runTransaction(async (tx) => {
+    const ref = db.collection("honoraryRecipients").doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) refuse("This recipient no longer exists.");
+    const old = snap.data();
+    const auditRef = db.collection("adminAudit").doc();
+    tx.delete(ref);
+    tx.set(auditRef, auditEntry(actor, {
+      action: "honorary.delete",
+      targetType: "honorary",
+      targetId: id,
+      targetName: text(old.name, 120),
+      before: {name: old.name || "", title: old.title || ""},
+    }));
+    return {auditId: auditRef.id};
+  });
+}
+
+async function honoraryReorder(db, actor, data) {
+  if (!can(actor, "honorary.manage")) deny();
+  const ids = lines(data.ids, 200, 200).filter((id) => !id.includes("/"));
+  if (ids.length === 0) invalid("Nothing to reorder.");
+  const batch = db.batch();
+  ids.forEach((id, order) => batch.update(db.collection("honoraryRecipients").doc(id), {order, updatedAt: serverNow()}));
+  const auditRef = db.collection("adminAudit").doc();
+  batch.set(auditRef, auditEntry(actor, {
+    action: "honorary.reorder",
+    targetType: "honorary",
+    targetId: "order",
+    details: `${ids.length} recipients reordered`,
+    after: ids,
+  }));
+  await batch.commit();
+  return {auditId: auditRef.id};
+}
+
+// Copies the list built into the app into Firestore once,
+// so it can be edited (only while the collection is empty).
+async function honoraryImport(db, actor, data) {
+  if (!can(actor, "honorary.manage")) deny();
+  const items = Array.isArray(data.items) ? data.items.slice(0, 100) : [];
+  if (items.length === 0) invalid("Nothing to copy.");
+  const existing = await db.collection("honoraryRecipients").limit(1).get();
+  if (!existing.empty) refuse("The list is already managed here.");
+  const batch = db.batch();
+  items.forEach((item, order) => {
+    const fields = honoraryFields(item || {});
+    if (!fields.name) return;
+    batch.set(db.collection("honoraryRecipients").doc(), {
+      ...fields,
+      order,
+      createdAt: serverNow(),
+      createdBy: actor.uid,
+      updatedAt: serverNow(),
+      updatedBy: actor.uid,
+    });
+  });
+  batch.set(db.collection("platformConfig").doc("honorary"), {managed: true}, {merge: true});
+  const auditRef = db.collection("adminAudit").doc();
+  batch.set(auditRef, auditEntry(actor, {
+    action: "honorary.import",
+    targetType: "honorary",
+    targetId: "built-in",
+    details: `${items.length} recipients copied from the app`,
+  }));
+  await batch.commit();
+  return {auditId: auditRef.id};
+}
+
+// ---------------------------------------------------
+// REPORT MODERATION
+// ---------------------------------------------------
+
+const MODERATION = {
+  review: {permission: "moderation.review", status: "reviewing"},
+  note: {permission: "moderation.review", status: null},
+  reopen: {permission: "moderation.review", status: "pending"},
+  dismiss: {permission: "moderation.dismiss", status: "dismissed"},
+  remove: {permission: "moderation.remove", status: "removed"},
+  warn: {permission: "moderation.warn", status: "warned"},
+  escalate: {permission: "moderation.escalate", status: "escalated"},
+};
+
+// What a report is about: {type, collection, id, ownerUid}.
+function reportTarget(report) {
+  const type = text(report.type, 20) || (report.postId ? "post" : "");
+  if (type === "story" && report.storyId) {
+    return {type, collection: "stories", id: text(report.storyId, 200), ownerUid: text(report.reportedStoryOwnerId, 128)};
+  }
+  if (type === "user") {
+    return {type, collection: null, id: text(report.reportedUserId, 128), ownerUid: text(report.reportedUserId, 128)};
+  }
+  if (report.postId) {
+    return {type: "post", collection: "posts", id: text(report.postId, 200), ownerUid: text(report.reportedPostOwnerId, 128)};
+  }
+  return {type: type || "unknown", collection: null, id: "", ownerUid: ""};
+}
+
+async function moderateReport(db, actor, data) {
+  const reportId = docId(data.reportId, "a report");
+  const action = text(data.action, 20);
+  const rule = MODERATION[action];
+  if (!rule) invalid("Unknown moderation action.");
+  if (!can(actor, rule.permission)) deny();
+  const note = text(data.note, 1000);
+  if (["warn", "escalate", "note"].includes(action) && note.length < 3) invalid("Write a short note first.");
+
+  const result = await db.runTransaction(async (tx) => {
+    const reportRef = db.collection("reports").doc(reportId);
+    const reportSnap = await tx.get(reportRef);
+    if (!reportSnap.exists) refuse("This report no longer exists.");
+    const report = reportSnap.data();
+    const target = reportTarget(report);
+    let content = null;
+    let contentRef = null;
+    if (target.collection && target.id) {
+      contentRef = db.collection(target.collection).doc(target.id);
+      const contentSnap = await tx.get(contentRef);
+      content = contentSnap.exists ? contentSnap.data() : null;
+    }
+    const ownerUid = text(content ? content.uid : target.ownerUid, 128) || target.ownerUid;
+    if (["remove", "warn"].includes(action)) {
+      if (!ownerUid) refuse("The owner of this content could not be found.");
+      if (ownerUid === actor.uid) deny();
+      if (ownerUid === SUPER_ADMIN_UID && !actor.superAdmin) deny();
+    }
+    if (action === "remove") {
+      if (!contentRef) refuse("Accounts are handled with Restrict, Suspend or Ban.");
+      if (!content) refuse("This content was already removed or deleted.");
+      if (!actor.superAdmin) {
+        const official = await tx.get(db.collection("adminAppointments").doc(ownerUid));
+        if (official.exists && official.data().status === "active") deny();
+      }
+    }
+
+    const before = text(report.status, 20) || "pending";
+    const after = rule.status || before;
+    const auditRef = db.collection("adminAudit").doc();
+    const label = content ? postLabel(content) : (target.type === "user" ? "Account" : target.type);
+
+    if (action === "remove") {
+      const archiveId = `${target.type}_${target.id}`;
+      tx.set(db.collection("adminRemovedContent").doc(archiveId), {
+        type: target.type,
+        collection: target.collection,
+        contentId: target.id,
+        ownerUid,
+        data: content,
+        reportId,
+        reason: note,
+        removedBy: actor.uid,
+        removedByName: actor.name,
+        removedAt: serverNow(),
+        restored: false,
+      });
+      tx.delete(contentRef);
+      if (target.collection === "posts") tx.delete(db.collection("globalPins").doc(target.id));
+    }
+    if (action === "warn") {
+      tx.set(db.collection("userWarnings").doc(), {
+        uid: ownerUid,
+        reportId,
+        contentType: target.type,
+        contentId: target.id,
+        note,
+        by: actor.uid,
+        createdAt: serverNow(),
+      });
+    }
+    if (action === "escalate") {
+      tx.set(db.collection("adminEscalations").doc(), {
+        fromUid: actor.uid,
+        fromName: actor.name,
+        fromRole: actor.roleTitle,
+        category: "report",
+        targetType: "report",
+        targetId: reportId,
+        summary: note,
+        status: "open",
+        createdAt: serverNow(),
+      });
+    }
+    tx.set(reportRef.collection("history").doc(), {
+      action,
+      note,
+      actorUid: actor.uid,
+      actorName: actor.name,
+      actorRole: actor.roleTitle,
+      at: serverNow(),
+    });
+    tx.update(reportRef, {
+      status: after,
+      ...(note ? {moderatorNote: note} : {}),
+      lastAction: action,
+      reviewedBy: actor.uid,
+      reviewedAt: serverNow(),
+    });
+    tx.set(auditRef, auditEntry(actor, {
+      action: `moderation.${action}`,
+      targetType: "report",
+      targetId: reportId,
+      targetName: label,
+      details: note,
+      before,
+      after,
+    }));
+    return {auditId: auditRef.id, ownerUid, type: target.type};
+  });
+
+  if (action === "warn") {
+    await notify(db, result.ownerUid, "adminWarning",
+      `A Nubify moderator sent you a warning about your ${result.type === "story" ? "story" : "post"}: ${note}`);
+  }
+  if (action === "remove") {
+    await notify(db, result.ownerUid, "adminRemoval",
+      `Your ${result.type === "story" ? "story" : "post"} was removed by a Nubify moderator for breaking the community rules.${note ? ` Reason: ${note}` : ""}`);
+  }
+  return {auditId: result.auditId};
+}
+
+async function restoreContent(db, actor, data) {
+  if (!can(actor, "moderation.remove")) deny();
+  const removedId = docId(data.removedId, "removed content");
+  return db.runTransaction(async (tx) => {
+    const archiveRef = db.collection("adminRemovedContent").doc(removedId);
+    const archive = await tx.get(archiveRef);
+    if (!archive.exists) refuse("This record no longer exists.");
+    const record = archive.data();
+    if (record.restored === true) refuse("This content was already restored.");
+    if (!record.collection || !record.contentId || !record.data) refuse("This content cannot be restored.");
+    const contentRef = db.collection(record.collection).doc(record.contentId);
+    const current = await tx.get(contentRef);
+    if (current.exists) refuse("Something with the same id exists again.");
+    const auditRef = db.collection("adminAudit").doc();
+    tx.set(contentRef, record.data);
+    tx.update(archiveRef, {restored: true, restoredBy: actor.uid, restoredAt: serverNow()});
+    tx.set(auditRef, auditEntry(actor, {
+      action: "moderation.restore",
+      targetType: record.type || "content",
+      targetId: record.contentId,
+      targetName: postLabel(record.data || {}),
+      before: "removed",
+      after: "restored",
+    }));
+    return {auditId: auditRef.id};
+  });
+}
+
+// ---------------------------------------------------
+// MARKETPLACE: remove / restore a listing
+// ---------------------------------------------------
+
+async function marketModerateListing(db, actor, data) {
+  const listingId = docId(data.listingId, "a listing");
+  const action = text(data.action, 20);
+  if (!["remove", "restore"].includes(action)) invalid("Unknown Marketplace action.");
+  if (!can(actor, action === "remove" ? "market.remove" : "market.restore")) deny();
+  const note = text(data.note, 1000);
+  if (action === "remove" && note.length < 3) invalid("Write the reason first.");
+
+  const result = await db.runTransaction(async (tx) => {
+    const ref = db.collection("marketplaceProducts").doc(listingId);
+    const snap = await tx.get(ref);
+    if (!snap.exists) refuse("This listing no longer exists.");
+    const listing = snap.data();
+    if (listing.sellerId === actor.uid) deny();
+    const now = Timestamp.now();
+    const auditRef = db.collection("adminAudit").doc();
+    if (action === "remove") {
+      if (listing.adminRemoved === true) refuse("This listing is already removed.");
+      const visible = listing.status === "available";
+      tx.update(ref, {
+        adminRemoved: true,
+        adminRemovedPreviousStatus: listing.status || "",
+        adminRemovedReason: note,
+        adminRemovedBy: actor.uid,
+        adminRemovedAt: now,
+        ...(visible ? {status: "unavailable", publicVisible: false, soldAt: null, unavailableAt: now, archivedAt: null} : {publicVisible: false}),
+        updatedAt: now,
+      });
+    } else {
+      if (listing.adminRemoved !== true) refuse("This listing is not removed.");
+      const back = listing.adminRemovedPreviousStatus === "available" && listing.status === "unavailable";
+      tx.update(ref, {
+        adminRemoved: false,
+        adminRemovedPreviousStatus: FieldValue.delete(),
+        adminRemovedReason: FieldValue.delete(),
+        adminRemovedBy: FieldValue.delete(),
+        adminRemovedAt: FieldValue.delete(),
+        ...(back ? {status: "available", publicVisible: true, unavailableAt: null} : {}),
+        updatedAt: now,
+      });
+    }
+    tx.set(auditRef, auditEntry(actor, {
+      action: `market.listing.${action}`,
+      targetType: "listing",
+      targetId: listingId,
+      targetName: text(listing.title, 120),
+      details: note,
+      before: action === "remove" ? listing.status || "" : "removed",
+      after: action === "remove" ? "removed" : "restored",
+    }));
+    return {auditId: auditRef.id, sellerId: text(listing.sellerId, 128), title: text(listing.title, 120)};
+  });
+
+  await notify(db, result.sellerId, action === "remove" ? "marketplaceListingRemoved" : "marketplaceListingRestored",
+    action === "remove" ?
+      `Your Marketplace listing "${result.title}" was removed by Nubify. Reason: ${note}` :
+      `Your Marketplace listing "${result.title}" was restored by Nubify.`,
+    {marketplacePath: "/marketplace/listing", marketplaceListingId: listingId});
+  return {auditId: result.auditId};
+}
+
+// ---------------------------------------------------
+// VERIFICATION REQUESTS (verificationRequests/{uid})
+// ---------------------------------------------------
+
+const VERIFY = {
+  approve: {permission: "verification.approve", status: "approved"},
+  reject: {permission: "verification.reject", status: "rejected"},
+  request_info: {permission: "verification.request_info", status: "needs_info"},
+  note: {permission: "verification.review", status: null},
+  escalate: {permission: "verification.review", status: null},
+};
+
+async function verificationDecide(db, actor, data) {
+  const uid = docId(data.uid, "a request");
+  const decision = text(data.decision, 20);
+  const rule = VERIFY[decision];
+  if (!rule) invalid("Unknown decision.");
+  if (!can(actor, rule.permission)) deny();
+  if (uid === actor.uid || uid === SUPER_ADMIN_UID) deny();
+  const note = text(data.note, 1000);
+  if (["reject", "request_info", "note", "escalate"].includes(decision) && note.length < 3) invalid("Write a short note first.");
+
+  const result = await db.runTransaction(async (tx) => {
+    const requestRef = db.collection("verificationRequests").doc(uid);
+    const userRef = db.collection("users").doc(uid);
+    const [requestSnap, userSnap, officialSnap] = await tx.getAll(requestRef, userRef, db.collection("adminAppointments").doc(uid));
+    if (!requestSnap.exists) refuse("This request no longer exists.");
+    if (!userSnap.exists) refuse("This account no longer exists.");
+    const request = requestSnap.data();
+    const user = userSnap.data();
+    const before = text(request.status, 20) || "pending";
+    if (["approve", "reject", "request_info"].includes(decision) && !["pending", "needs_info"].includes(before)) {
+      refuse("This request was already decided.");
+    }
+    const auditRef = db.collection("adminAudit").doc();
+    if (decision === "approve") {
+      const badge = text(user.verifiedBadge, 10);
+      if (badge === "green" || badge === "gold" || (officialSnap.exists && officialSnap.data().status === "active")) {
+        refuse("Officials keep the badge of their appointment.");
+      }
+      tx.update(userRef, {verifiedBadge: "blue", adminActionId: auditRef.id});
+    }
+    if (decision === "escalate") {
+      tx.set(db.collection("adminEscalations").doc(), {
+        fromUid: actor.uid,
+        fromName: actor.name,
+        fromRole: actor.roleTitle,
+        category: "verification",
+        targetType: "user",
+        targetId: uid,
+        summary: note,
+        status: "open",
+        createdAt: serverNow(),
+      });
+    }
+    tx.set(requestRef.collection("history").doc(), {
+      decision,
+      note,
+      actorUid: actor.uid,
+      actorName: actor.name,
+      at: serverNow(),
+    });
+    if (rule.status) {
+      tx.update(requestRef, {
+        status: rule.status,
+        decidedBy: actor.uid,
+        decidedAt: serverNow(),
+        // Shown to the student for "rejected" / "needs info".
+        publicReason: decision === "approve" ? "" : note,
+        updatedAt: serverNow(),
+      });
+    }
+    tx.set(auditRef, auditEntry(actor, {
+      action: `verification.${decision}`,
+      targetType: "user",
+      targetId: uid,
+      targetName: personName(user),
+      details: note,
+      before,
+      after: rule.status || before,
+    }));
+    return {auditId: auditRef.id};
+  });
+
+  const messages = {
+    approve: "Your verification request was approved. You now have the Blue badge.",
+    reject: `Your verification request was not approved. Reason: ${note}`,
+    request_info: `Nubify needs more information for your verification request: ${note}`,
+  };
+  if (messages[decision]) await notify(db, uid, "verificationUpdate", messages[decision]);
+  return result;
+}
+
+// ---------------------------------------------------
+// ANNOUNCEMENTS (announcements/{id})
+// ---------------------------------------------------
+
+function announcementFields(input) {
+  const audience = input.audience === "faculties" ? "faculties" : "all";
+  const faculties = audience === "faculties" ? lines(input.faculties, 30, 160) : [];
+  const ms = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Timestamp.fromMillis(Number(v)) : null);
+  return {
+    title: text(input.title, 140),
+    body: text(input.body, 4000),
+    imageUrl: text(input.imageUrl, 2000),
+    audience,
+    faculties,
+    publishAt: ms(input.publishAt),
+    expiresAt: ms(input.expiresAt),
+    notify: input.notify === true,
+  };
+}
+
+async function announcementSave(db, actor, data) {
+  const id = data.id ? docId(data.id, "an announcement") : null;
+  if (!can(actor, id ? "comms.edit" : "comms.create")) deny();
+  const fields = announcementFields(data.announcement && typeof data.announcement === "object" ? data.announcement : {});
+  if (!fields.title || !fields.body) invalid("Give the announcement a title and a message.");
+  if (fields.audience === "faculties" && fields.faculties.length === 0) invalid("Choose at least one faculty.");
+  if (fields.notify && !can(actor, "comms.notify")) deny();
+  return db.runTransaction(async (tx) => {
+    const ref = id ? db.collection("announcements").doc(id) : db.collection("announcements").doc();
+    const snap = await tx.get(ref);
+    if (id && !snap.exists) refuse("This announcement no longer exists.");
+    const old = snap.exists ? snap.data() : null;
+    if (old && old.status === "published" && old.delivered === true && fields.notify && old.notify !== true) {
+      refuse("This announcement was already sent.");
+    }
+    const auditRef = db.collection("adminAudit").doc();
+    tx.set(ref, {
+      ...fields,
+      status: old ? old.status : "draft",
+      updatedAt: serverNow(),
+      updatedBy: actor.uid,
+      ...(old ? {} : {createdAt: serverNow(), createdBy: actor.uid, createdByName: actor.name, delivered: false, stats: {targeted: 0, delivered: 0}}),
+    }, {merge: true});
+    tx.set(auditRef, auditEntry(actor, {
+      action: old ? "comms.announcement.update" : "comms.announcement.create",
+      targetType: "announcement",
+      targetId: ref.id,
+      targetName: fields.title,
+      before: old ? {title: old.title || "", status: old.status || ""} : null,
+      after: {title: fields.title, audience: fields.audience, faculties: fields.faculties},
+    }));
+    return {auditId: auditRef.id, id: ref.id};
+  });
+}
+
+// Sends one notification per person in the audience (in
+// batches), once, and records how many were sent.
+async function deliverAnnouncement(db, id) {
+  const ref = db.collection("announcements").doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) return 0;
+  const a = snap.data();
+  if (a.delivered === true || a.notify !== true) return 0;
+  await ref.update({delivered: true});
+  const queries = a.audience === "faculties" && Array.isArray(a.faculties) && a.faculties.length ?
+    [db.collection("users").where("faculty", "in", a.faculties.slice(0, 30))] :
+    [db.collection("users")];
+  let sent = 0;
+  for (const query of queries) {
+    let last = null;
+    for (;;) {
+      let page = query.orderBy("__name__").limit(400);
+      if (last) page = page.startAfter(last);
+      const users = await page.select("accountStatus").get();
+      if (users.empty) break;
+      const batch = db.batch();
+      for (const user of users.docs) {
+        if ((user.get("accountStatus") || "active") === "banned") continue;
+        const n = db.collection("notifications").doc();
+        batch.set(n, {
+          notificationId: n.id,
+          receiverId: user.id,
+          senderId: "system",
+          type: "announcement",
+          message: text(a.title, 140),
+          announcementId: id,
+          postId: null,
+          repostPostId: null,
+          commentId: null,
+          replyId: null,
+          storyId: null,
+          isRead: false,
+          createdAt: Timestamp.now(),
+        });
+        sent++;
+      }
+      await batch.commit();
+      last = users.docs[users.docs.length - 1];
+      if (users.size < 400) break;
+    }
+  }
+  await ref.update({"stats.targeted": sent, "stats.delivered": sent, "deliveredAt": serverNow()});
+  return sent;
+}
+
+async function announcementPublish(db, actor, data) {
+  const id = docId(data.id, "an announcement");
+  const when = data.when === "schedule" ? "schedule" : "now";
+  if (!can(actor, when === "now" ? "comms.publish" : "comms.schedule")) deny();
+  const result = await db.runTransaction(async (tx) => {
+    const ref = db.collection("announcements").doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) refuse("This announcement no longer exists.");
+    const a = snap.data();
+    if (a.notify === true && !can(actor, "comms.notify")) deny();
+    if (when === "schedule" && !(a.publishAt && millisOf(a.publishAt) > Date.now())) {
+      refuse("Set a publish date in the future first.");
+    }
+    const status = when === "now" ? "published" : "scheduled";
+    const auditRef = db.collection("adminAudit").doc();
+    tx.update(ref, {
+      status,
+      ...(when === "now" ? {publishedAt: serverNow(), publishedBy: actor.uid} : {scheduledBy: actor.uid}),
+      updatedAt: serverNow(),
+    });
+    tx.set(auditRef, auditEntry(actor, {
+      action: when === "now" ? "comms.announcement.publish" : "comms.announcement.schedule",
+      targetType: "announcement",
+      targetId: id,
+      targetName: text(a.title, 140),
+      before: a.status || "draft",
+      after: status,
+    }));
+    return {auditId: auditRef.id, status};
+  });
+  if (result.status === "published") result.sent = await deliverAnnouncement(db, id);
+  return result;
+}
+
+async function announcementEnd(db, actor, data) {
+  const id = docId(data.id, "an announcement");
+  const remove = data.remove === true;
+  if (!can(actor, remove ? "comms.edit" : "comms.publish")) deny();
+  return db.runTransaction(async (tx) => {
+    const ref = db.collection("announcements").doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) refuse("This announcement no longer exists.");
+    const a = snap.data();
+    if (remove && a.status === "published") refuse("End the announcement before deleting it.");
+    const auditRef = db.collection("adminAudit").doc();
+    if (remove) tx.delete(ref);
+    else tx.update(ref, {status: "ended", endedAt: serverNow(), updatedAt: serverNow()});
+    tx.set(auditRef, auditEntry(actor, {
+      action: remove ? "comms.announcement.delete" : "comms.announcement.end",
+      targetType: "announcement",
+      targetId: id,
+      targetName: text(a.title, 140),
+      before: a.status || "",
+      after: remove ? "deleted" : "ended",
+    }));
+    return {auditId: auditRef.id};
+  });
+}
+
+// Publishes scheduled announcements when due and ends
+// expired ones.
+exports.nubifyAnnouncementSweep = onSchedule(
+  {schedule: "every 10 minutes", timeZone: "Africa/Cairo", region: REGION},
+  async () => {
+    const db = getFirestore();
+    const now = Timestamp.now();
+    const due = await db.collection("announcements").where("status", "==", "scheduled").where("publishAt", "<=", now).get();
+    for (const doc of due.docs) {
+      await doc.ref.update({status: "published", publishedAt: serverNow(), publishedBy: doc.get("scheduledBy") || "schedule"});
+      await deliverAnnouncement(db, doc.id);
+    }
+    const expired = await db.collection("announcements").where("status", "==", "published").where("expiresAt", "<=", now).get();
+    for (const doc of expired.docs) await doc.ref.update({status: "ended", endedAt: serverNow()});
+    logger.info("Announcement sweep", {published: due.size, ended: expired.size});
+  },
+);
+
+// ---------------------------------------------------
+// OFFICIAL NUBIFY ACCOUNT (platformConfig/official)
+// ---------------------------------------------------
+
+async function officialUid(db) {
+  const snap = await db.collection("platformConfig").doc("official").get();
+  return text(snap.exists ? snap.data().uid : "", 128) || SUPER_ADMIN_UID;
+}
+
+async function officialSetAccount(db, actor, data) {
+  if (!actor.superAdmin) deny();
+  const uid = docId(data.uid, "an account");
+  const user = await db.collection("users").doc(uid).get();
+  if (!user.exists) refuse("This account does not exist.");
+  const before = await officialUid(db);
+  const auditRef = db.collection("adminAudit").doc();
+  const batch = db.batch();
+  batch.set(db.collection("platformConfig").doc("official"), {uid, updatedAt: serverNow(), updatedBy: actor.uid}, {merge: true});
+  batch.set(auditRef, auditEntry(actor, {
+    action: "config.official.update",
+    targetType: "config",
+    targetId: "official",
+    targetName: personName(user.data()),
+    before,
+    after: uid,
+  }));
+  await batch.commit();
+  return {auditId: auditRef.id};
+}
+
+async function officialUpdateProfile(db, actor, data) {
+  if (!can(actor, "content.edit")) deny();
+  const uid = await officialUid(db);
+  if (uid === SUPER_ADMIN_UID && !actor.superAdmin) deny();
+  const ref = db.collection("users").doc(uid);
+  const snap = await ref.get();
+  if (!snap.exists) refuse("The official account does not exist.");
+  const old = snap.data();
+  const update = {};
+  if (data.fullName !== undefined) update.fullName = text(data.fullName, 80);
+  if (data.favoriteQuote !== undefined) update.favoriteQuote = text(data.favoriteQuote, 300);
+  if (data.photoUrl !== undefined && text(data.photoUrl, 2000)) update.photoUrl = text(data.photoUrl, 2000);
+  if (Object.keys(update).length === 0) invalid("Nothing to change.");
+  if (update.fullName !== undefined && update.fullName.length < 2) invalid("Write the name.");
+  const auditRef = db.collection("adminAudit").doc();
+  const batch = db.batch();
+  batch.update(ref, update);
+  batch.set(auditRef, auditEntry(actor, {
+    action: "content.official.profile",
+    targetType: "user",
+    targetId: uid,
+    targetName: personName(old),
+    before: Object.fromEntries(Object.keys(update).map((k) => [k, old[k] === undefined ? null : old[k]])),
+    after: update,
+  }));
+  await batch.commit();
+  return {auditId: auditRef.id};
+}
+
+async function officialPost(db, actor, data) {
+  if (!can(actor, "content.create") || !can(actor, "content.publish")) deny();
+  const caption = text(data.caption, 5000);
+  const imageUrl = text(data.imageUrl, 2000);
+  if (!caption && !imageUrl) invalid("Write something or add a picture.");
+  const uid = await officialUid(db);
+  const userSnap = await db.collection("users").doc(uid).get();
+  if (!userSnap.exists) refuse("The official account does not exist.");
+  const user = userSnap.data();
+  const ref = db.collection("posts").doc();
+  const media = imageUrl ? [{url: imageUrl, type: "image", fileName: "official.jpg", storagePath: text(data.imagePath, 400), order: 0, thumbnailUrl: imageUrl}] : [];
+  const auditRef = db.collection("adminAudit").doc();
+  const batch = db.batch();
+  batch.set(ref, {
+    postId: ref.id,
+    uid,
+    username: text(user.username, 60),
+    fullName: text(user.fullName, 120),
+    photoUrl: text(user.photoUrl, 2000),
+    caption,
+    thumbnailUrl: imageUrl,
+    media,
+    mediaCount: media.length,
+    isNUBuzz: false,
+    postType: imageUrl ? "image" : "text",
+    hasPoll: false,
+    poll: null,
+    taggedUsers: [],
+    taggedUserIds: [],
+    likeCount: 0,
+    commentCount: 0,
+    repostCount: 0,
+    shareCount: 0,
+    viewCount: 0,
+    createdAt: Timestamp.now(),
+    isRepost: false,
+    isHidden: false,
+    isRootHidden: false,
+    officialPostBy: actor.uid,
+  });
+  batch.set(auditRef, auditEntry(actor, {
+    action: "content.official.post",
+    targetType: "post",
+    targetId: ref.id,
+    targetName: postLabel({fullName: user.fullName, caption}),
+    after: {caption: caption.slice(0, 200), image: imageUrl ? "yes" : "no"},
+  }));
+  await batch.commit();
+  return {auditId: auditRef.id, postId: ref.id};
+}
+
+async function officialPostRemove(db, actor, data) {
+  if (!can(actor, "content.delete")) deny();
+  const postId = docId(data.postId, "a post");
+  const uid = await officialUid(db);
+  return db.runTransaction(async (tx) => {
+    const ref = db.collection("posts").doc(postId);
+    const snap = await tx.get(ref);
+    if (!snap.exists) refuse("This post no longer exists.");
+    const post = snap.data();
+    if (post.uid !== uid) deny();
+    const auditRef = db.collection("adminAudit").doc();
+    tx.set(db.collection("adminRemovedContent").doc(`post_${postId}`), {
+      type: "post",
+      collection: "posts",
+      contentId: postId,
+      ownerUid: uid,
+      data: post,
+      reportId: "",
+      reason: "Official post removed",
+      removedBy: actor.uid,
+      removedByName: actor.name,
+      removedAt: serverNow(),
+      restored: false,
+    });
+    tx.delete(ref);
+    tx.delete(db.collection("globalPins").doc(postId));
+    tx.set(auditRef, auditEntry(actor, {
+      action: "content.official.remove",
+      targetType: "post",
+      targetId: postId,
+      targetName: postLabel(post),
+      before: "published",
+      after: "removed",
+    }));
+    return {auditId: auditRef.id};
+  });
+}
+
+// ---------------------------------------------------
+// NUBI AI SETTINGS (platformConfig/nubiAi). No keys here:
+// the API key stays a server secret.
+// ---------------------------------------------------
+
+const MODEL_NAME = /^[a-z0-9][a-z0-9.-]{2,60}$/;
+const AI_FEATURES = ["tutor", "quiz", "flashcards", "import", "mindrush"];
+
+async function saveAiConfig(db, actor, data) {
+  if (!can(actor, "ai.configure")) deny();
+  const input = data.config && typeof data.config === "object" ? data.config : {};
+  const model = text(input.model, 60);
+  const fallbackModel = text(input.fallbackModel, 60);
+  if (!MODEL_NAME.test(model)) invalid("Write a valid model name.");
+  if (fallbackModel && !MODEL_NAME.test(fallbackModel)) invalid("Write a valid fallback model name.");
+  const number = (v, min, max, fallback) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  const features = {};
+  for (const f of AI_FEATURES) features[f] = !(input.features && input.features[f] === false);
+  const config = {
+    model,
+    fallbackModel,
+    perStudentDailyLimit: number(input.perStudentDailyLimit, 0, 1000, 30),
+    globalDailyLimit: number(input.globalDailyLimit, 0, 1000000, 2000),
+    maxOutputTokens: number(input.maxOutputTokens, 100, 8192, 2500),
+    features,
+  };
+  const ref = db.collection("platformConfig").doc("nubiAi");
+  const old = await ref.get();
+  const auditRef = db.collection("adminAudit").doc();
+  const batch = db.batch();
+  batch.set(ref, {...config, updatedAt: serverNow(), updatedBy: actor.uid});
+  batch.set(auditRef, auditEntry(actor, {
+    action: "config.ai.update",
+    targetType: "config",
+    targetId: "nubiAi",
+    targetName: "NUBI AI settings",
+    before: old.exists ? Object.fromEntries(Object.keys(config).map((k) => [k, old.data()[k] === undefined ? null : old.data()[k]])) : null,
+    after: config,
+  }));
+  await batch.commit();
+  return {auditId: auditRef.id};
+}
+
+for (const [name, fn] of Object.entries({
+  escalate,
+  resolveEscalation,
+  uploadImage,
+  honorarySave,
+  honoraryDelete,
+  honoraryReorder,
+  honoraryImport,
+  moderateReport,
+  restoreContent,
+  marketModerateListing,
+  verificationDecide,
+  announcementSave,
+  announcementPublish,
+  announcementEnd,
+  officialSetAccount,
+  officialUpdateProfile,
+  officialPost,
+  officialPostRemove,
+  saveAiConfig,
+})) {
+  OPERATIONS.set(name, fn);
+}
+
+// ---------------------------------------------------
+// CHANGE LOGS for edits made in the app itself (Campus Map
+// places, Egyptian Arabic decks and notes): who changed
+// what, with the old and new values.
+// ---------------------------------------------------
+
+function changeLogger(document, kind, label) {
+  return onDocumentWrittenWithAuthContext({document, region: REGION}, async (event) => {
+    const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
+    const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
+    const uid = event.authType === "system" ? "" : text(event.authId, 128);
+    if (!uid) return; // server-made changes are logged where they happen
+    const db = getFirestore();
+    const actor = (await loadActor(db, uid)) || {uid, name: "", roleTitle: "", superAdmin: false, permissions: []};
+    const id = Object.values(event.params || {}).slice(-1)[0] || "";
+    const pick = (d) => (d ? Object.fromEntries(Object.entries(d).filter(([k, v]) => !/At$/.test(k) && typeof v !== "object").slice(0, 20)) : null);
+    const action = !before ? "create" : !after ? "delete" : "update";
+    await db.collection("adminAudit").add(auditEntry(actor, {
+      action: `${kind}.${action}`,
+      targetType: kind,
+      targetId: String(id),
+      targetName: text((after || before || {})[label], 120),
+      before: pick(before),
+      after: pick(after),
+    }));
+  });
+}
+
+exports.nubifyMapChangeLog = changeLogger("campusPlaces/{placeId}", "map", "name");
+exports.nubifyDeckChangeLog = changeLogger("egyptianArabicShared/library/decks/{deckId}", "edu", "name");
+exports.nubifyNoteChangeLog = changeLogger("egyptianArabicShared/library/notes/{noteId}", "edu", "front");

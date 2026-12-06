@@ -1,0 +1,936 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../../l10n/nubify_text.dart';
+import '../../services/admin/admin_service.dart';
+import '../../utils/common/cairo_time.dart';
+import '../../widgets/admin/admin_ui.dart';
+import '../feed/comment_screen.dart';
+import '../marketplace/marketplace_admin_audit_screen.dart';
+import '../marketplace/marketplace_listing_details_screen.dart';
+import '../marketplace/marketplace_reports_admin_screen.dart';
+import 'admin_more_pages.dart' show AdminPagedList;
+import 'admin_users_pages.dart';
+
+//===================================================
+// MODERATION, MARKETPLACE, VERIFICATION QUEUE, NUBUZZ,
+// LIVE SPACES
+//
+// Actions run on the server (nubifyAdminAction), which
+// checks each permission and writes the audit record and
+// the report's review history.
+//===================================================
+
+Future<void> _act(BuildContext context, Future<Object?> Function() action, String done) async {
+  try {
+    await action();
+    if (context.mounted) adminSnack(context, done);
+  } catch (error) {
+    if (context.mounted) adminSnack(context, adminError(error));
+  }
+}
+
+Color reportStatusColor(String status) => switch (status) {
+  'dismissed' => Colors.grey,
+  'removed' => AdminColors.red,
+  'warned' => AdminColors.amber,
+  'escalated' => AdminColors.violet,
+  'reviewing' => AdminColors.sky,
+  _ => AdminColors.amber,
+};
+
+/// Last 7 Cairo days of a count, for small trend charts.
+Future<List<AdminChartPoint>> adminLastSevenDays(
+  Future<int?> Function(DateTime start, DateTime end) count,
+) async {
+  const List<String> days = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  final DateTime now = DateTime.now();
+  return Future.wait(<Future<AdminChartPoint>>[
+    for (int i = 6; i >= 0; i--)
+      count(CairoTime.startOfDay(now, daysAgo: i), CairoTime.startOfDay(now, daysAgo: i - 1)).then(
+        (int? n) => AdminChartPoint(
+          days[CairoTime.wallClock(CairoTime.startOfDay(now, daysAgo: i)).weekday - 1],
+          (n ?? 0).toDouble(),
+        ),
+      ),
+  ]);
+}
+
+class AdminTrendPanel extends StatefulWidget {
+  const AdminTrendPanel({super.key, required this.title, required this.load, this.color = AdminColors.sky});
+
+  final String title;
+  final Future<List<AdminChartPoint>> Function() load;
+  final Color color;
+
+  @override
+  State<AdminTrendPanel> createState() => _AdminTrendPanelState();
+}
+
+class _AdminTrendPanelState extends State<AdminTrendPanel> {
+  late Future<List<AdminChartPoint>> _points = widget.load();
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminPanel(
+      title: widget.title,
+      subtitle: 'Last 7 days (Cairo time)',
+      child: FutureBuilder<List<AdminChartPoint>>(
+        future: _points,
+        builder: (BuildContext context, AsyncSnapshot<List<AdminChartPoint>> snap) {
+          if (snap.hasError) {
+            return AdminMessage(
+              icon: Icons.error_outline_rounded,
+              title: adminError(snap.error!),
+              onRetry: () => setState(() {
+                _points = widget.load();
+              }),
+            );
+          }
+          if (!snap.hasData) return const SizedBox(height: 160, child: AdminSkeletonList(rows: 2, avatar: false));
+          return AdminBarChart(points: snap.data!, color: widget.color, height: 160);
+        },
+      ),
+    );
+  }
+}
+
+//===================================================
+// REPORTS AND MODERATION
+//===================================================
+
+class AdminReportsPage extends StatefulWidget {
+  const AdminReportsPage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  State<AdminReportsPage> createState() => _AdminReportsPageState();
+}
+
+class _AdminReportsPageState extends State<AdminReportsPage> {
+  static const Map<String, String> _filters = <String, String>{
+    '': 'All',
+    'pending': 'Pending',
+    'reviewing': 'Reviewing',
+    'escalated': 'Escalated',
+    'removed': 'Removed',
+    'warned': 'Warned',
+    'dismissed': 'Dismissed',
+  };
+
+  String _filter = '';
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.access.can('moderation.view')) {
+      return const AdminMessage(icon: Icons.lock_rounded, title: AdminService.notAuthorized);
+    }
+    Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('reports');
+    if (_filter.isNotEmpty) query = query.where('status', isEqualTo: _filter);
+    query = query.orderBy('createdAt', descending: true);
+    return Column(
+      children: <Widget>[
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            children: <Widget>[
+              for (final MapEntry<String, String> f in _filters.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ChoiceChip(
+                    label: Text(context.tr(f.value)),
+                    selected: _filter == f.key,
+                    onSelected: (_) => setState(() => _filter = f.key),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ActionChip(
+                  avatar: const Icon(Icons.restore_from_trash_rounded, size: 18),
+                  label: Text(context.tr('Removed content')),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => AdminRemovedContentScreen(access: widget.access)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: AdminPagedList(
+            key: ValueKey<String>(_filter),
+            query: query,
+            empty: const AdminMessage(icon: Icons.flag_outlined, title: 'No reports'),
+            itemBuilder: (BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> d) {
+              final Map<String, dynamic> r = d.data();
+              final String status = (r['status'] ?? 'pending').toString();
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: AdminColors.red.withValues(alpha: 0.15),
+                  child: const Icon(Icons.flag_rounded, color: AdminColors.red, size: 19),
+                ),
+                title: Text(
+                  '${(r['type'] ?? (r['postId'] != null ? 'post' : 'content')).toString()} · ${(r['reason'] ?? '').toString()}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  <String>[
+                    adminDate((r['createdAt'] as Timestamp?)?.toDate(), withTime: true),
+                    if ((r['details'] ?? '').toString().isNotEmpty) r['details'].toString(),
+                  ].join('\n'),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: AdminChip(context.tr(status), color: reportStatusColor(status)),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => AdminReportScreen(access: widget.access, reportId: d.id)),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class AdminReportScreen extends StatelessWidget {
+  const AdminReportScreen({super.key, required this.access, required this.reportId});
+
+  final AdminAccess access;
+  final String reportId;
+
+  Future<void> _do(BuildContext context, String action, {bool needsNote = false, String? title, String? message}) async {
+    String note = '';
+    if (needsNote || action == 'remove' || action == 'dismiss') {
+      final String? text = await adminConfirm(
+        context,
+        title: title ?? action,
+        message: message ?? '',
+        action: title ?? action,
+        needsReason: needsNote,
+        color: action == 'dismiss' ? AdminColors.sky : AdminColors.red,
+      );
+      if (text == null || !context.mounted) return;
+      note = text;
+    }
+    await _act(
+      context,
+      () => AdminService().run('moderateReport', <String, dynamic>{'reportId': reportId, 'action': action, 'note': note}),
+      'Saved and recorded in the review history.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final DocumentReference<Map<String, dynamic>> ref = FirebaseFirestore.instance.collection('reports').doc(reportId);
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('Report'))),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: ref.snapshots(),
+        builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
+          if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
+          if (!snap.hasData) return const AdminSkeletonList(rows: 4);
+          final Map<String, dynamic>? r = snap.data!.data();
+          if (r == null) return const AdminMessage(icon: Icons.flag_outlined, title: 'This report no longer exists');
+          final String type = (r['type'] ?? (r['postId'] != null ? 'post' : '')).toString();
+          final String status = (r['status'] ?? 'pending').toString();
+          final String ownerUid = (r['reportedPostOwnerId'] ?? r['reportedStoryOwnerId'] ?? r['reportedUserId'] ?? '').toString();
+          final bool open = !<String>['removed', 'dismissed'].contains(status);
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+            children: <Widget>[
+              AdminPanel(
+                title: '${context.tr(type.isEmpty ? 'Content' : type)} · ${(r['reason'] ?? '').toString()}',
+                trailing: AdminChip(context.tr(status), color: reportStatusColor(status)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if ((r['details'] ?? '').toString().isNotEmpty) Text(r['details'].toString()),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${context.tr('Reported')} ${adminDate((r['createdAt'] as Timestamp?)?.toDate(), withTime: true)}',
+                      style: TextStyle(color: AdminColors.muted(context), fontSize: 12),
+                    ),
+                    if ((r['moderatorNote'] ?? '').toString().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Text('${context.tr('Moderator note')}: ${r['moderatorNote']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ],
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      children: <Widget>[
+                        if (type == 'post' && r['postId'] != null)
+                          TextButton.icon(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(builder: (_) => CommentsScreen(postId: r['postId'].toString())),
+                            ),
+                            icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                            label: Text(context.tr('Open post')),
+                          ),
+                        if (ownerUid.isNotEmpty && access.can('users.profile'))
+                          TextButton.icon(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(builder: (_) => AdminUserProfileScreen(access: access, uid: ownerUid)),
+                            ),
+                            icon: const Icon(Icons.person_search_rounded, size: 18),
+                            label: Text(context.tr('Open account')),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              AdminPanel(
+                title: 'Actions',
+                subtitle: 'Only the actions your role allows are shown. Restrict, suspend and ban are on the account.',
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    if (status == 'pending' && access.can('moderation.review'))
+                      OutlinedButton.icon(
+                        onPressed: () => _do(context, 'review'),
+                        icon: const Icon(Icons.visibility_rounded),
+                        label: Text(context.tr('Mark as reviewing')),
+                      ),
+                    if (open && access.can('moderation.dismiss'))
+                      OutlinedButton.icon(
+                        onPressed: () => _do(context, 'dismiss', title: 'Dismiss report', message: 'Nothing is changed on the content. Add a note if you like.'),
+                        icon: const Icon(Icons.done_rounded),
+                        label: Text(context.tr('Dismiss')),
+                      ),
+                    if (open && type != 'user' && access.can('moderation.remove'))
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: AdminColors.red),
+                        onPressed: () => _do(
+                          context,
+                          'remove',
+                          needsNote: true,
+                          title: 'Remove content',
+                          message: 'It disappears for everyone and is kept in Removed content, so it can be restored. The owner is told why.',
+                        ),
+                        icon: const Icon(Icons.delete_sweep_rounded),
+                        label: Text(context.tr('Remove content')),
+                      ),
+                    if (ownerUid.isNotEmpty && access.can('moderation.warn'))
+                      OutlinedButton.icon(
+                        onPressed: () => _do(context, 'warn', needsNote: true, title: 'Warn user', message: 'They receive this message as a notification.'),
+                        icon: const Icon(Icons.report_gmailerrorred_rounded),
+                        label: Text(context.tr('Warn user')),
+                      ),
+                    if (access.can('moderation.review'))
+                      OutlinedButton.icon(
+                        onPressed: () => _do(context, 'note', needsNote: true, title: 'Add note', message: 'Kept in the review history.'),
+                        icon: const Icon(Icons.sticky_note_2_outlined),
+                        label: Text(context.tr('Add note')),
+                      ),
+                    if (open && access.can('moderation.escalate') && !access.isSuperAdmin)
+                      OutlinedButton.icon(
+                        onPressed: () => _do(context, 'escalate', needsNote: true, title: 'Escalate to Super Admin', message: 'Describe what the Super Admin should look at.'),
+                        icon: const Icon(Icons.upgrade_rounded),
+                        label: Text(context.tr('Escalate')),
+                      ),
+                    if (!open && access.can('moderation.review'))
+                      OutlinedButton.icon(
+                        onPressed: () => _do(context, 'reopen'),
+                        icon: const Icon(Icons.replay_rounded),
+                        label: Text(context.tr('Reopen')),
+                      ),
+                  ],
+                ),
+              ),
+              AdminPanel(
+                title: 'Review history',
+                child: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  // Rebuilt with the report, so new steps appear.
+                  key: ValueKey<Object?>(r['reviewedAt']),
+                  future: ref.collection('history').orderBy('at', descending: true).limit(30).get(),
+                  builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> history) {
+                    if (history.hasError) return AdminMessage(icon: Icons.lock_rounded, title: adminError(history.error!));
+                    if (!history.hasData) return const AdminSkeletonList(rows: 2, avatar: false);
+                    if (history.data!.docs.isEmpty) return const AdminMessage(icon: Icons.history_rounded, title: 'No steps yet');
+                    return Column(
+                      children: <Widget>[
+                        for (final QueryDocumentSnapshot<Map<String, dynamic>> h in history.data!.docs)
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.history_rounded, color: AdminColors.sky),
+                            title: Text('${context.tr((h.data()['action'] ?? '').toString())} · ${(h.data()['actorName'] ?? '').toString()}'),
+                            subtitle: Text(
+                              <String>[
+                                adminDate((h.data()['at'] as Timestamp?)?.toDate(), withTime: true),
+                                if ((h.data()['note'] ?? '').toString().isNotEmpty) h.data()['note'].toString(),
+                              ].join('\n'),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class AdminRemovedContentScreen extends StatelessWidget {
+  const AdminRemovedContentScreen({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('Removed content'))),
+      body: AdminPagedList(
+        query: FirebaseFirestore.instance.collection('adminRemovedContent').orderBy('removedAt', descending: true),
+        empty: const AdminMessage(icon: Icons.delete_outline_rounded, title: 'Nothing has been removed'),
+        itemBuilder: (BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> d) {
+          final Map<String, dynamic> r = d.data();
+          final Map<String, dynamic> content = (r['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+          final bool restored = r['restored'] == true;
+          return ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              '${(r['type'] ?? '').toString()} · ${(content['fullName'] ?? content['username'] ?? '').toString()}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              <String>[
+                if ((content['caption'] ?? '').toString().isNotEmpty) content['caption'].toString(),
+                '${context.tr('Reason')}: ${(r['reason'] ?? '').toString()}',
+                '${adminDate((r['removedAt'] as Timestamp?)?.toDate(), withTime: true)} · ${(r['removedByName'] ?? '').toString()}',
+              ].join('\n'),
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: restored
+                ? AdminChip(context.tr('Restored'), color: AdminColors.green)
+                : access.can('moderation.remove')
+                ? TextButton(
+                    onPressed: () => _act(
+                      context,
+                      () => AdminService().run('restoreContent', <String, dynamic>{'removedId': d.id}),
+                      'Restored.',
+                    ),
+                    child: Text(context.tr('Restore')),
+                  )
+                : null,
+          );
+        },
+      ),
+    );
+  }
+}
+
+//===================================================
+// MARKETPLACE
+//===================================================
+
+class AdminMarketplacePage extends StatelessWidget {
+  const AdminMarketplacePage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!access.can('market.view')) {
+      return const AdminMessage(icon: Icons.lock_rounded, title: AdminService.notAuthorized);
+    }
+    final FirebaseFirestore db = FirebaseFirestore.instance;
+    final CollectionReference<Map<String, dynamic>> listings = db.collection('marketplaceProducts');
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      children: <Widget>[
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            if (access.can('market.review'))
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AdminColors.sky),
+                onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const MarketplaceReportsAdminScreen())),
+                icon: const Icon(Icons.report_rounded),
+                label: Text(context.tr('Review reported listings')),
+              ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const MarketplaceAdminAuditScreen())),
+              icon: const Icon(Icons.receipt_long_rounded),
+              label: Text(context.tr('Marketplace log')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        AdminGroup(
+          title: 'Listings',
+          children: <Widget>[
+            AdminKpiCard(label: 'Total listings', icon: Icons.storefront_rounded, load: () => AdminService.count(listings)),
+            AdminKpiCard(
+              label: 'Active listings',
+              icon: Icons.check_circle_rounded,
+              color: AdminColors.green,
+              load: () => AdminService.count(listings.where('status', isEqualTo: 'available').where('publicVisible', isEqualTo: true)),
+            ),
+            AdminKpiCard(
+              label: 'Drafts (not published)',
+              icon: Icons.hourglass_top_rounded,
+              color: AdminColors.amber,
+              load: () => AdminService.count(listings.where('status', isEqualTo: 'draft')),
+            ),
+            AdminKpiCard(
+              label: 'Removed by Nubify',
+              icon: Icons.delete_sweep_rounded,
+              color: AdminColors.red,
+              load: () => AdminService.count(listings.where('adminRemoved', isEqualTo: true)),
+            ),
+            AdminKpiCard(
+              label: 'Sold',
+              icon: Icons.sell_rounded,
+              color: AdminColors.violet,
+              load: () => AdminService.count(listings.where('status', isEqualTo: 'sold')),
+            ),
+            AdminKpiCard(
+              label: 'Reported listings',
+              icon: Icons.flag_rounded,
+              color: AdminColors.red,
+              load: () => AdminService.count(db.collection('marketplaceReports')),
+            ),
+            AdminKpiCard(
+              label: 'Reports waiting',
+              icon: Icons.pending_actions_rounded,
+              color: AdminColors.amber,
+              load: () => AdminService.count(db.collection('marketplaceReports').where('status', isEqualTo: 'submitted')),
+            ),
+          ],
+        ),
+        AdminTrendPanel(
+          title: 'New listings',
+          color: AdminColors.amber,
+          load: () => adminLastSevenDays(
+            (DateTime start, DateTime end) => AdminService.count(
+              listings
+                  .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+                  .where('createdAt', isLessThan: Timestamp.fromDate(end)),
+            ),
+          ),
+        ),
+        AdminPanel(
+          title: 'Removed listings',
+          subtitle: 'Remove a listing from its own page (⋯ Remove from Marketplace). Restore it here.',
+          child: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            future: listings.where('adminRemoved', isEqualTo: true).orderBy('adminRemovedAt', descending: true).limit(30).get(),
+            builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
+              if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
+              if (!snap.hasData) return const AdminSkeletonList(rows: 2, avatar: false);
+              if (snap.data!.docs.isEmpty) return const AdminMessage(icon: Icons.storefront_outlined, title: 'No removed listings');
+              return Column(
+                children: <Widget>[
+                  for (final QueryDocumentSnapshot<Map<String, dynamic>> d in snap.data!.docs)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text((d.data()['title'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text('${context.tr('Reason')}: ${(d.data()['adminRemovedReason'] ?? '').toString()}'),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(builder: (_) => MarketplaceListingDetailsScreen(listingId: d.id)),
+                      ),
+                      trailing: access.can('market.restore')
+                          ? TextButton(
+                              onPressed: () => _act(
+                                context,
+                                () => AdminService().run('marketModerateListing', <String, dynamic>{'listingId': d.id, 'action': 'restore'}),
+                                'Restored.',
+                              ),
+                              child: Text(context.tr('Restore')),
+                            )
+                          : null,
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+//===================================================
+// VERIFICATION REQUESTS (students apply; officers decide)
+//===================================================
+
+class AdminVerificationQueue extends StatefulWidget {
+  const AdminVerificationQueue({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  State<AdminVerificationQueue> createState() => _AdminVerificationQueueState();
+}
+
+class _AdminVerificationQueueState extends State<AdminVerificationQueue> {
+  static const Map<String, String> _filters = <String, String>{
+    'pending': 'Pending',
+    'needs_info': 'Needs information',
+    'approved': 'Approved',
+    'rejected': 'Rejected',
+  };
+
+  String _filter = 'pending';
+
+  @override
+  Widget build(BuildContext context) {
+    final CollectionReference<Map<String, dynamic>> requests = FirebaseFirestore.instance.collection('verificationRequests');
+    return AdminPanel(
+      title: 'Verification requests',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              for (final MapEntry<String, String> f in _filters.entries)
+                FutureBuilder<int?>(
+                  future: AdminService.count(requests.where('status', isEqualTo: f.key)),
+                  builder: (BuildContext context, AsyncSnapshot<int?> n) => ChoiceChip(
+                    label: Text('${context.tr(f.value)}${n.data == null ? '' : ' (${n.data})'}'),
+                    selected: _filter == f.key,
+                    onSelected: (_) => setState(() => _filter = f.key),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            key: ValueKey<String>(_filter),
+            future: requests.where('status', isEqualTo: _filter).orderBy('createdAt', descending: true).limit(40).get(),
+            builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
+              if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
+              if (!snap.hasData) return const AdminSkeletonList(rows: 3);
+              if (snap.data!.docs.isEmpty) return const AdminMessage(icon: Icons.verified_outlined, title: 'No requests here');
+              return Column(
+                children: <Widget>[
+                  for (final QueryDocumentSnapshot<Map<String, dynamic>> d in snap.data!.docs)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.verified_user_rounded, color: AdminColors.sky),
+                      title: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                        future: FirebaseFirestore.instance.collection('users').doc(d.id).get(),
+                        builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> u) => Text(
+                          (u.data?.data()?['fullName'] ?? u.data?.data()?['username'] ?? '…').toString(),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      subtitle: Text(
+                        <String>[
+                          (d.data()['message'] ?? '').toString(),
+                          adminDate((d.data()['createdAt'] as Timestamp?)?.toDate(), withTime: true),
+                        ].where((String t) => t.isNotEmpty).join('\n'),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(builder: (_) => AdminVerificationRequestScreen(access: widget.access, uid: d.id)),
+                        );
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class AdminVerificationRequestScreen extends StatelessWidget {
+  const AdminVerificationRequestScreen({super.key, required this.access, required this.uid});
+
+  final AdminAccess access;
+  final String uid;
+
+  Future<void> _decide(BuildContext context, String decision, {bool needsNote = true, required String title, String message = ''}) async {
+    final String? note = await adminConfirm(
+      context,
+      title: title,
+      message: message,
+      action: title,
+      needsReason: needsNote,
+      color: decision == 'approve' ? AdminColors.green : AdminColors.red,
+    );
+    if (note == null || !context.mounted) return;
+    await _act(
+      context,
+      () => AdminService().run('verificationDecide', <String, dynamic>{'uid': uid, 'decision': decision, 'note': note}),
+      'Decision saved and recorded.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final DocumentReference<Map<String, dynamic>> ref = FirebaseFirestore.instance.collection('verificationRequests').doc(uid);
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('Verification request'))),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: ref.snapshots(),
+        builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
+          if (snap.hasError) return AdminMessage(icon: Icons.error_outline_rounded, title: adminError(snap.error!));
+          if (!snap.hasData) return const AdminSkeletonList(rows: 3);
+          final Map<String, dynamic>? r = snap.data!.data();
+          if (r == null) return const AdminMessage(icon: Icons.verified_outlined, title: 'This request no longer exists');
+          final String status = (r['status'] ?? 'pending').toString();
+          final bool open = status == 'pending' || status == 'needs_info';
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+            children: <Widget>[
+              AdminPanel(
+                title: 'Request',
+                trailing: AdminChip(context.tr(status), color: open ? AdminColors.amber : (status == 'approved' ? AdminColors.green : Colors.grey)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text((r['message'] ?? '').toString().isEmpty ? context.tr('(no message)') : r['message'].toString()),
+                    const SizedBox(height: 6),
+                    Text(adminDate((r['createdAt'] as Timestamp?)?.toDate(), withTime: true), style: TextStyle(color: AdminColors.muted(context), fontSize: 12)),
+                    if ((r['publicReason'] ?? '').toString().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Text('${context.tr('Told the student')}: ${r['publicReason']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ],
+                    if (access.can('users.profile'))
+                      TextButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(builder: (_) => AdminUserProfileScreen(access: access, uid: uid)),
+                        ),
+                        icon: const Icon(Icons.person_search_rounded, size: 18),
+                        label: Text(context.tr('Open account and Blue eligibility')),
+                      ),
+                  ],
+                ),
+              ),
+              AdminPanel(
+                title: 'Decision',
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    if (open && access.can('verification.approve'))
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: AdminColors.green),
+                        onPressed: () => _decide(context, 'approve', needsNote: false, title: 'Approve', message: 'They get the Blue badge.'),
+                        icon: const Icon(Icons.verified_rounded),
+                        label: Text(context.tr('Approve')),
+                      ),
+                    if (open && access.can('verification.reject'))
+                      OutlinedButton.icon(
+                        onPressed: () => _decide(context, 'reject', title: 'Reject', message: 'The student sees this reason.'),
+                        icon: const Icon(Icons.close_rounded),
+                        label: Text(context.tr('Reject')),
+                      ),
+                    if (open && access.can('verification.request_info'))
+                      OutlinedButton.icon(
+                        onPressed: () => _decide(context, 'request_info', title: 'Ask for more information', message: 'The student sees this message and can answer.'),
+                        icon: const Icon(Icons.help_outline_rounded),
+                        label: Text(context.tr('Ask for more')),
+                      ),
+                    if (access.can('verification.review'))
+                      OutlinedButton.icon(
+                        onPressed: () => _decide(context, 'note', title: 'Add note', message: 'Only officers see notes.'),
+                        icon: const Icon(Icons.sticky_note_2_outlined),
+                        label: Text(context.tr('Add note')),
+                      ),
+                    if (access.can('verification.review') && !access.isSuperAdmin)
+                      OutlinedButton.icon(
+                        onPressed: () => _decide(context, 'escalate', title: 'Escalate to Super Admin', message: 'Describe what looks suspicious.'),
+                        icon: const Icon(Icons.upgrade_rounded),
+                        label: Text(context.tr('Escalate')),
+                      ),
+                  ],
+                ),
+              ),
+              AdminPanel(
+                title: 'History and notes',
+                child: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  key: ValueKey<Object?>(r['updatedAt']),
+                  future: ref.collection('history').orderBy('at', descending: true).limit(30).get(),
+                  builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> history) {
+                    if (!history.hasData) return const AdminSkeletonList(rows: 2, avatar: false);
+                    if (history.data!.docs.isEmpty) return const AdminMessage(icon: Icons.history_rounded, title: 'No steps yet');
+                    return Column(
+                      children: <Widget>[
+                        for (final QueryDocumentSnapshot<Map<String, dynamic>> h in history.data!.docs)
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text('${context.tr((h.data()['decision'] ?? '').toString())} · ${(h.data()['actorName'] ?? '').toString()}'),
+                            subtitle: Text(
+                              <String>[
+                                adminDate((h.data()['at'] as Timestamp?)?.toDate(), withTime: true),
+                                if ((h.data()['note'] ?? '').toString().isNotEmpty) h.data()['note'].toString(),
+                              ].join('\n'),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+//===================================================
+// NUBUZZ
+//===================================================
+
+class AdminNubuzzPage extends StatelessWidget {
+  const AdminNubuzzPage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    final FirebaseFirestore db = FirebaseFirestore.instance;
+    final Query<Map<String, dynamic>> videos = db.collection('posts').where('isNUBuzz', isEqualTo: true);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      children: <Widget>[
+        AdminGroup(
+          title: 'NUBuzz',
+          subtitle: 'The NUBuzz feed and its order are not changed from here.',
+          children: <Widget>[
+            AdminKpiCard(label: 'Total videos', icon: Icons.play_circle_rounded, color: AdminColors.violet, load: () => AdminService.count(videos)),
+            AdminKpiCard(
+              label: 'Published videos',
+              icon: Icons.public_rounded,
+              color: AdminColors.green,
+              load: () => AdminService.count(videos.where('isHidden', isEqualTo: false)),
+            ),
+            AdminKpiCard(
+              label: 'Removed videos',
+              icon: Icons.delete_sweep_rounded,
+              color: AdminColors.red,
+              load: () => AdminService.count(db.collection('adminRemovedContent').where('data.isNUBuzz', isEqualTo: true)),
+            ),
+            AdminKpiCard(label: 'Likes on videos', icon: Icons.favorite_rounded, color: AdminColors.red, load: () => AdminService.total(videos, 'likeCount')),
+            AdminKpiCard(label: 'Comments on videos', icon: Icons.chat_bubble_outline_rounded, load: () => AdminService.total(videos, 'commentCount')),
+            AdminKpiCard(label: 'Views', icon: Icons.visibility_rounded, load: () => AdminService.total(videos, 'viewCount')),
+          ],
+        ),
+        AdminTrendPanel(
+          title: 'New videos',
+          color: AdminColors.violet,
+          load: () => adminLastSevenDays(
+            (DateTime start, DateTime end) => AdminService.count(
+              videos
+                  .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+                  .where('createdAt', isLessThan: Timestamp.fromDate(end)),
+            ),
+          ),
+        ),
+        if (access.can('moderation.view'))
+          AdminPanel(
+            title: 'Reported videos',
+            subtitle: 'Reports about NUBuzz videos arrive with the post reports.',
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AdminColors.sky),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(appBar: AppBar(title: Text(context.tr('Reports and Moderation'))), body: AdminReportsPage(access: access)),
+                  ),
+                ),
+                icon: const Icon(Icons.flag_rounded),
+                label: Text(context.tr('Open reports')),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+//===================================================
+// LIVE SPACES (NUB Huddles)
+//===================================================
+
+class AdminSpacesPage extends StatelessWidget {
+  const AdminSpacesPage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    final FirebaseFirestore db = FirebaseFirestore.instance;
+    final CollectionReference<Map<String, dynamic>> rooms = db.collection('huddles');
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      children: <Widget>[
+        const AdminPanel(
+          title: 'Live Spaces',
+          child: Text(
+            'Live Spaces needs its audio server (LiveKit) before rooms can run. Until then these numbers stay at zero. Audio and room settings are not changed from here.',
+          ),
+        ),
+        AdminGroup(
+          title: 'Rooms',
+          children: <Widget>[
+            AdminKpiCard(label: 'Total rooms', icon: Icons.graphic_eq_rounded, load: () => AdminService.count(rooms)),
+            AdminKpiCard(
+              label: 'Live now',
+              icon: Icons.sensors_rounded,
+              color: AdminColors.green,
+              load: () => AdminService.count(rooms.where('status', isEqualTo: 'live')),
+            ),
+            AdminKpiCard(
+              label: 'Participants (all time)',
+              icon: Icons.groups_rounded,
+              load: () => AdminService.count(db.collectionGroup('participants')),
+            ),
+            AdminKpiCard(
+              label: 'Reported rooms',
+              icon: Icons.flag_rounded,
+              color: AdminColors.red,
+              load: () => AdminService.count(db.collection('reports').where('type', isEqualTo: 'huddle')),
+            ),
+          ],
+        ),
+        AdminTrendPanel(
+          title: 'Rooms started',
+          color: AdminColors.green,
+          load: () => adminLastSevenDays(
+            (DateTime start, DateTime end) => AdminService.count(
+              rooms
+                  .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+                  .where('createdAt', isLessThan: Timestamp.fromDate(end)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

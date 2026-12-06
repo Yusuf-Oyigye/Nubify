@@ -6,7 +6,10 @@ import '../../services/admin/admin_catalog.dart';
 import '../../services/admin/admin_service.dart';
 import '../../widgets/admin/admin_ui.dart';
 import '../map/nub_map_screen.dart';
-import '../menu/honorary_recognition_screen.dart';
+import '../egyptian_arabic/egyptian_arabic_screen.dart';
+import 'admin_ai_page.dart';
+import 'admin_content_pages.dart';
+import 'admin_moderation_pages.dart';
 import 'admin_overview_page.dart';
 import 'admin_team_pages.dart';
 import 'admin_users_pages.dart';
@@ -370,6 +373,7 @@ class AdminVerificationPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: <Widget>[
+        if (access.can('verification.view')) AdminVerificationQueue(access: access),
         AdminGroup(
           title: 'Badges',
           subtitle: 'Gold: the Super Admin only. Green: appointed personnel. Blue: eligible members.',
@@ -505,167 +509,6 @@ class _BlueRulesEditorState extends State<_BlueRulesEditor> {
     ],
   );
 }
-
-//===================================================
-// REPORTS AND MODERATION (read-only queue for now)
-//===================================================
-
-class AdminReportsPage extends StatelessWidget {
-  const AdminReportsPage({super.key, required this.access});
-
-  final AdminAccess access;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!access.can('moderation.view')) {
-      return const AdminMessage(icon: Icons.lock_rounded, title: AdminService.notAuthorized);
-    }
-    return AdminPagedList(
-      query: FirebaseFirestore.instance.collection('reports').orderBy('createdAt', descending: true),
-      header: const <Widget>[
-        SizedBox(height: 10),
-        AdminPanel(
-          title: 'Moderation actions',
-          child: Text(
-            'Newest reports first; pull down to refresh. Dismiss, remove, warn and the other moderation actions on each report arrive with a later phase; until then, open the reported account to restrict, suspend or ban it.',
-          ),
-        ),
-      ],
-      empty: const AdminMessage(icon: Icons.flag_outlined, title: 'No reports'),
-      itemBuilder: (BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> d) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: AdminColors.red.withValues(alpha: 0.15),
-                  child: const Icon(Icons.flag_rounded, color: AdminColors.red, size: 19),
-                ),
-                title: Text(
-                  '${(d.data()['type'] ?? 'content').toString()} · ${(d.data()['reason'] ?? '').toString()}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  <String>[
-                    adminDate((d.data()['createdAt'] as Timestamp?)?.toDate(), withTime: true),
-                    if ((d.data()['details'] ?? '').toString().isNotEmpty) (d.data()['details']).toString(),
-                  ].join('\n'),
-                ),
-                trailing: AdminChip((d.data()['status'] ?? 'pending').toString(), color: AdminColors.amber),
-                onTap: (d.data()['reportedPostOwnerId'] ?? '').toString().isEmpty || !access.can('users.profile')
-                    ? null
-                    : () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => AdminUserProfileScreen(access: access, uid: (d.data()['reportedPostOwnerId']).toString()),
-                        ),
-                      ),
-              ),
-    );
-  }
-}
-
-//===================================================
-// A LIST LOADED ONE PAGE AT A TIME (no live listener on
-// large collections; pull down to refresh)
-//===================================================
-
-class AdminPagedList extends StatefulWidget {
-  const AdminPagedList({
-    super.key,
-    required this.query,
-    required this.itemBuilder,
-    this.header = const <Widget>[],
-    this.empty = const AdminMessage(icon: Icons.inbox_rounded, title: 'Nothing here yet'),
-    this.pageSize = 30,
-  });
-
-  final Query<Map<String, dynamic>> query;
-  final Widget Function(BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> doc) itemBuilder;
-  final List<Widget> header;
-  final Widget empty;
-  final int pageSize;
-
-  @override
-  State<AdminPagedList> createState() => _AdminPagedListState();
-}
-
-class _AdminPagedListState extends State<AdminPagedList> {
-  final List<QueryDocumentSnapshot<Map<String, dynamic>>> _rows = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-  bool _loading = false;
-  bool _more = true;
-  String? _error;
-  int _generation = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _reload();
-  }
-
-  // A different query needs a new list: give it a new key.
-
-  Future<void> _reload() async {
-    _generation++;
-    setState(() {
-      _rows.clear();
-      _more = true;
-      _error = null;
-      _loading = false;
-    });
-    await _loadMore();
-  }
-
-  Future<void> _loadMore() async {
-    if (_loading || !_more) return;
-    final int generation = _generation;
-    bool current() => mounted && generation == _generation;
-    setState(() => _loading = true);
-    try {
-      Query<Map<String, dynamic>> query = widget.query.limit(widget.pageSize);
-      if (_rows.isNotEmpty) query = query.startAfterDocument(_rows.last);
-      final QuerySnapshot<Map<String, dynamic>> snap = await query.get();
-      if (!current()) return;
-      setState(() {
-        _rows.addAll(snap.docs);
-        _more = snap.docs.length == widget.pageSize;
-      });
-    } catch (error) {
-      debugPrint('Admin list: $error');
-      if (current()) setState(() => _error = adminError(error));
-    } finally {
-      if (current()) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final List<Widget> children = <Widget>[
-      ...widget.header,
-      if (_error != null)
-        AdminMessage(icon: Icons.error_outline_rounded, title: _error!, onRetry: _reload)
-      else if (_rows.isEmpty && _loading)
-        const AdminSkeletonList(rows: 6)
-      else if (_rows.isEmpty)
-        widget.empty
-      else ...<Widget>[
-        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in _rows) widget.itemBuilder(context, doc),
-        if (_loading)
-          const Padding(padding: EdgeInsets.all(16), child: AdminSkeletonList(rows: 2))
-        else if (_more)
-          Center(
-            child: TextButton(onPressed: _loadMore, child: Text(context.tr('Show more'))),
-          ),
-      ],
-    ];
-    return RefreshIndicator(
-      onRefresh: _reload,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-        children: children,
-      ),
-    );
-  }
-}
-
 
 //===================================================
 // PLATFORM SETTINGS (Super Admin)
@@ -807,17 +650,17 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
     case AdminSection.settings:
       return AdminSettingsPage(access: access);
     case AdminSection.content:
-      return AdminSectionSoonPage(
-        info: info,
+      return AdminOfficialAccountPage(
         access: access,
-        kpis: <Widget>[
-          AdminKpiCard(label: 'Official posts', icon: Icons.verified_rounded, color: AdminColors.gold, load: () => AdminService.count(posts.where('uid', isEqualTo: nubifySuperAdminUid))),
-          AdminKpiCard(label: 'Official stories', icon: Icons.auto_stories_rounded, color: AdminColors.gold, load: () => AdminService.count(db.collection('stories').where('uid', isEqualTo: nubifySuperAdminUid))),
-        ],
-        panels: <Widget>[AdminPinnedPostsPanel(access: access)],
-        coming: const <String>[
-          'Create, edit, publish and unpublish official posts and stories.',
-          'Official Nubify account management.',
+        extra: <Widget>[
+          AdminPinnedPostsPanel(access: access),
+          AdminGroup(
+            title: 'Official content',
+            children: <Widget>[
+              AdminKpiCard(label: 'Official posts', icon: Icons.verified_rounded, color: AdminColors.gold, load: () => AdminService.count(posts.where('uid', isEqualTo: nubifySuperAdminUid))),
+              AdminKpiCard(label: 'Official stories', icon: Icons.auto_stories_rounded, color: AdminColors.gold, load: () => AdminService.count(db.collection('stories').where('uid', isEqualTo: nubifySuperAdminUid))),
+            ],
+          ),
         ],
       );
     case AdminSection.posts:
@@ -831,7 +674,7 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
           AdminKpiCard(label: 'Reported posts', icon: Icons.flag_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('reports').where('type', isEqualTo: 'post'))),
         ],
         panels: <Widget>[AdminPinnedPostsPanel(access: access)],
-        coming: const <String>['Remove and restore posts and comments from the dashboard.'],
+        coming: const <String>['Report-based removal and restore are in Reports and Moderation.'],
       );
     case AdminSection.stories:
       return AdminSectionSoonPage(
@@ -844,46 +687,38 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
         coming: const <String>['Remove reported stories.', 'Official stories already show first in everyone\'s story bar.'],
       );
     case AdminSection.nubuzz:
-      return AdminSectionSoonPage(
-        info: info,
-        access: access,
-        kpis: <Widget>[
-          AdminKpiCard(label: 'NUBuzz videos', icon: Icons.play_circle_rounded, color: AdminColors.violet, load: () => AdminService.count(posts.where('isNUBuzz', isEqualTo: true))),
-        ],
-        coming: const <String>['Reported videos queue with remove and restore.', 'Video creation trends.'],
-      );
+      return AdminNubuzzPage(access: access);
     case AdminSection.marketplace:
-      return AdminSectionSoonPage(
-        info: info,
-        access: access,
-        kpis: <Widget>[
-          AdminKpiCard(label: 'Listings', icon: Icons.storefront_rounded, color: AdminColors.amber, load: () => AdminService.count(db.collection('marketplaceProducts'))),
-          AdminKpiCard(label: 'Reported listings', icon: Icons.report_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('marketplaceReports'))),
-        ],
-        coming: const <String>['Review, approve, reject, remove and restore listings from here.', 'Listing trends.'],
-      );
+      return AdminMarketplacePage(access: access);
     case AdminSection.ai:
-      return AdminSectionSoonPage(
-        info: info,
-        access: access,
-        coming: const <String>[
-          'NUBI AI is not live on the server yet, so no usage exists to show.',
-          'Study sessions, questions, flashcards, files, input/output/total tokens, by student and faculty.',
-          'Model, limits and fallback settings (API keys stay on the server).',
-        ],
-      );
+      return AdminAiPage(access: access);
     case AdminSection.arabic:
       return AdminSectionSoonPage(
         info: info,
         access: access,
-        coming: const <String>['Create, edit and publish Egyptian Arabic decks with vocabulary, transliteration and audio.', 'Students only see published decks.'],
+        kpis: <Widget>[
+          AdminKpiCard(label: 'Decks', icon: Icons.layers_rounded, load: () => AdminService.count(db.collection('egyptianArabicShared').doc('library').collection('decks'))),
+          AdminKpiCard(
+            label: 'Unpublished decks',
+            icon: Icons.visibility_off_rounded,
+            color: AdminColors.amber,
+            load: () => AdminService.count(db.collection('egyptianArabicShared').doc('library').collection('decks').where('published', isEqualTo: false)),
+          ),
+          AdminKpiCard(label: 'Flashcards', icon: Icons.style_rounded, load: () => AdminService.count(db.collection('egyptianArabicShared').doc('library').collection('notes'))),
+        ],
+        actions: <Widget>[
+          FilledButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EgyptianArabicScreen())),
+            icon: const Icon(Icons.translate_rounded),
+            label: Text(context.tr('Open Egyptian Arabic')),
+          ),
+        ],
+        coming: const <String>[
+          'Decks, vocabulary, translations, transliterations and audio are managed inside Egyptian Arabic by Educational Managers and the Super Admin. Students only see and study published decks.',
+        ],
       );
     case AdminSection.spaces:
-      return AdminSectionSoonPage(
-        info: info,
-        access: access,
-        coming: const <String>['Live Spaces (Huddles) are not live on the server yet.', 'Rooms, participants and reported rooms will show here (up to seven speakers per room stays unchanged).'],
-      );
+      return AdminSpacesPage(access: access);
     case AdminSection.messaging:
       return AdminSectionSoonPage(
         info: info,
@@ -904,27 +739,116 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
             label: Text(context.tr('Open NUB Map')),
           ),
         ],
-        coming: const <String>['Campus Map Managers editing places (today only the Super Admin can).', 'Map usage analytics.'],
+        coming: const <String>['Places are added, edited and deleted inside NUB Map by Campus Map Managers and the Super Admin. Every change is in the audit log.'],
       );
     case AdminSection.honorary:
-      return AdminSectionSoonPage(
-        info: info,
-        access: access,
-        actions: <Widget>[
-          FilledButton.icon(
-            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const HonoraryRecognitionScreen())),
-            icon: const Icon(Icons.military_tech_rounded),
-            label: Text(context.tr('Open Honorary Recognition')),
-          ),
-        ],
-        coming: const <String>['Add, edit, reorder, publish and delete recipients from the dashboard.'],
-      );
+      return AdminHonoraryPage(access: access);
     case AdminSection.announcements:
-      return AdminSectionSoonPage(
-        info: info,
-        access: access,
-        coming: const <String>['Announcements with title, body, image, faculty targeting, schedule and expiry.', 'Delivery statistics.'],
-      );
+      return AdminAnnouncementsPage(access: access);
+  }
+}
+
+//===================================================
+// A LIST LOADED ONE PAGE AT A TIME (no live listener on
+// large collections; pull down to refresh)
+//===================================================
+
+class AdminPagedList extends StatefulWidget {
+  const AdminPagedList({
+    super.key,
+    required this.query,
+    required this.itemBuilder,
+    this.header = const <Widget>[],
+    this.empty = const AdminMessage(icon: Icons.inbox_rounded, title: 'Nothing here yet'),
+    this.pageSize = 30,
+  });
+
+  final Query<Map<String, dynamic>> query;
+  final Widget Function(BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> doc) itemBuilder;
+  final List<Widget> header;
+  final Widget empty;
+  final int pageSize;
+
+  @override
+  State<AdminPagedList> createState() => _AdminPagedListState();
+}
+
+class _AdminPagedListState extends State<AdminPagedList> {
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> _rows = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+  bool _loading = false;
+  bool _more = true;
+  String? _error;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  // A different query needs a new list: give it a new key.
+
+  Future<void> _reload() async {
+    _generation++;
+    setState(() {
+      _rows.clear();
+      _more = true;
+      _error = null;
+      _loading = false;
+    });
+    await _loadMore();
+  }
+
+  Future<void> _loadMore() async {
+    if (_loading || !_more) return;
+    final int generation = _generation;
+    bool current() => mounted && generation == _generation;
+    setState(() => _loading = true);
+    try {
+      Query<Map<String, dynamic>> query = widget.query.limit(widget.pageSize);
+      if (_rows.isNotEmpty) query = query.startAfterDocument(_rows.last);
+      final QuerySnapshot<Map<String, dynamic>> snap = await query.get();
+      if (!current()) return;
+      setState(() {
+        _rows.addAll(snap.docs);
+        _more = snap.docs.length == widget.pageSize;
+      });
+    } catch (error) {
+      debugPrint('Admin list: $error');
+      if (current()) setState(() => _error = adminError(error));
+    } finally {
+      if (current()) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> children = <Widget>[
+      ...widget.header,
+      if (_error != null)
+        AdminMessage(icon: Icons.error_outline_rounded, title: _error!, onRetry: _reload)
+      else if (_rows.isEmpty && _loading)
+        const AdminSkeletonList(rows: 6)
+      else if (_rows.isEmpty)
+        widget.empty
+      else ...<Widget>[
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in _rows) widget.itemBuilder(context, doc),
+        if (_loading)
+          const Padding(padding: EdgeInsets.all(16), child: AdminSkeletonList(rows: 2))
+        else if (_more)
+          Center(
+            child: TextButton(onPressed: _loadMore, child: Text(context.tr('Show more'))),
+          ),
+      ],
+    ];
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+        children: children,
+      ),
+    );
   }
 }
 

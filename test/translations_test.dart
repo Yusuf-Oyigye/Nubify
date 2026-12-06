@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nubify/l10n/nubify_text.dart';
+import 'package:nubify/l10n/translations/admin.dart';
 import 'package:nubify/l10n/translations/chat.dart';
 import 'package:nubify/l10n/translations/egyptian_arabic.dart';
 import 'package:nubify/l10n/translations/faculties.dart';
@@ -18,6 +19,7 @@ void main() {
 
   final Map<String, Map<String, Map<String, String>>> files =
       <String, Map<String, Map<String, String>>>{
+        'admin': adminTranslations,
         'chat': chatTranslations,
         'faculties': facultiesTranslations,
         'games': gamesTranslations,

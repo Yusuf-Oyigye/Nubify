@@ -147,6 +147,18 @@ class _StoryTrayState extends State<StoryTray> {
   void _loadOrder() {
     _superAdminUid = nubifyDeveloperUid;
 
+    // The official Nubify account chosen in the Admin
+    // Dashboard (the Super Admin's account until one is set).
+    FirebaseFirestore.instance.collection('platformConfig').doc('official').get().then(
+      (DocumentSnapshot<Map<String, dynamic>> doc) {
+        final String official = (doc.data()?['uid'] ?? '').toString();
+        if (official.isNotEmpty && mounted && official != _superAdminUid) {
+          setState(() => _superAdminUid = official);
+        }
+      },
+      onError: (Object error) => debugPrint('Official account: $error'),
+    );
+
     final String uid = _auth.currentUser?.uid ?? '';
     if (uid.isEmpty) return;
 

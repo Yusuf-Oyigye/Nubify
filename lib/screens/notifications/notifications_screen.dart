@@ -14,6 +14,7 @@ import '../games/game_table_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/profile/person_picture.dart';
+import 'announcement_screen.dart';
 
 //===================================================
 // NOTIFICATIONS SCREEN
@@ -235,6 +236,39 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
       return;
     }
+    //===================================================
+    // ANNOUNCEMENTS FROM NUBIFY
+    //===================================================
+
+    if (type == 'announcement') {
+      final String announcementId = (data['announcementId'] ?? '').toString().trim();
+
+      if (announcementId.isNotEmpty && mounted) {
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => AnnouncementScreen(announcementId: announcementId),
+          ),
+        );
+      }
+
+      return;
+    }
+
+    // Moderation and verification messages: the text says
+    // it all (nothing to open).
+    if (type == 'adminWarning' || type == 'adminRemoval' || type == 'verificationUpdate' || type == 'adminRole') {
+      return;
+    }
+
+    if (type.startsWith('marketplaceListing')) {
+      final String listingId = (data['marketplaceListingId'] ?? '').toString().trim();
+      if (listingId.isNotEmpty) {
+        await Navigator.pushNamed<void>(context, '/marketplace/listing', arguments: listingId);
+      }
+      return;
+    }
+
     //===================================================
     // MINDRUSH INVITE: JOIN THE BATTLE
     //===================================================
