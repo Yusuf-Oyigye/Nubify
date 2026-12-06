@@ -19,6 +19,7 @@ import 'translations/nubi.dart';
 import 'translations/nubuzz.dart';
 import 'translations/profile.dart';
 import 'translations/stories.dart';
+import 'translations/trends.dart';
 
 //===================================================
 // THE APP'S WORDS IN EVERY LANGUAGE
@@ -56,6 +57,7 @@ abstract final class NubifyText {
         egyptianArabicTranslations,
         gamesTranslations,
         adminTranslations,
+        trendsTranslations,
       ]);
 
   static Map<String, Map<String, String>> _merge(

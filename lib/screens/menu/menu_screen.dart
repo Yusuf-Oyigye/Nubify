@@ -21,6 +21,7 @@ import '../games/games_hub_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../../services/notifications/push_notifications.dart';
 import '../map/nub_map_screen.dart';
+import '../trends/nub_trend_screen.dart';
 import '../../widgets/profile/person_picture.dart';
 
 //===================================================
@@ -288,6 +289,9 @@ class _MenuScreenState extends State<MenuScreen> {
   // FEATURE CURRENTLY UNAVAILABLE
   //===================================================
 
+  // Kept for features that are not live yet (NUB Trend
+  // no longer needs it).
+  // ignore: unused_element
   void _unavailable(String title) {
     showModalBottomSheet<void>(
       context: context,
@@ -882,7 +886,7 @@ class _MenuScreenState extends State<MenuScreen> {
         'NUB Trend',
         Symbols.insights_rounded,
         NubifyPalette.coral,
-        () => _unavailable('NUB Trend'),
+        () => _push(const NubTrendScreen()),
         picture: 'assets/menu_icons/rocket_3d.png',
       ),
 

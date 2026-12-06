@@ -228,7 +228,8 @@
     {"collectionGroup":"announcements","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publishAt","order":"ASCENDING"}]},
     {"collectionGroup":"announcements","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"expiresAt","order":"ASCENDING"}]},
     {"collectionGroup":"marketplaceProducts","queryScope":"COLLECTION","fields":[{"fieldPath":"adminRemoved","order":"ASCENDING"},{"fieldPath":"adminRemovedAt","order":"DESCENDING"}]},
-    {"collectionGroup":"profileVisits","queryScope":"COLLECTION","fields":[{"fieldPath":"profileUid","order":"ASCENDING"},{"fieldPath":"day","order":"ASCENDING"}]}
+    {"collectionGroup":"profileVisits","queryScope":"COLLECTION","fields":[{"fieldPath":"profileUid","order":"ASCENDING"},{"fieldPath":"day","order":"ASCENDING"}]},
+    {"collectionGroup":"trend_post_topics","queryScope":"COLLECTION","fields":[{"fieldPath":"topicKeys","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"DESCENDING"}]}
   ],
   "fieldOverrides": [
     {

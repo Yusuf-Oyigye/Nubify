@@ -1594,3 +1594,7 @@ Object.assign(exports, require("./games"));
 //ADMINISTRATION (default confidential role restrictions)
 Object.assign(exports, require("./admin"));
 
+
+//NUB TREND (topics from posts, comments, replies and likes;
+//Top 50 ranked every 10 minutes)
+Object.assign(exports, require("./trends"));

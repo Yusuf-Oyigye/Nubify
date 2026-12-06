@@ -13,6 +13,7 @@ import 'package:nubify/l10n/translations/nubi.dart';
 import 'package:nubify/l10n/translations/nubuzz.dart';
 import 'package:nubify/l10n/translations/profile.dart';
 import 'package:nubify/l10n/translations/stories.dart';
+import 'package:nubify/l10n/translations/trends.dart';
 
 void main() {
   const List<String> languages = <String>['ar', 'fr', 'ha', 'yo', 'hi'];
@@ -32,6 +33,7 @@ void main() {
         'nubuzz': nubuzzTranslations,
         'profile': profileTranslations,
         'stories': storiesTranslations,
+        'trends': trendsTranslations,
       };
 
   final RegExp placeholder = RegExp(r'\{[a-zA-Z0-9]+\}');

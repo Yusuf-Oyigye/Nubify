@@ -2324,6 +2324,34 @@ match /calls/{callId} {
       allow write: if false;
     }
 
+    // NUB TREND: everything is calculated and written by the
+    // server (nubifyTrendPost / Comment / Reply / Like and
+    // nubifyTrendRank). Students can read the ranking and
+    // which posts belong to a topic, and change nothing:
+    // scores, ranks and counts are never written by the app.
+    match /trending_topics/{topicId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /trend_post_topics/{postId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // Server working data (who did what, decaying scores).
+    match /trend_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /trend_topic_state/{topicId} {
+      allow read, write: if false;
+    }
+
+    match /trend_state/{docId} {
+      allow read, write: if false;
+    }
+
     // Honorary Recognition: published recipients for
     // everyone; drafts for honorary.manage. Server writes.
     match /honoraryRecipients/{recipientId} {
