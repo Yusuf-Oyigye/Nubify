@@ -1873,7 +1873,103 @@ async function saveAiConfig(db, actor, data) {
   return {auditId: auditRef.id};
 }
 
+// ---------------------------------------------------
+// EXPLORE NUB (nubify_explore_places): campus photos with
+// their place name. Only the Super Admin and Campus Map
+// Managers add (map.add), rename (map.edit) or remove
+// (map.delete); students only view.
+// ---------------------------------------------------
+
+function placeName(value) {
+  const name = text(value, 60);
+  if (name.length < 2) invalid("Write the place name.");
+  return name;
+}
+
+async function exploreAdd(db, actor, data) {
+  if (!can(actor, "map.add")) deny();
+  const name = placeName(data.name);
+  const contentType = text(data.contentType, 40);
+  const ext = IMAGE_TYPES[contentType];
+  if (!ext) invalid("Choose a JPG, PNG or WEBP picture.");
+  const buffer = Buffer.from(String(data.base64 || ""), "base64");
+  if (buffer.length < 100) invalid("The picture is empty.");
+  if (buffer.length > 4 * 1024 * 1024) invalid("The picture must be smaller than 4 MB.");
+  const path = `adminMedia/explore/${Date.now()}_${crypto.randomBytes(6).toString("hex")}.${ext}`;
+  const file = getStorage().bucket().file(path);
+  await file.save(buffer, {contentType, resumable: false, metadata: {cacheControl: "public,max-age=31536000"}});
+  const photoUrl = await getDownloadURL(file);
+  const ref = db.collection("nubify_explore_places").doc();
+  const auditRef = db.collection("adminAudit").doc();
+  const batch = db.batch();
+  batch.set(ref, {name, photoUrl, storagePath: path, createdAt: serverNow(), createdBy: actor.uid});
+  batch.set(auditRef, auditEntry(actor, {
+    action: "map.explore.add",
+    targetType: "explore",
+    targetId: ref.id,
+    targetName: name,
+    after: {name},
+  }));
+  await batch.commit();
+  return {auditId: auditRef.id, id: ref.id};
+}
+
+async function exploreRename(db, actor, data) {
+  if (!can(actor, "map.edit")) deny();
+  const id = docId(data.id, "a photo");
+  const name = placeName(data.name);
+  return db.runTransaction(async (tx) => {
+    const ref = db.collection("nubify_explore_places").doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) refuse("This photo no longer exists.");
+    const before = text(snap.data().name, 60);
+    const auditRef = db.collection("adminAudit").doc();
+    tx.update(ref, {name, updatedAt: serverNow(), updatedBy: actor.uid});
+    tx.set(auditRef, auditEntry(actor, {
+      action: "map.explore.rename",
+      targetType: "explore",
+      targetId: id,
+      targetName: name,
+      before: {name: before},
+      after: {name},
+    }));
+    return {auditId: auditRef.id};
+  });
+}
+
+async function exploreRemove(db, actor, data) {
+  if (!can(actor, "map.delete")) deny();
+  const id = docId(data.id, "a photo");
+  const ref = db.collection("nubify_explore_places").doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) refuse("This photo no longer exists.");
+  const place = snap.data();
+  const auditRef = db.collection("adminAudit").doc();
+  const batch = db.batch();
+  batch.delete(ref);
+  batch.set(auditRef, auditEntry(actor, {
+    action: "map.explore.remove",
+    targetType: "explore",
+    targetId: id,
+    targetName: text(place.name, 60),
+    before: {name: text(place.name, 60)},
+  }));
+  await batch.commit();
+  const path = text(place.storagePath, 400);
+  if (path) {
+    try {
+      await getStorage().bucket().file(path).delete({ignoreNotFound: true});
+    } catch (error) {
+      logger.warn("Explore photo file not removed", {path, error: String(error)});
+    }
+  }
+  return {auditId: auditRef.id};
+}
+
 for (const [name, fn] of Object.entries({
+  exploreAdd,
+  exploreRename,
+  exploreRemove,
   escalate,
   resolveEscalation,
   uploadImage,

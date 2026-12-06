@@ -1,13 +1,14 @@
+import 'dart:convert';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../widgets/menu/nubify_honor_widgets.dart';
 import '../../l10n/nubify_text.dart';
+import '../../services/admin/admin_service.dart';
 
 //===================================================
 // BUILT-IN CAMPUS PHOTOS — EDIT ONLY THIS LIST
@@ -57,8 +58,10 @@ String _heroTag(int index, _CampusPlace place) =>
 //===================================================
 // PHOTOS STORED ONLINE
 //
-// Everyone signed in can see them. Only the Nubify
-// owner account can add or remove them.
+// Everyone signed in can see them. Only the Super Admin
+// and Campus Map Managers add a photo with its place name
+// (map.add), rename it (map.edit) or remove it
+// (map.delete). The server checks the same and logs it.
 //===================================================
 
 class _ExploreStore {
@@ -88,20 +91,11 @@ class _ExploreStore {
     }
   }
 
-  static Future<bool> canEdit() async {
-    try {
-      final User? user = FirebaseAuth.instance.currentUser;
+  static bool get canAdd => AdminService.current.value.can('map.add');
 
-      if (user == null) {
-        return false;
-      }
+  static bool get canRename => AdminService.current.value.can('map.edit');
 
-      final IdTokenResult token = await user.getIdTokenResult();
-      return token.claims?['marketplaceOwner'] == true;
-    } catch (_) {
-      return false;
-    }
-  }
+  static bool get canRemove => AdminService.current.value.can('map.delete');
 
   static Future<void> add(Uint8List bytes, String fileName, String name) async {
     final String extension = fileName.split('.').last.toLowerCase();
@@ -111,28 +105,19 @@ class _ExploreStore {
       _ => 'image/jpeg',
     };
 
-    final String path = 'nubifyPublicPages/explore/'
-        'place_${DateTime.now().millisecondsSinceEpoch}.$extension';
-    final Reference ref = FirebaseStorage.instance.ref(path);
-
-    await ref.putData(bytes, SettableMetadata(contentType: contentType));
-
-    await _places.add({
+    await AdminService().run('exploreAdd', <String, dynamic>{
       'name': name,
-      'photoUrl': await ref.getDownloadURL(),
-      'storagePath': path,
-      'createdAt': FieldValue.serverTimestamp(),
+      'contentType': contentType,
+      'base64': base64Encode(bytes),
     });
   }
 
-  static Future<void> remove(_CampusPlace place) async {
-    await _places.doc(place.id).delete();
+  static Future<void> rename(_CampusPlace place, String name) async {
+    await AdminService().run('exploreRename', <String, dynamic>{'id': place.id, 'name': name});
+  }
 
-    try {
-      await FirebaseStorage.instance.ref(place.storagePath).delete();
-    } catch (_) {
-      // The file is already gone; nothing to clean up.
-    }
+  static Future<void> remove(_CampusPlace place) async {
+    await AdminService().run('exploreRemove', <String, dynamic>{'id': place.id});
   }
 }
 
@@ -153,22 +138,27 @@ class _ExploreNubScreenState extends State<ExploreNubScreen> {
   final TextEditingController _search = TextEditingController();
 
   String _query = '';
-  bool _isOwner = false;
   bool _busy = false;
+
+  // Admins (Super Admin, Campus Map Managers) see the
+  // add, rename and remove tools; everyone else only views.
+  bool get _canAdd => _ExploreStore.canAdd;
+
+  bool get _canManage => _ExploreStore.canRename || _ExploreStore.canRemove;
+
+  void _accessChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
-
-    _ExploreStore.canEdit().then((bool owner) {
-      if (owner && mounted) {
-        setState(() => _isOwner = true);
-      }
-    });
+    AdminService.current.addListener(_accessChanged);
   }
 
   @override
   void dispose() {
+    AdminService.current.removeListener(_accessChanged);
     _search.dispose();
     super.dispose();
   }
@@ -222,6 +212,66 @@ class _ExploreNubScreenState extends State<ExploreNubScreen> {
     );
   }
 
+  // Long-press on an uploaded photo (admins): rename or
+  // remove.
+  Future<void> _managePlace(_CampusPlace place) async {
+    final String? choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_ExploreStore.canRename)
+              ListTile(
+                leading: const Icon(Icons.edit_location_alt_rounded),
+                title: Text(context.tr('Rename place')),
+                onTap: () => Navigator.pop(sheetContext, 'rename'),
+              ),
+            if (_ExploreStore.canRemove)
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                title: Text(context.tr('Remove this photo?')),
+                onTap: () => Navigator.pop(sheetContext, 'remove'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'remove') {
+      await _removePlace(place);
+      return;
+    }
+    final TextEditingController name = TextEditingController(text: place.name);
+    final String? newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.tr('Rename place')),
+        content: TextField(
+          controller: name,
+          autofocus: true,
+          maxLength: 60,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(labelText: context.tr('Place name')),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(context.tr('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, name.text.trim()),
+            child: Text(context.tr('Save')),
+          ),
+        ],
+      ),
+    );
+    name.dispose();
+    if (newName == null || newName.isEmpty || newName == place.name) return;
+    await _run(() => _ExploreStore.rename(place, newName), NubifyText.tr('Place renamed'));
+  }
+
   Future<void> _removePlace(_CampusPlace place) async {
     final bool? remove = await showDialog<bool>(
       context: context,
@@ -255,12 +305,8 @@ class _ExploreNubScreenState extends State<ExploreNubScreen> {
 
     try {
       await task();
-    } on FirebaseException catch (error) {
-      message = error.code == 'permission-denied' ||
-          error.code == 'unauthorized'
-          ? NubifyText.tr('Adding photos is not switched on yet. '
-          'Publish the new Firebase rules first.')
-          : NubifyText.tr('Something went wrong. Please try again.');
+    } on AdminFailure catch (error) {
+      message = NubifyText.tr(error.message);
     } catch (_) {
       message = NubifyText.tr('Something went wrong. Please try again.');
     }
@@ -298,7 +344,7 @@ class _ExploreNubScreenState extends State<ExploreNubScreen> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: NubifyHonorColors.page(context),
-        floatingActionButton: _isOwner
+        floatingActionButton: _canAdd
             ? FloatingActionButton.extended(
           onPressed: _busy ? null : _addPlace,
           backgroundColor: NubifyHonorColors.gold,
@@ -398,8 +444,8 @@ class _ExploreNubScreenState extends State<ExploreNubScreen> {
       heroTag: _heroTag(index, place),
       featured: featured,
       onTap: () => _openViewer(places, index),
-      onLongPress: _isOwner && place.id.isNotEmpty
-          ? () => _removePlace(place)
+      onLongPress: _canManage && place.id.isNotEmpty
+          ? () => _managePlace(place)
           : null,
     );
   }
@@ -557,7 +603,7 @@ class _ExploreNubScreenState extends State<ExploreNubScreen> {
 
   Widget _buildEmpty({required bool nothingYet}) {
     final String message = nothingYet
-        ? (_isOwner
+        ? (_canAdd
         ? context.tr('Tap Add photo to share the first one.')
         : context.tr('Photos of our campus will appear here soon.'))
         : context.tr('Try another name.');

@@ -2664,8 +2664,9 @@ match /calls/{callId} {
 
           allow read: if isSignedIn();
 
-          allow create, update, delete: if isSignedIn() &&
-              request.auth.token.get('marketplaceOwner', false) == true;
+          // Added, renamed and removed only through the server
+          // (nubifyAdminAction: map.add / map.edit / map.delete).
+          allow create, update, delete: if false;
         }
     //===================================================
     // NUB HUDDLES

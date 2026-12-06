@@ -93,6 +93,8 @@ adminTranslations = <String, Map<String, String>>{
     'Remove from Marketplace?': 'إزالة من السوق؟',
     'Restore this listing?': 'استعادة هذا الإعلان؟',
     'Listing removed from Marketplace.': 'تمت إزالة الإعلان من السوق.',
+    'Rename place': 'إعادة تسمية المكان',
+    'Place renamed': 'تمت إعادة تسمية المكان',
     'Listing restored.': 'تمت استعادة الإعلان.',
   },
   'fr': <String, String>{
@@ -183,6 +185,8 @@ adminTranslations = <String, Map<String, String>>{
     'Remove from Marketplace?': 'Retirer du Marketplace ?',
     'Restore this listing?': 'Restaurer cette annonce ?',
     'Listing removed from Marketplace.': 'Annonce retirée du Marketplace.',
+    'Rename place': 'Renommer le lieu',
+    'Place renamed': 'Lieu renommé',
     'Listing restored.': 'Annonce restaurée.',
   },
   'ha': <String, String>{
@@ -273,6 +277,8 @@ adminTranslations = <String, Map<String, String>>{
     'Remove from Marketplace?': 'A cire daga Kasuwa?',
     'Restore this listing?': 'A maido da wannan talla?',
     'Listing removed from Marketplace.': 'An cire tallan daga Kasuwa.',
+    'Rename place': 'Canza sunan wuri',
+    'Place renamed': 'An canza sunan wurin',
     'Listing restored.': 'An maido da tallan.',
   },
   'yo': <String, String>{
@@ -363,6 +369,8 @@ adminTranslations = <String, Map<String, String>>{
     'Remove from Marketplace?': 'Ṣé kí a yọ ọ́ kúrò ní Ọjà?',
     'Restore this listing?': 'Ṣé kí a dá ìpolówó yìí padà?',
     'Listing removed from Marketplace.': 'A ti yọ ìpolówó náà kúrò ní Ọjà.',
+    'Rename place': 'Yí orúkọ ibi padà',
+    'Place renamed': 'A ti yí orúkọ ibi náà padà',
     'Listing restored.': 'A ti dá ìpolówó náà padà.',
   },
   'hi': <String, String>{
@@ -453,6 +461,8 @@ adminTranslations = <String, Map<String, String>>{
     'Remove from Marketplace?': 'मार्केटप्लेस से हटाएँ?',
     'Restore this listing?': 'यह लिस्टिंग बहाल करें?',
     'Listing removed from Marketplace.': 'लिस्टिंग मार्केटप्लेस से हटा दी गई।',
+    'Rename place': 'स्थान का नाम बदलें',
+    'Place renamed': 'स्थान का नाम बदल दिया गया',
     'Listing restored.': 'लिस्टिंग बहाल हो गई।',
   },
 };
