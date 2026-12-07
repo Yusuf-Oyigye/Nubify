@@ -386,12 +386,21 @@ class AdminVerificationPage extends StatelessWidget {
           title: 'Badges',
           subtitle: 'Gold: the Super Admin only. Green: appointed personnel. Blue: eligible members.',
           children: <Widget>[
-            AdminKpiCard(label: 'Gold', icon: Icons.workspace_premium_rounded, color: AdminColors.gold, load: () async => 1),
+            AdminKpiCard(
+              label: 'Gold',
+              icon: Icons.workspace_premium_rounded,
+              color: AdminColors.gold,
+              load: () async => 1,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => AdminUserProfileScreen(access: access, uid: nubifySuperAdminUid)),
+              ),
+            ),
             AdminKpiCard(
               label: 'Green',
               icon: Icons.verified_rounded,
               color: AdminColors.green,
-              load: () => AdminService.count(users.where('verifiedBadge', isEqualTo: 'green')),
+              load: () => AdminService.count(users.where('verifiedBadge', isEqualTo: 'green')), records: users.where('verifiedBadge', isEqualTo: 'green'),
             ),
             AdminKpiCard(
               label: 'Blue',
@@ -609,7 +618,7 @@ class AdminSectionSoonPage extends StatelessWidget {
         ],
         if (coming.isNotEmpty)
           AdminPanel(
-            title: 'Coming in the next phase',
+            title: 'About this section',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -619,7 +628,7 @@ class AdminSectionSoonPage extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const Padding(padding: EdgeInsets.only(top: 3, right: 8), child: Icon(Icons.schedule_rounded, size: 15, color: AdminColors.amber)),
+                        const Padding(padding: EdgeInsets.only(top: 3, right: 8), child: Icon(Icons.info_outline_rounded, size: 15, color: AdminColors.sky)),
                         Expanded(child: Text(context.tr(c))),
                       ],
                     ),
@@ -665,8 +674,8 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
           AdminGroup(
             title: 'Official content',
             children: <Widget>[
-              AdminKpiCard(label: 'Official posts', icon: Icons.verified_rounded, color: AdminColors.gold, load: () => AdminService.count(posts.where('uid', isEqualTo: nubifySuperAdminUid))),
-              AdminKpiCard(label: 'Official stories', icon: Icons.auto_stories_rounded, color: AdminColors.gold, load: () => AdminService.count(db.collection('stories').where('uid', isEqualTo: nubifySuperAdminUid))),
+              AdminKpiCard(label: 'Official posts', icon: Icons.verified_rounded, color: AdminColors.gold, load: () => AdminService.count(posts.where('uid', isEqualTo: nubifySuperAdminUid)), records: posts.where('uid', isEqualTo: nubifySuperAdminUid),),
+              AdminKpiCard(label: 'Official stories', icon: Icons.auto_stories_rounded, color: AdminColors.gold, load: () => AdminService.count(db.collection('stories').where('uid', isEqualTo: nubifySuperAdminUid)), records: db.collection('stories').where('uid', isEqualTo: nubifySuperAdminUid),),
             ],
           ),
         ],
@@ -676,23 +685,57 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
         info: info,
         access: access,
         kpis: <Widget>[
-          AdminKpiCard(label: 'Total posts', icon: Icons.article_rounded, load: () => AdminService.count(posts)),
-          AdminKpiCard(label: 'Posts today', icon: Icons.post_add_rounded, load: () => AdminService.count(posts.where('createdAt', isGreaterThanOrEqualTo: today))),
-          AdminKpiCard(label: 'Total comments', icon: Icons.chat_bubble_outline_rounded, load: () => AdminService.count(db.collectionGroup('comments'))),
-          AdminKpiCard(label: 'Reported posts', icon: Icons.flag_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('reports').where('type', isEqualTo: 'post'))),
+          AdminKpiCard(label: 'Total posts', icon: Icons.article_rounded, load: () => AdminService.count(posts), records: posts,),
+          AdminKpiCard(label: 'Posts today', icon: Icons.post_add_rounded, load: () => AdminService.count(posts.where('createdAt', isGreaterThanOrEqualTo: today)), records: posts.where('createdAt', isGreaterThanOrEqualTo: today),),
+          AdminKpiCard(label: 'Total comments', icon: Icons.chat_bubble_outline_rounded, load: () => AdminService.count(db.collectionGroup('comments')), records: db.collectionGroup('comments'),),
+          AdminKpiCard(label: 'Reported posts', icon: Icons.flag_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('reports').where('type', isEqualTo: 'post')), records: db.collection('reports').where('type', isEqualTo: 'post'),),
+          AdminKpiCard(label: 'Total replies', icon: Icons.reply_rounded, load: () => AdminService.count(db.collectionGroup('replies')), records: db.collectionGroup('replies')),
+          AdminKpiCard(label: 'Reposts and quotes', icon: Icons.repeat_rounded, color: AdminColors.green, load: () => AdminService.count(posts.where('isRepost', isEqualTo: true)), records: posts.where('isRepost', isEqualTo: true)),
+          AdminKpiCard(label: 'NUBuzz videos', icon: Icons.play_circle_rounded, color: AdminColors.violet, load: () => AdminService.count(posts.where('isNUBuzz', isEqualTo: true)), records: posts.where('isNUBuzz', isEqualTo: true)),
+          AdminKpiCard(label: 'Hidden by their owners', icon: Icons.visibility_off_rounded, color: Colors.grey, load: () => AdminService.count(posts.where('isHidden', isEqualTo: true)), records: posts.where('isHidden', isEqualTo: true)),
+          AdminKpiCard(label: 'Removed by moderators', icon: Icons.delete_sweep_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('adminRemovedContent').where('type', isEqualTo: 'post')), records: db.collection('adminRemovedContent').where('type', isEqualTo: 'post')),
         ],
-        panels: <Widget>[AdminPinnedPostsPanel(access: access)],
-        coming: const <String>['Report-based removal and restore are in Reports and Moderation.'],
+        panels: <Widget>[
+          AdminPinnedPostsPanel(access: access),
+          AdminTrendPanel(
+            title: 'Posts created',
+            color: AdminColors.violet,
+            load: (int days) => adminLastDays(
+              days,
+              (DateTime start, DateTime end) => AdminService.count(
+                posts.where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start)).where('createdAt', isLessThan: Timestamp.fromDate(end)),
+              ),
+            ),
+          ),
+        ],
       );
     case AdminSection.stories:
       return AdminSectionSoonPage(
         info: info,
         access: access,
         kpis: <Widget>[
-          AdminKpiCard(label: 'Stories (all time)', icon: Icons.auto_stories_rounded, load: () => AdminService.count(db.collection('stories'))),
-          AdminKpiCard(label: 'Active stories', icon: Icons.bolt_rounded, color: AdminColors.amber, load: () => AdminService.count(db.collection('stories').where('expiresAt', isGreaterThan: Timestamp.fromDate(now)))),
+          AdminKpiCard(label: 'Stories (all time)', icon: Icons.auto_stories_rounded, load: () => AdminService.count(db.collection('stories')), records: db.collection('stories'),),
+          AdminKpiCard(label: 'Active stories', icon: Icons.bolt_rounded, color: AdminColors.amber, load: () => AdminService.count(db.collection('stories').where('expiresAt', isGreaterThan: Timestamp.fromDate(now))), records: db.collection('stories').where('expiresAt', isGreaterThan: Timestamp.fromDate(now)),),
+          AdminKpiCard(label: 'Reported stories', icon: Icons.flag_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('reports').where('type', isEqualTo: 'story')), records: db.collection('reports').where('type', isEqualTo: 'story')),
+          AdminKpiCard(label: 'Official stories', icon: Icons.verified_rounded, color: AdminColors.gold, load: () => AdminService.count(db.collection('stories').where('uid', isEqualTo: nubifySuperAdminUid)), records: db.collection('stories').where('uid', isEqualTo: nubifySuperAdminUid)),
+          AdminKpiCard(label: 'Removed by moderators', icon: Icons.delete_sweep_rounded, color: AdminColors.red, load: () => AdminService.count(db.collection('adminRemovedContent').where('type', isEqualTo: 'story')), records: db.collection('adminRemovedContent').where('type', isEqualTo: 'story')),
         ],
-        coming: const <String>['Remove reported stories.', 'Official stories already show first in everyone\'s story bar.'],
+        panels: <Widget>[
+          AdminTrendPanel(
+            title: 'Stories posted',
+            color: AdminColors.amber,
+            load: (int days) => adminLastDays(
+              days,
+              (DateTime start, DateTime end) => AdminService.count(
+                db.collection('stories').where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start)).where('createdAt', isLessThan: Timestamp.fromDate(end)),
+              ),
+            ),
+          ),
+        ],
+        coming: const <String>[
+          'Official stories show first in everyone\'s story bar, right after their own.',
+          'Reported stories open in Reports and Moderation, where they can be removed and restored.',
+        ],
       );
     case AdminSection.nubuzz:
       return AdminNubuzzPage(access: access);
@@ -705,14 +748,14 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
         info: info,
         access: access,
         kpis: <Widget>[
-          AdminKpiCard(label: 'Decks', icon: Icons.layers_rounded, load: () => AdminService.count(db.collection('egyptianArabicShared').doc('library').collection('decks'))),
+          AdminKpiCard(label: 'Decks', icon: Icons.layers_rounded, load: () => AdminService.count(db.collection('egyptianArabicShared').doc('library').collection('decks')), records: db.collection('egyptianArabicShared').doc('library').collection('decks'),),
           AdminKpiCard(
             label: 'Unpublished decks',
             icon: Icons.visibility_off_rounded,
             color: AdminColors.amber,
-            load: () => AdminService.count(db.collection('egyptianArabicShared').doc('library').collection('decks').where('published', isEqualTo: false)),
+            load: () => AdminService.count(db.collection('egyptianArabicShared').doc('library').collection('decks').where('published', isEqualTo: false)), records: db.collection('egyptianArabicShared').doc('library').collection('decks').where('published', isEqualTo: false),
           ),
-          AdminKpiCard(label: 'Flashcards', icon: Icons.style_rounded, load: () => AdminService.count(db.collection('egyptianArabicShared').doc('library').collection('notes'))),
+          AdminKpiCard(label: 'Flashcards', icon: Icons.style_rounded, load: () => AdminService.count(db.collection('egyptianArabicShared').doc('library').collection('notes')), records: db.collection('egyptianArabicShared').doc('library').collection('notes'),),
         ],
         actions: <Widget>[
           FilledButton.icon(
@@ -728,17 +771,13 @@ Widget adminSectionPage(BuildContext context, AdminSection section, AdminAccess 
     case AdminSection.spaces:
       return AdminSpacesPage(access: access);
     case AdminSection.messaging:
-      return AdminSectionSoonPage(
-        info: info,
-        access: access,
-        coming: const <String>['Messaging activity counts only. Message contents stay private.'],
-      );
+      return AdminMessagingPage(access: access);
     case AdminSection.map:
       return AdminSectionSoonPage(
         info: info,
         access: access,
         kpis: <Widget>[
-          AdminKpiCard(label: 'Campus Map places', icon: Icons.place_rounded, color: AdminColors.green, load: () => AdminService.count(db.collection('campusPlaces'))),
+          AdminKpiCard(label: 'Campus Map places', icon: Icons.place_rounded, color: AdminColors.green, load: () => AdminService.count(db.collection('campusPlaces')), records: db.collection('campusPlaces'),),
         ],
         actions: <Widget>[
           FilledButton.icon(

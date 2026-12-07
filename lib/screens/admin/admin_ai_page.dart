@@ -6,7 +6,7 @@ import '../../services/admin/admin_service.dart';
 import '../../utils/common/cairo_time.dart';
 import '../../utils/faculties/faculty_catalog.dart';
 import '../../widgets/admin/admin_ui.dart';
-import 'admin_moderation_pages.dart' show AdminTrendPanel;
+import 'admin_moderation_pages.dart' show AdminTrendPanel, adminLastDays;
 
 //===================================================
 // NUBI AI: usage analytics and settings
@@ -42,48 +42,40 @@ class AdminAiPage extends StatelessWidget {
           AdminGroup(
             title: 'Usage',
             children: <Widget>[
-              AdminKpiCard(label: 'AI requests (all)', icon: Icons.auto_awesome_rounded, color: AdminColors.violet, load: () => AdminService.count(usage)),
-              AdminKpiCard(label: 'Study sessions (tutor)', icon: Icons.school_rounded, load: () => feature('tutor')),
-              AdminKpiCard(label: 'Question sets generated', icon: Icons.quiz_rounded, load: () => feature('quiz')),
-              AdminKpiCard(label: 'Flashcard sets generated', icon: Icons.style_rounded, load: () => feature('flashcards')),
-              AdminKpiCard(label: 'Files processed', icon: Icons.upload_file_rounded, load: () => feature('import')),
-              AdminKpiCard(label: 'MindRush games', icon: Icons.bolt_rounded, load: () => feature('mindrush')),
+              AdminKpiCard(label: 'AI requests (all)', icon: Icons.auto_awesome_rounded, color: AdminColors.violet, load: () => AdminService.count(usage), records: usage,),
+              AdminKpiCard(label: 'Study sessions (tutor)', icon: Icons.school_rounded, load: () => feature('tutor'), records: usage.where('feature', isEqualTo: 'tutor')),
+              AdminKpiCard(label: 'Question sets generated', icon: Icons.quiz_rounded, load: () => feature('quiz'), records: usage.where('feature', isEqualTo: 'quiz')),
+              AdminKpiCard(label: 'Flashcard sets generated', icon: Icons.style_rounded, load: () => feature('flashcards'), records: usage.where('feature', isEqualTo: 'flashcards')),
+              AdminKpiCard(label: 'Files processed', icon: Icons.upload_file_rounded, load: () => feature('import'), records: usage.where('feature', isEqualTo: 'import')),
+              AdminKpiCard(label: 'MindRush games', icon: Icons.bolt_rounded, load: () => feature('mindrush'), records: usage.where('feature', isEqualTo: 'mindrush')),
             ],
           ),
           AdminGroup(
             title: 'Tokens',
             children: <Widget>[
-              AdminKpiCard(label: 'Input tokens', icon: Icons.input_rounded, load: () => AdminService.total(usage, 'inputTokens')),
-              AdminKpiCard(label: 'Output tokens', icon: Icons.output_rounded, load: () => AdminService.total(usage, 'outputTokens')),
-              AdminKpiCard(label: 'Total tokens', icon: Icons.data_usage_rounded, color: AdminColors.violet, load: () => AdminService.total(usage, 'totalTokens')),
+              AdminKpiCard(label: 'Input tokens', icon: Icons.input_rounded, load: () => AdminService.total(usage, 'inputTokens'), records: usage,),
+              AdminKpiCard(label: 'Output tokens', icon: Icons.output_rounded, load: () => AdminService.total(usage, 'outputTokens'), records: usage,),
+              AdminKpiCard(label: 'Total tokens', icon: Icons.data_usage_rounded, color: AdminColors.violet, load: () => AdminService.total(usage, 'totalTokens'), records: usage,),
               AdminKpiCard(
                 label: 'Tokens today',
                 icon: Icons.today_rounded,
-                load: () => AdminService.total(usage.where('day', isEqualTo: CairoTime.dayKey(DateTime.now())), 'totalTokens'),
+                load: () => AdminService.total(usage.where('day', isEqualTo: CairoTime.dayKey(DateTime.now())), 'totalTokens'), records: usage.where('day', isEqualTo: CairoTime.dayKey(DateTime.now())),
               ),
             ],
           ),
           AdminTrendPanel(
             title: 'AI requests',
             color: AdminColors.violet,
-            load: () async {
-              const List<String> days = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-              final DateTime now = DateTime.now();
-              return Future.wait(<Future<AdminChartPoint>>[
-                for (int i = 6; i >= 0; i--)
-                  AdminService.count(usage.where('day', isEqualTo: CairoTime.dayKey(CairoTime.startOfDay(now, daysAgo: i)))).then(
-                    (int? n) => AdminChartPoint(
-                      days[CairoTime.wallClock(CairoTime.startOfDay(now, daysAgo: i)).weekday - 1],
-                      (n ?? 0).toDouble(),
-                    ),
-                  ),
-              ]);
-            },
+            load: (int days) => adminLastDays(
+              days,
+              (DateTime start, DateTime end) => AdminService.count(usage.where('day', isEqualTo: CairoTime.dayKey(start))),
+            ),
           ),
           AdminTrendPanel(
             title: 'Requests by faculty',
             color: AdminColors.amber,
-            load: () async {
+            ranged: false,
+            load: (int _) async {
               final List<AdminChartPoint> points = await Future.wait(<Future<AdminChartPoint>>[
                 for (final NubifyFaculty f in NubifyFacultyCatalog.all)
                   AdminService.count(usage.where('faculty', isEqualTo: f.name)).then(
@@ -121,13 +113,14 @@ class _StudentUsageState extends State<_StudentUsage> {
   }
 
   Future<void> _find() async {
-    final String q = _username.text.trim().toLowerCase().replaceAll('@', '');
+    final String q = _username.text.trim();
     if (q.isEmpty) return;
-    final QuerySnapshot<Map<String, dynamic>> found =
-        await FirebaseFirestore.instance.collection('users').where('username', isEqualTo: q).limit(1).get();
+    // By username or full name (the closest match).
+    final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs = await AdminService.searchUsers(q, limit: 5);
     if (!mounted) return;
+    final ({List<QueryDocumentSnapshot<Map<String, dynamic>>> docs}) found = (docs: docs);
     if (found.docs.isEmpty) {
-      adminSnack(context, 'No account with that username.');
+      adminSnack(context, 'No account with that name or username.');
       return;
     }
     final Query<Map<String, dynamic>> mine =
@@ -154,7 +147,7 @@ class _StudentUsageState extends State<_StudentUsage> {
             controller: _username,
             onSubmitted: (_) => _find(),
             decoration: InputDecoration(
-              hintText: context.tr('Search by @username'),
+              hintText: context.tr('Search by name or @username'),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _find),
               border: const OutlineInputBorder(),

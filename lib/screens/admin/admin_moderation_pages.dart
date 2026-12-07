@@ -10,6 +10,7 @@ import '../marketplace/marketplace_admin_audit_screen.dart';
 import '../marketplace/marketplace_listing_details_screen.dart';
 import '../marketplace/marketplace_reports_admin_screen.dart';
 import 'admin_more_pages.dart' show AdminPagedList;
+import 'admin_records_page.dart';
 import 'admin_users_pages.dart';
 
 //===================================================
@@ -39,42 +40,61 @@ Color reportStatusColor(String status) => switch (status) {
   _ => AdminColors.amber,
 };
 
-/// Last 7 Cairo days of a count, for small trend charts.
-Future<List<AdminChartPoint>> adminLastSevenDays(
+/// The last [days] Cairo days of a count, for trend charts
+/// (weekday names for a week, day/month for longer).
+Future<List<AdminChartPoint>> adminLastDays(
+  int days,
   Future<int?> Function(DateTime start, DateTime end) count,
 ) async {
-  const List<String> days = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const List<String> names = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   final DateTime now = DateTime.now();
   return Future.wait(<Future<AdminChartPoint>>[
-    for (int i = 6; i >= 0; i--)
-      count(CairoTime.startOfDay(now, daysAgo: i), CairoTime.startOfDay(now, daysAgo: i - 1)).then(
-        (int? n) => AdminChartPoint(
-          days[CairoTime.wallClock(CairoTime.startOfDay(now, daysAgo: i)).weekday - 1],
-          (n ?? 0).toDouble(),
-        ),
-      ),
+    for (int i = days - 1; i >= 0; i--)
+      count(CairoTime.startOfDay(now, daysAgo: i), CairoTime.startOfDay(now, daysAgo: i - 1)).then((int? n) {
+        final DateTime wall = CairoTime.wallClock(CairoTime.startOfDay(now, daysAgo: i));
+        return AdminChartPoint(days <= 7 ? names[wall.weekday - 1] : '${wall.day}/${wall.month}', (n ?? 0).toDouble());
+      }),
   ]);
 }
 
 class AdminTrendPanel extends StatefulWidget {
-  const AdminTrendPanel({super.key, required this.title, required this.load, this.color = AdminColors.sky});
+  const AdminTrendPanel({super.key, required this.title, required this.load, this.color = AdminColors.sky, this.ranged = true});
 
   final String title;
-  final Future<List<AdminChartPoint>> Function() load;
+
+  /// Points for the last N days (the panel shows 7; tapping
+  /// opens 7, 30 or 90 days in full).
+  final Future<List<AdminChartPoint>> Function(int days) load;
   final Color color;
+
+  /// False when the chart is not about days (e.g. faculties).
+  final bool ranged;
 
   @override
   State<AdminTrendPanel> createState() => _AdminTrendPanelState();
 }
 
 class _AdminTrendPanelState extends State<AdminTrendPanel> {
-  late Future<List<AdminChartPoint>> _points = widget.load();
+  late Future<List<AdminChartPoint>> _points = widget.load(7);
 
   @override
   Widget build(BuildContext context) {
     return AdminPanel(
       title: widget.title,
-      subtitle: 'Last 7 days (Cairo time)',
+      subtitle: widget.ranged ? 'Last 7 days (Cairo time) · tap to open' : 'Tap to open',
+      onTap: () => openAdminChart(
+        context,
+        title: widget.title,
+        color: widget.color,
+        load: widget.load,
+        ranges: widget.ranged
+            ? const <AdminChartRange>[
+                AdminChartRange('7 days', 7),
+                AdminChartRange('30 days', 30),
+                AdminChartRange('90 days', 90),
+              ]
+            : const <AdminChartRange>[],
+      ),
       child: FutureBuilder<List<AdminChartPoint>>(
         future: _points,
         builder: (BuildContext context, AsyncSnapshot<List<AdminChartPoint>> snap) {
@@ -83,7 +103,7 @@ class _AdminTrendPanelState extends State<AdminTrendPanel> {
               icon: Icons.error_outline_rounded,
               title: adminError(snap.error!),
               onRetry: () => setState(() {
-                _points = widget.load();
+                _points = widget.load(7);
               }),
             );
           }
@@ -477,49 +497,49 @@ class AdminMarketplacePage extends StatelessWidget {
         AdminGroup(
           title: 'Listings',
           children: <Widget>[
-            AdminKpiCard(label: 'Total listings', icon: Icons.storefront_rounded, load: () => AdminService.count(listings)),
+            AdminKpiCard(label: 'Total listings', icon: Icons.storefront_rounded, load: () => AdminService.count(listings), records: listings,),
             AdminKpiCard(
               label: 'Active listings',
               icon: Icons.check_circle_rounded,
               color: AdminColors.green,
-              load: () => AdminService.count(listings.where('status', isEqualTo: 'available').where('publicVisible', isEqualTo: true)),
+              load: () => AdminService.count(listings.where('status', isEqualTo: 'available').where('publicVisible', isEqualTo: true)), records: listings.where('status', isEqualTo: 'available').where('publicVisible', isEqualTo: true),
             ),
             AdminKpiCard(
               label: 'Drafts (not published)',
               icon: Icons.hourglass_top_rounded,
               color: AdminColors.amber,
-              load: () => AdminService.count(listings.where('status', isEqualTo: 'draft')),
+              load: () => AdminService.count(listings.where('status', isEqualTo: 'draft')), records: listings.where('status', isEqualTo: 'draft'),
             ),
             AdminKpiCard(
               label: 'Removed by Nubify',
               icon: Icons.delete_sweep_rounded,
               color: AdminColors.red,
-              load: () => AdminService.count(listings.where('adminRemoved', isEqualTo: true)),
+              load: () => AdminService.count(listings.where('adminRemoved', isEqualTo: true)), records: listings.where('adminRemoved', isEqualTo: true),
             ),
             AdminKpiCard(
               label: 'Sold',
               icon: Icons.sell_rounded,
               color: AdminColors.violet,
-              load: () => AdminService.count(listings.where('status', isEqualTo: 'sold')),
+              load: () => AdminService.count(listings.where('status', isEqualTo: 'sold')), records: listings.where('status', isEqualTo: 'sold'),
             ),
             AdminKpiCard(
               label: 'Reported listings',
               icon: Icons.flag_rounded,
               color: AdminColors.red,
-              load: () => AdminService.count(db.collection('marketplaceReports')),
+              load: () => AdminService.count(db.collection('marketplaceReports')), records: db.collection('marketplaceReports'),
             ),
             AdminKpiCard(
               label: 'Reports waiting',
               icon: Icons.pending_actions_rounded,
               color: AdminColors.amber,
-              load: () => AdminService.count(db.collection('marketplaceReports').where('status', isEqualTo: 'submitted')),
+              load: () => AdminService.count(db.collection('marketplaceReports').where('status', isEqualTo: 'submitted')), records: db.collection('marketplaceReports').where('status', isEqualTo: 'submitted'),
             ),
           ],
         ),
         AdminTrendPanel(
           title: 'New listings',
           color: AdminColors.amber,
-          load: () => adminLastSevenDays(
+          load: (int days) => adminLastDays(days, 
             (DateTime start, DateTime end) => AdminService.count(
               listings
                   .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
@@ -821,28 +841,28 @@ class AdminNubuzzPage extends StatelessWidget {
           title: 'NUBuzz',
           subtitle: 'The NUBuzz feed and its order are not changed from here.',
           children: <Widget>[
-            AdminKpiCard(label: 'Total videos', icon: Icons.play_circle_rounded, color: AdminColors.violet, load: () => AdminService.count(videos)),
+            AdminKpiCard(label: 'Total videos', icon: Icons.play_circle_rounded, color: AdminColors.violet, load: () => AdminService.count(videos), records: videos,),
             AdminKpiCard(
               label: 'Published videos',
               icon: Icons.public_rounded,
               color: AdminColors.green,
-              load: () => AdminService.count(videos.where('isHidden', isEqualTo: false)),
+              load: () => AdminService.count(videos.where('isHidden', isEqualTo: false)), records: videos.where('isHidden', isEqualTo: false),
             ),
             AdminKpiCard(
               label: 'Removed videos',
               icon: Icons.delete_sweep_rounded,
               color: AdminColors.red,
-              load: () => AdminService.count(db.collection('adminRemovedContent').where('data.isNUBuzz', isEqualTo: true)),
+              load: () => AdminService.count(db.collection('adminRemovedContent').where('data.isNUBuzz', isEqualTo: true)), records: db.collection('adminRemovedContent').where('data.isNUBuzz', isEqualTo: true),
             ),
-            AdminKpiCard(label: 'Likes on videos', icon: Icons.favorite_rounded, color: AdminColors.red, load: () => AdminService.total(videos, 'likeCount')),
-            AdminKpiCard(label: 'Comments on videos', icon: Icons.chat_bubble_outline_rounded, load: () => AdminService.total(videos, 'commentCount')),
-            AdminKpiCard(label: 'Views', icon: Icons.visibility_rounded, load: () => AdminService.total(videos, 'viewCount')),
+            AdminKpiCard(label: 'Likes on videos', icon: Icons.favorite_rounded, color: AdminColors.red, load: () => AdminService.total(videos, 'likeCount'), records: videos,),
+            AdminKpiCard(label: 'Comments on videos', icon: Icons.chat_bubble_outline_rounded, load: () => AdminService.total(videos, 'commentCount'), records: videos,),
+            AdminKpiCard(label: 'Views', icon: Icons.visibility_rounded, load: () => AdminService.total(videos, 'viewCount'), records: videos,),
           ],
         ),
         AdminTrendPanel(
           title: 'New videos',
           color: AdminColors.violet,
-          load: () => adminLastSevenDays(
+          load: (int days) => adminLastDays(days, 
             (DateTime start, DateTime end) => AdminService.count(
               videos
                   .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
@@ -899,30 +919,30 @@ class AdminSpacesPage extends StatelessWidget {
         AdminGroup(
           title: 'Rooms',
           children: <Widget>[
-            AdminKpiCard(label: 'Total rooms', icon: Icons.graphic_eq_rounded, load: () => AdminService.count(rooms)),
+            AdminKpiCard(label: 'Total rooms', icon: Icons.graphic_eq_rounded, load: () => AdminService.count(rooms), records: rooms,),
             AdminKpiCard(
               label: 'Live now',
               icon: Icons.sensors_rounded,
               color: AdminColors.green,
-              load: () => AdminService.count(rooms.where('status', isEqualTo: 'live')),
+              load: () => AdminService.count(rooms.where('status', isEqualTo: 'live')), records: rooms.where('status', isEqualTo: 'live'),
             ),
             AdminKpiCard(
               label: 'Participants (all time)',
               icon: Icons.groups_rounded,
-              load: () => AdminService.count(db.collectionGroup('participants')),
+              load: () => AdminService.count(db.collectionGroup('participants')), records: db.collectionGroup('participants'),
             ),
             AdminKpiCard(
               label: 'Reported rooms',
               icon: Icons.flag_rounded,
               color: AdminColors.red,
-              load: () => AdminService.count(db.collection('reports').where('type', isEqualTo: 'huddle')),
+              load: () => AdminService.count(db.collection('reports').where('type', isEqualTo: 'huddle')), records: db.collection('reports').where('type', isEqualTo: 'huddle'),
             ),
           ],
         ),
         AdminTrendPanel(
           title: 'Rooms started',
           color: AdminColors.green,
-          load: () => adminLastSevenDays(
+          load: (int days) => adminLastDays(days, 
             (DateTime start, DateTime end) => AdminService.count(
               rooms
                   .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
@@ -931,6 +951,97 @@ class AdminSpacesPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+//===================================================
+// MESSAGING (counts only)
+//
+// Chats are private: the database rules do not let any
+// administrator read messages, so these numbers are
+// counted on the server (nubifyAdminAction:
+// messagingStats) and only the totals come back.
+//===================================================
+
+class AdminMessagingPage extends StatefulWidget {
+  const AdminMessagingPage({super.key, required this.access});
+
+  final AdminAccess access;
+
+  @override
+  State<AdminMessagingPage> createState() => _AdminMessagingPageState();
+}
+
+class _AdminMessagingPageState extends State<AdminMessagingPage> {
+  late Future<Map<String, dynamic>> _stats = AdminService().run('messagingStats');
+
+  num? _n(Map<String, dynamic>? s, String key) => s?[key] is num ? s![key] as num : null;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async => setState(() {
+        _stats = AdminService().run('messagingStats');
+      }),
+      child: FutureBuilder<Map<String, dynamic>>(
+        future: _stats,
+        builder: (BuildContext context, AsyncSnapshot<Map<String, dynamic>> snap) {
+          final Map<String, dynamic>? s = snap.data;
+          Future<num?> value(String key) async {
+            try {
+              return _n(await _stats, key);
+            } catch (_) {
+              return null;
+            }
+          }
+
+          final List<AdminChartPoint> days = <AdminChartPoint>[
+            for (final Object? d in (s?['days'] as List<dynamic>? ?? <dynamic>[]))
+              if (d is Map)
+                AdminChartPoint(
+                  (d['day'] ?? '').toString().length >= 10 ? (d['day']).toString().substring(5).replaceAll('-', '/') : '',
+                  (d['count'] is num ? d['count'] as num : 0).toDouble(),
+                ),
+          ];
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+            children: <Widget>[
+              const AdminPanel(
+                title: 'Messaging',
+                child: Text(
+                  'Counts only. Messages are private: nobody can read them from the dashboard. Pull down to recount.',
+                ),
+              ),
+              if (snap.hasError)
+                AdminMessage(
+                  icon: Icons.error_outline_rounded,
+                  title: adminError(snap.error!),
+                  onRetry: () => setState(() {
+                    _stats = AdminService().run('messagingStats');
+                  }),
+                ),
+              AdminGroup(
+                title: 'Chats',
+                children: <Widget>[
+                  AdminKpiCard(key: ValueKey<Object>(_stats), label: 'Direct chats', icon: Icons.chat_rounded, load: () => value('conversations')),
+                  AdminKpiCard(key: ValueKey<Object>('g$_stats'), label: 'Group chats', icon: Icons.groups_rounded, color: AdminColors.green, load: () => value('groups')),
+                  AdminKpiCard(key: ValueKey<Object>('m$_stats'), label: 'Messages sent (all time)', icon: Icons.forum_rounded, color: AdminColors.violet, load: () => value('messages')),
+                  AdminKpiCard(key: ValueKey<Object>('t$_stats'), label: 'Messages today', icon: Icons.today_rounded, color: AdminColors.amber, load: () => value('messagesToday')),
+                ],
+              ),
+              AdminPanel(
+                title: 'Messages per day',
+                subtitle: 'Last 7 days (Cairo time)',
+                child: !snap.hasData
+                    ? const SizedBox(height: 160, child: AdminSkeletonList(rows: 2, avatar: false))
+                    : AdminBarChart(points: days, color: AdminColors.violet, height: 170),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

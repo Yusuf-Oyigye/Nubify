@@ -649,16 +649,11 @@ class _AdminAppointmentEditorState extends State<AdminAppointmentEditor> {
   }
 
   Future<void> _find() async {
-    final String q = _search.text.trim().toLowerCase().replaceAll('@', '');
+    final String q = _search.text.trim();
     if (q.isEmpty) return;
-    final QuerySnapshot<Map<String, dynamic>> snap = await FirebaseFirestore.instance
-        .collection('users')
-        .where('username', isGreaterThanOrEqualTo: q)
-        .where('username', isLessThan: '$q')
-        .orderBy('username')
-        .limit(10)
-        .get();
-    if (mounted) setState(() => _found = snap.docs.where((QueryDocumentSnapshot<Map<String, dynamic>> d) => d.id != nubifySuperAdminUid).toList());
+    // By username or full name.
+    final List<QueryDocumentSnapshot<Map<String, dynamic>>> found = await AdminService.searchUsers(q, limit: 10);
+    if (mounted) setState(() => _found = found.where((QueryDocumentSnapshot<Map<String, dynamic>> d) => d.id != nubifySuperAdminUid).toList());
   }
 
   Future<void> _save() async {
@@ -801,7 +796,7 @@ class _AdminAppointmentEditorState extends State<AdminAppointmentEditor> {
                             controller: _search,
                             onSubmitted: (_) => _find(),
                             decoration: InputDecoration(
-                              hintText: context.tr('Search by @username'),
+                              hintText: context.tr('Search by name or @username'),
                               prefixIcon: const Icon(Icons.search_rounded),
                               suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _find),
                               border: const OutlineInputBorder(),

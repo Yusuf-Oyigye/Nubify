@@ -118,6 +118,10 @@ class _StoryTrayState extends State<StoryTray> {
 
   String? _superAdminUid;
 
+  // The official Nubify account chosen in Content
+  // Management, when it is not the Super Admin's own.
+  String? _officialUid;
+
   Set<String> _connections = <String>{};
 
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _meSubscription;
@@ -153,7 +157,7 @@ class _StoryTrayState extends State<StoryTray> {
       (DocumentSnapshot<Map<String, dynamic>> doc) {
         final String official = (doc.data()?['uid'] ?? '').toString();
         if (official.isNotEmpty && mounted && official != _superAdminUid) {
-          setState(() => _superAdminUid = official);
+          setState(() => _officialUid = official);
         }
       },
       onError: (Object error) => debugPrint('Official account: $error'),
@@ -574,7 +578,7 @@ class _StoryTrayState extends State<StoryTray> {
           0,
           orderStoryGroups(
             otherGroups,
-            officialUid: _superAdminUid ?? '',
+            firstUids: <String>[?_superAdminUid, ?_officialUid],
             connections: _connections,
           ),
         );
@@ -1141,14 +1145,16 @@ class _TrayHeartBorderPainter
 
 List<StoryGroup> orderStoryGroups(
   List<StoryGroup> groups, {
-  required String officialUid,
+  required List<String> firstUids,
   required Set<String> connections,
 }) {
   int rank(StoryGroup group) {
     final String uid = group.owner.uid;
-    if (officialUid.isNotEmpty && uid == officialUid) return 0;
-    if (connections.contains(uid)) return 1;
-    return 2;
+    // The Super Admin first, then the official account.
+    final int first = firstUids.indexOf(uid);
+    if (first >= 0) return first;
+    if (connections.contains(uid)) return firstUids.length;
+    return firstUids.length + 1;
   }
 
   return List<StoryGroup>.from(groups)

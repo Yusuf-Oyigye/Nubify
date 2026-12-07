@@ -12,6 +12,7 @@ import '../../widgets/admin/admin_ui.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../widgets/profile/person_picture.dart';
 import 'admin_team_pages.dart';
+import '../profile/user_connections_screen.dart';
 
 //===================================================
 // USERS: LIST, SEARCH, FILTERS, ADMIN PROFILE
@@ -124,6 +125,19 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     setState(() => _loading = true);
     bool current() => mounted && generation == _generation;
     try {
+      // Searching: by username or full name (one list).
+      final String typed = _search.text.trim();
+      if (typed.isNotEmpty && widget.access.can('users.search')) {
+        final List<QueryDocumentSnapshot<Map<String, dynamic>>> found = await AdminService.searchUsers(typed);
+        if (!current()) return;
+        setState(() {
+          _rows
+            ..clear()
+            ..addAll(found);
+          _more = false;
+        });
+        return;
+      }
       Query<Map<String, dynamic>> query = _query().limit(_page);
       if (_rows.isNotEmpty) query = query.startAfterDocument(_rows.last);
       final QuerySnapshot<Map<String, dynamic>> snap = await query.get();
@@ -156,7 +170,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             onChanged: _onSearchChanged,
             onSubmitted: (_) => _reload(),
             decoration: InputDecoration(
-              hintText: context.tr('Search by @username'),
+              hintText: context.tr('Search by name or @username'),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _reload),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -516,34 +530,44 @@ class _AdminUserBody extends StatelessWidget {
         AdminGroup(
           title: 'Activity',
           children: <Widget>[
-            AdminKpiCard(label: 'Posts', icon: Icons.article_rounded, load: () => AdminService.count(db.collection('posts').where('uid', isEqualTo: uid))),
-            AdminKpiCard(label: 'Comments', icon: Icons.chat_bubble_outline_rounded, load: () => AdminService.count(db.collectionGroup('comments').where('uid', isEqualTo: uid))),
+            AdminKpiCard(label: 'Posts', icon: Icons.article_rounded, load: () => AdminService.count(db.collection('posts').where('uid', isEqualTo: uid)), records: db.collection('posts').where('uid', isEqualTo: uid),),
+            AdminKpiCard(label: 'Comments', icon: Icons.chat_bubble_outline_rounded, load: () => AdminService.count(db.collectionGroup('comments').where('uid', isEqualTo: uid)), records: db.collectionGroup('comments').where('uid', isEqualTo: uid),),
             AdminKpiCard(
               label: 'Likes received',
               icon: Icons.favorite_rounded,
               color: AdminColors.red,
-              load: () => AdminService.total(db.collection('posts').where('uid', isEqualTo: uid), 'likeCount'),
+              load: () => AdminService.total(db.collection('posts').where('uid', isEqualTo: uid), 'likeCount'), records: db.collection('posts').where('uid', isEqualTo: uid),
             ),
-            AdminKpiCard(label: 'Followers', icon: Icons.group_rounded, load: () async => followers),
-            AdminKpiCard(label: 'Following', icon: Icons.group_add_rounded, load: () async => following),
-            AdminKpiCard(label: 'Stories', icon: Icons.auto_stories_rounded, load: () => AdminService.count(db.collection('stories').where('uid', isEqualTo: uid))),
+            AdminKpiCard(
+              label: 'Followers',
+              icon: Icons.group_rounded,
+              load: () async => followers,
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => UserConnectionsScreen(userId: uid))),
+            ),
+            AdminKpiCard(
+              label: 'Following',
+              icon: Icons.group_add_rounded,
+              load: () async => following,
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => UserConnectionsScreen(userId: uid, initialIndex: 1))),
+            ),
+            AdminKpiCard(label: 'Stories', icon: Icons.auto_stories_rounded, load: () => AdminService.count(db.collection('stories').where('uid', isEqualTo: uid)), records: db.collection('stories').where('uid', isEqualTo: uid),),
             AdminKpiCard(
               label: 'NUBuzz videos',
               icon: Icons.play_circle_rounded,
               color: AdminColors.violet,
-              load: () => AdminService.count(db.collection('posts').where('uid', isEqualTo: uid).where('isNUBuzz', isEqualTo: true)),
+              load: () => AdminService.count(db.collection('posts').where('uid', isEqualTo: uid).where('isNUBuzz', isEqualTo: true)), records: db.collection('posts').where('uid', isEqualTo: uid).where('isNUBuzz', isEqualTo: true),
             ),
             AdminKpiCard(
               label: 'Marketplace listings',
               icon: Icons.storefront_rounded,
               color: AdminColors.amber,
-              load: () => AdminService.count(db.collection('marketplaceProducts').where('sellerId', isEqualTo: uid)),
+              load: () => AdminService.count(db.collection('marketplaceProducts').where('sellerId', isEqualTo: uid)), records: db.collection('marketplaceProducts').where('sellerId', isEqualTo: uid),
             ),
             AdminKpiCard(
               label: 'Reports about their posts',
               icon: Icons.flag_rounded,
               color: AdminColors.red,
-              load: () => AdminService.count(db.collection('reports').where('reportedPostOwnerId', isEqualTo: uid)),
+              load: () => AdminService.count(db.collection('reports').where('reportedPostOwnerId', isEqualTo: uid)), records: db.collection('reports').where('reportedPostOwnerId', isEqualTo: uid),
             ),
             AdminKpiCard(
               label: 'Profile visits today',
@@ -551,7 +575,7 @@ class _AdminUserBody extends StatelessWidget {
               color: AdminColors.green,
               load: () => AdminService.count(
                 db.collection('profileVisits').where('profileUid', isEqualTo: uid).where('day', isEqualTo: CairoTime.dayKey(DateTime.now())),
-              ),
+              ), records: db.collection('profileVisits').where('profileUid', isEqualTo: uid).where('day', isEqualTo: CairoTime.dayKey(DateTime.now())),
             ),
             AdminKpiCard(
               label: 'Profile visits (30 days)',
@@ -563,7 +587,10 @@ class _AdminUserBody extends StatelessWidget {
                     .collection('profileVisits')
                     .where('profileUid', isEqualTo: uid)
                     .where('day', isGreaterThanOrEqualTo: CairoTime.dayKey(CairoTime.startOfDay(DateTime.now(), daysAgo: 29))),
-              ),
+              ), records: db
+                    .collection('profileVisits')
+                    .where('profileUid', isEqualTo: uid)
+                    .where('day', isGreaterThanOrEqualTo: CairoTime.dayKey(CairoTime.startOfDay(DateTime.now(), daysAgo: 29))),
             ),
             AdminKpiCard(
               label: 'NUBI AI requests',
@@ -572,6 +599,7 @@ class _AdminUserBody extends StatelessWidget {
               load: () => access.can('ai.individual')
                   ? AdminService.count(db.collection('nubiUsage').where('uid', isEqualTo: uid))
                   : _notRecorded(),
+              records: access.can('ai.individual') ? db.collection('nubiUsage').where('uid', isEqualTo: uid) : null,
             ),
           ],
         ),

@@ -694,6 +694,45 @@ class AdminService {
     }
   }
 
+  //===================================================
+  // FIND PEOPLE (dashboard search)
+  //===================================================
+
+  /// People whose username or full name starts with
+  /// [text], however it was typed: "yusuf", "Yusuf Oy",
+  /// "@yusufoyigye". Names are saved with capitals, so the
+  /// common spellings of the text are all tried.
+  static Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> searchUsers(String text, {int limit = 25}) async {
+    final String typed = text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (typed.isEmpty) return const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    final CollectionReference<Map<String, dynamic>> users = FirebaseFirestore.instance.collection('users');
+    final String handle = typed.toLowerCase().replaceAll('@', '').replaceAll(' ', '');
+    String cap(String w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1).toLowerCase();
+    final Set<String> names = <String>{
+      typed,
+      typed.split(' ').map(cap).join(' '),
+      cap(typed),
+      typed.toLowerCase(),
+      typed.toUpperCase(),
+    }..removeWhere((String n) => n.startsWith('@'));
+    Query<Map<String, dynamic>> prefix(String field, String value) => users
+        .where(field, isGreaterThanOrEqualTo: value)
+        .where(field, isLessThan: '$value')
+        .orderBy(field)
+        .limit(limit);
+    final List<QuerySnapshot<Map<String, dynamic>>> results = await Future.wait(<Future<QuerySnapshot<Map<String, dynamic>>>>[
+      if (handle.isNotEmpty) prefix('username', handle).get(),
+      for (final String n in names) prefix('fullName', n).get(),
+    ]);
+    final Map<String, QueryDocumentSnapshot<Map<String, dynamic>>> found = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    for (final QuerySnapshot<Map<String, dynamic>> r in results) {
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d in r.docs) {
+        found.putIfAbsent(d.id, () => d);
+      }
+    }
+    return found.values.take(limit * 2).toList();
+  }
+
   /// Finished Cairo days' totals (adminDailyStats/{day}),
   /// keyed by day. Days the server has not counted yet are
   /// simply missing (the caller counts those live).
@@ -703,7 +742,7 @@ class AdminService {
           .collection('adminDailyStats')
           .where('day', isGreaterThanOrEqualTo: fromDay)
           .orderBy('day')
-          .limit(60)
+          .limit(120)
           .get();
       return <String, Map<String, dynamic>>{
         for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs) doc.id: doc.data(),

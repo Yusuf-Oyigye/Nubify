@@ -1967,7 +1967,35 @@ async function exploreRemove(db, actor, data) {
   return {auditId: auditRef.id};
 }
 
+// ---------------------------------------------------
+// MESSAGING NUMBERS (counts only; messages stay private:
+// the rules let no administrator read them, so only the
+// server counts them and only totals are returned)
+// ---------------------------------------------------
+
+async function messagingStats(db, actor) {
+  if (!can(actor, "dashboard.analytics_detailed") && !can(actor, "dashboard.analytics")) deny();
+  const count = async (query) => (await query.count().get()).data().count;
+  const w = cairoWall(Date.now());
+  const today = cairoDayStart(w.year, w.month, w.day);
+  const messages = db.collectionGroup("messages");
+  const [conversations, groups, all, todayCount] = await Promise.all([
+    count(db.collection("conversations")),
+    count(db.collection("chatGroups")),
+    count(messages),
+    count(messages.where("createdAt", ">=", Timestamp.fromMillis(today))),
+  ]);
+  const days = await Promise.all([6, 5, 4, 3, 2, 1, 0].map(async (i) => {
+    const start = cairoDayStart(w.year, w.month, w.day - i);
+    const end = cairoDayStart(w.year, w.month, w.day - i + 1);
+    const n = await count(messages.where("createdAt", ">=", Timestamp.fromMillis(start)).where("createdAt", "<", Timestamp.fromMillis(end)));
+    return {day: cairoDayKey(start), count: n};
+  }));
+  return {conversations, groups, messages: all, messagesToday: todayCount, days};
+}
+
 for (const [name, fn] of Object.entries({
+  messagingStats,
   exploreAdd,
   exploreRename,
   exploreRemove,

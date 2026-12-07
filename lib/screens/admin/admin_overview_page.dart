@@ -2,11 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
+import '../../services/admin/admin_catalog.dart';
 import '../../services/admin/admin_service.dart';
 import '../../utils/common/cairo_time.dart';
 import '../../utils/faculties/faculty_catalog.dart';
 import '../../widgets/admin/admin_ui.dart';
 import 'admin_export.dart';
+import 'admin_records_page.dart';
 import 'admin_users_pages.dart';
 
 //===================================================
@@ -88,6 +90,13 @@ class AdminOverviewPage extends StatelessWidget {
               if (all == null || verified == null) return null;
               return all - verified - 1;
             },
+            onTap: () => openAdminRecords(
+              context,
+              'Unverified users',
+              users,
+              keep: (Map<String, dynamic> d) =>
+                  (d['verifiedBadge'] ?? '').toString().isEmpty && (d['uid'] ?? '').toString() != nubifySuperAdminUid,
+            ),
           ),
           AdminKpiCard(
             label: 'New today',
@@ -162,61 +171,61 @@ class AdminOverviewPage extends StatelessWidget {
             label: 'Yearly active (365 days)',
             icon: Icons.event_repeat_rounded,
             color: AdminColors.green,
-            load: () => AdminService.count(users.where('lastActiveAt', isGreaterThanOrEqualTo: ago(365))),
+            load: () => AdminService.count(users.where('lastActiveAt', isGreaterThanOrEqualTo: ago(365))), records: users.where('lastActiveAt', isGreaterThanOrEqualTo: ago(365)),
           ),
           AdminKpiCard(
             label: 'Profile visits today',
             icon: Icons.visibility_rounded,
             color: AdminColors.green,
             note: 'One per visitor and profile per day.',
-            load: () => AdminService.count(db.collection('profileVisits').where('day', isEqualTo: adminDayKey(now))),
+            load: () => AdminService.count(db.collection('profileVisits').where('day', isEqualTo: adminDayKey(now))), records: db.collection('profileVisits').where('day', isEqualTo: adminDayKey(now)),
           ),
           AdminKpiCard(
             label: 'All-time active',
             icon: Icons.all_inclusive_rounded,
             color: AdminColors.green,
-            load: () => AdminService.count(users.where('lastActiveAt', isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(0))),
+            load: () => AdminService.count(users.where('lastActiveAt', isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(0))), records: users.where('lastActiveAt', isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(0)),
           ),
         ],
       ),
       AdminGroup(
         title: 'Content',
         children: <Widget>[
-          AdminKpiCard(label: 'Total posts', icon: Icons.article_rounded, load: () => AdminService.count(posts)),
+          AdminKpiCard(label: 'Total posts', icon: Icons.article_rounded, load: () => AdminService.count(posts), records: posts,),
           AdminKpiCard(
             label: 'Posts today',
             icon: Icons.post_add_rounded,
-            load: () => AdminService.count(posts.where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(today))),
+            load: () => AdminService.count(posts.where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(today))), records: posts.where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(today)),
           ),
           AdminKpiCard(
             label: 'Total comments',
             icon: Icons.chat_bubble_outline_rounded,
-            load: () => AdminService.count(db.collectionGroup('comments')),
+            load: () => AdminService.count(db.collectionGroup('comments')), records: db.collectionGroup('comments'),
           ),
           AdminKpiCard(
             label: 'Total likes on posts',
             icon: Icons.favorite_rounded,
             color: AdminColors.red,
-            load: () => AdminService.total(posts, 'likeCount'),
+            load: () => AdminService.total(posts, 'likeCount'), records: posts,
           ),
           AdminKpiCard(
             label: 'NUBuzz videos',
             icon: Icons.play_circle_rounded,
             color: AdminColors.violet,
-            load: () => AdminService.count(posts.where('isNUBuzz', isEqualTo: true)),
+            load: () => AdminService.count(posts.where('isNUBuzz', isEqualTo: true)), records: posts.where('isNUBuzz', isEqualTo: true),
           ),
-          AdminKpiCard(label: 'Stories (all time)', icon: Icons.auto_stories_rounded, load: () => AdminService.count(db.collection('stories'))),
+          AdminKpiCard(label: 'Stories (all time)', icon: Icons.auto_stories_rounded, load: () => AdminService.count(db.collection('stories')), records: db.collection('stories'),),
           AdminKpiCard(
             label: 'Active stories',
             icon: Icons.bolt_rounded,
             color: AdminColors.amber,
-            load: () => AdminService.count(db.collection('stories').where('expiresAt', isGreaterThan: Timestamp.fromDate(now))),
+            load: () => AdminService.count(db.collection('stories').where('expiresAt', isGreaterThan: Timestamp.fromDate(now))), records: db.collection('stories').where('expiresAt', isGreaterThan: Timestamp.fromDate(now)),
           ),
           AdminKpiCard(
             label: 'Reported content',
             icon: Icons.flag_rounded,
             color: AdminColors.red,
-            load: () => AdminService.count(db.collection('reports')),
+            load: () => AdminService.count(db.collection('reports')), records: db.collection('reports'),
           ),
         ],
       ),
@@ -227,19 +236,19 @@ class AdminOverviewPage extends StatelessWidget {
             label: 'Marketplace listings',
             icon: Icons.storefront_rounded,
             color: AdminColors.amber,
-            load: () => AdminService.count(db.collection('marketplaceProducts')),
+            load: () => AdminService.count(db.collection('marketplaceProducts')), records: db.collection('marketplaceProducts'),
           ),
           AdminKpiCard(
             label: 'Reported listings',
             icon: Icons.report_rounded,
             color: AdminColors.red,
-            load: () => AdminService.count(db.collection('marketplaceReports')),
+            load: () => AdminService.count(db.collection('marketplaceReports')), records: db.collection('marketplaceReports'),
           ),
           AdminKpiCard(
             label: 'Campus Map places',
             icon: Icons.place_rounded,
             color: AdminColors.green,
-            load: () => AdminService.count(db.collection('campusPlaces')),
+            load: () => AdminService.count(db.collection('campusPlaces')), records: db.collection('campusPlaces'),
           ),
           AdminKpiCard(
             label: 'Administrators',
@@ -249,6 +258,7 @@ class AdminOverviewPage extends StatelessWidget {
               final int? n = await AdminService.count(db.collection('adminAppointments').where('status', isEqualTo: 'active'));
               return n == null ? null : n + 1;
             },
+            records: db.collection('adminAppointments').where('status', isEqualTo: 'active'),
           ),
         ],
       ),
@@ -262,24 +272,67 @@ class AdminOverviewPage extends StatelessWidget {
       ),
     ];
 
+    const List<AdminChartRange> dayRanges = <AdminChartRange>[
+      AdminChartRange('7 days', 7),
+      AdminChartRange('30 days', 30),
+      AdminChartRange('90 days', 90),
+    ];
     final List<Widget> charts = <Widget>[
       AdminPanel(
         title: 'New registrations',
-        subtitle: 'Last 6 months',
+        subtitle: 'Last 6 months · tap to open',
+        onTap: () => openAdminChart(
+          context,
+          title: 'New registrations',
+          line: true,
+          load: (int months) => _registrationsByMonth(users, months),
+          ranges: const <AdminChartRange>[
+            AdminChartRange('6 months', 6),
+            AdminChartRange('12 months', 12),
+            AdminChartRange('24 months', 24),
+          ],
+        ),
         child: _FutureChart(load: () => _registrationsByMonth(users), line: true),
       ),
       AdminPanel(
         title: 'Daily active users',
         subtitle: 'Last 7 days · $kActivityTrackingNote',
+        onTap: () => openAdminChart(
+          context,
+          title: 'Daily active users',
+          color: AdminColors.green,
+          note: kActivityTrackingNote,
+          load: (int days) => _activeByDay(db, days),
+          ranges: dayRanges,
+        ),
         child: _FutureChart(load: () => _activeByDay(db), color: AdminColors.green),
       ),
       AdminPanel(
         title: 'Posts created',
-        subtitle: 'Last 7 days',
+        subtitle: 'Last 7 days · tap to open',
+        onTap: () => openAdminChart(
+          context,
+          title: 'Posts created',
+          color: AdminColors.violet,
+          load: (int days) => _postsByDay(posts, days),
+          ranges: dayRanges,
+        ),
         child: _FutureChart(load: () => _postsByDay(posts), color: AdminColors.violet),
       ),
       AdminPanel(
         title: 'Users by faculty',
+        subtitle: 'Tap to open; tap a faculty to see its students',
+        onTap: () => openAdminChart(
+          context,
+          title: 'Users by faculty',
+          color: AdminColors.amber,
+          load: (int _) => _usersByFaculty(users, fullNames: true),
+          onPointTap: (BuildContext context, AdminChartPoint point) => openAdminRecords(
+            context,
+            point.label,
+            users.where('faculty', isEqualTo: point.label),
+          ),
+        ),
         child: _FutureChart(load: () => _usersByFaculty(users), color: AdminColors.amber, height: 210),
       ),
     ];
@@ -299,40 +352,43 @@ class AdminOverviewPage extends StatelessWidget {
   static const List<String> _months = <String>['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   static const List<String> _days = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  static Future<List<AdminChartPoint>> _registrationsByMonth(CollectionReference<Map<String, dynamic>> users) async {
+  static Future<List<AdminChartPoint>> _registrationsByMonth(CollectionReference<Map<String, dynamic>> users, [int months = 6]) async {
     final DateTime now = DateTime.now();
     final List<Future<AdminChartPoint>> parts = <Future<AdminChartPoint>>[];
-    for (int i = 5; i >= 0; i--) {
+    for (int i = months - 1; i >= 0; i--) {
       final DateTime start = CairoTime.startOfMonth(now, monthsAgo: i);
       final DateTime end = CairoTime.startOfMonth(now, monthsAgo: i - 1);
       final int month = CairoTime.wallClock(start).month;
+      final int year = CairoTime.wallClock(start).year % 100;
       parts.add(
         AdminService.count(
           users
               .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
               .where('createdAt', isLessThan: Timestamp.fromDate(end)),
-        ).then((int? n) => AdminChartPoint(_months[month - 1], (n ?? 0).toDouble())),
+        ).then((int? n) => AdminChartPoint(months > 12 ? '${_months[month - 1]} $year' : _months[month - 1], (n ?? 0).toDouble())),
       );
     }
     return Future.wait(parts);
   }
 
-  /// The last 7 Cairo days of one daily total: finished days
-  /// from the server's adminDailyStats when it has them,
+  /// The last [days] Cairo days of one daily total: finished
+  /// days from the server's adminDailyStats when it has them,
   /// otherwise (and always for today) counted live.
-  static Future<List<AdminChartPoint>> _lastSevenDays(
+  static Future<List<AdminChartPoint>> _lastDays(
     String field,
-    Future<int?> Function(DateTime start, DateTime end, String key) live,
-  ) async {
+    Future<int?> Function(DateTime start, DateTime end, String key) live, [
+    int days = 7,
+  ]) async {
     final DateTime now = DateTime.now();
     final Map<String, Map<String, dynamic>> stored =
-        await AdminService.loadDailyStats(CairoTime.dayKey(CairoTime.startOfDay(now, daysAgo: 6)));
+        await AdminService.loadDailyStats(CairoTime.dayKey(CairoTime.startOfDay(now, daysAgo: days - 1)));
     final List<Future<AdminChartPoint>> parts = <Future<AdminChartPoint>>[];
-    for (int i = 6; i >= 0; i--) {
+    for (int i = days - 1; i >= 0; i--) {
       final DateTime start = CairoTime.startOfDay(now, daysAgo: i);
       final DateTime end = CairoTime.startOfDay(now, daysAgo: i - 1);
       final String key = CairoTime.dayKey(start);
-      final String label = _days[CairoTime.wallClock(start).weekday - 1];
+      final DateTime wall = CairoTime.wallClock(start);
+      final String label = days <= 7 ? _days[wall.weekday - 1] : '${wall.day}/${wall.month}';
       final Object? saved = i == 0 ? null : stored[key]?[field];
       parts.add(
         saved is num
@@ -343,26 +399,28 @@ class AdminOverviewPage extends StatelessWidget {
     return Future.wait(parts);
   }
 
-  static Future<List<AdminChartPoint>> _activeByDay(FirebaseFirestore db) => _lastSevenDays(
+  static Future<List<AdminChartPoint>> _activeByDay(FirebaseFirestore db, [int days = 7]) => _lastDays(
     'activeUsers',
     (DateTime start, DateTime end, String key) =>
         AdminService.count(db.collection('userActivity').where('day', isEqualTo: key)),
+    days,
   );
 
-  static Future<List<AdminChartPoint>> _postsByDay(CollectionReference<Map<String, dynamic>> posts) => _lastSevenDays(
+  static Future<List<AdminChartPoint>> _postsByDay(CollectionReference<Map<String, dynamic>> posts, [int days = 7]) => _lastDays(
     'posts',
     (DateTime start, DateTime end, String key) => AdminService.count(
       posts
           .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
           .where('createdAt', isLessThan: Timestamp.fromDate(end)),
     ),
+    days,
   );
 
-  static Future<List<AdminChartPoint>> _usersByFaculty(CollectionReference<Map<String, dynamic>> users) async {
+  static Future<List<AdminChartPoint>> _usersByFaculty(CollectionReference<Map<String, dynamic>> users, {bool fullNames = false}) async {
     final List<Future<AdminChartPoint>> parts = <Future<AdminChartPoint>>[
       for (final NubifyFaculty faculty in NubifyFacultyCatalog.all)
         AdminService.count(users.where('faculty', isEqualTo: faculty.name)).then(
-          (int? n) => AdminChartPoint(_short(faculty.name), (n ?? 0).toDouble()),
+          (int? n) => AdminChartPoint(fullNames ? faculty.name : _short(faculty.name), (n ?? 0).toDouble()),
         ),
     ];
     final List<AdminChartPoint> points = await Future.wait(parts);

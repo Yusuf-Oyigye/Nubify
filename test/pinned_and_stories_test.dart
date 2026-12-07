@@ -36,7 +36,7 @@ void main() {
           _group('stranger', now.subtract(const Duration(minutes: 1))),
           _group(_official, now.subtract(const Duration(hours: 20))),
         ],
-        officialUid: _official,
+        firstUids: const <String>[_official],
         connections: <String>{'friend'},
       );
       expect(ordered.map((StoryGroup g) => g.owner.uid), <String>[_official, 'friend', 'stranger']);
@@ -49,11 +49,26 @@ void main() {
           _group('stranger', now.subtract(const Duration(minutes: 1))),
           _group('newer friend', now.subtract(const Duration(hours: 1))),
         ],
-        officialUid: _official,
+        firstUids: const <String>[_official],
         connections: <String>{'older friend', 'newer friend'},
       );
       expect(ordered.map((StoryGroup g) => g.owner.uid), <String>['newer friend', 'older friend', 'stranger']);
     });
+  });
+
+  test('your story first, then the official account, then friends, then everyone', () {
+    final DateTime now = DateTime.now();
+    final List<StoryGroup> ordered = orderStoryGroups(
+      <StoryGroup>[
+        _group('stranger', now.subtract(const Duration(minutes: 1))),
+        _group('official_account', now.subtract(const Duration(minutes: 2))),
+        _group('friend', now.subtract(const Duration(minutes: 3))),
+        _group(_official, now.subtract(const Duration(hours: 10))),
+      ],
+      firstUids: const <String>[_official, 'official_account'],
+      connections: <String>{'friend'},
+    );
+    expect(ordered.map((StoryGroup g) => g.owner.uid), <String>[_official, 'official_account', 'friend', 'stranger']);
   });
 
   group('Pinned by Nubify', () {

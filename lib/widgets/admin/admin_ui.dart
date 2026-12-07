@@ -2,7 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../../l10n/nubify_text.dart';
+import '../../screens/admin/admin_records_page.dart' show openAdminRecords;
 import '../../services/admin/admin_service.dart' show AdminFailure;
 import '../../utils/common/cairo_time.dart';
 
@@ -106,6 +109,7 @@ class AdminKpiCard extends StatefulWidget {
     this.color = AdminColors.sky,
     this.onTap,
     this.note,
+    this.records,
   });
 
   final String label;
@@ -113,6 +117,10 @@ class AdminKpiCard extends StatefulWidget {
   final Future<num?> Function() load;
   final Color color;
   final VoidCallback? onTap;
+
+  /// The records this number counts: tapping the card opens
+  /// them (when it has no other [onTap]).
+  final Query<Map<String, dynamic>>? records;
 
   /// Small text under the number (e.g. "since tracking began").
   final String? note;
@@ -132,12 +140,15 @@ class _AdminKpiCardState extends State<AdminKpiCard> {
 
   @override
   Widget build(BuildContext context) {
+    final Query<Map<String, dynamic>>? records = widget.records;
+    final VoidCallback? onTap =
+        widget.onTap ?? (records == null ? null : () => openAdminRecords(context, widget.label, records));
     return Material(
       color: AdminColors.card(context),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: widget.onTap,
+        onTap: onTap,
         onLongPress: _retry,
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
@@ -160,7 +171,7 @@ class _AdminKpiCardState extends State<AdminKpiCard> {
                     child: Icon(widget.icon, color: widget.color, size: 18),
                   ),
                   const Spacer(),
-                  if (widget.onTap != null)
+                  if (onTap != null)
                     Icon(Icons.chevron_right_rounded, size: 18, color: AdminColors.muted(context)),
                 ],
               ),
@@ -242,17 +253,33 @@ class _AdminKpiCardState extends State<AdminKpiCard> {
 
 /// A rounded panel with a title (charts, lists).
 class AdminPanel extends StatelessWidget {
-  const AdminPanel({super.key, required this.title, required this.child, this.trailing, this.subtitle});
+  const AdminPanel({super.key, required this.title, required this.child, this.trailing, this.subtitle, this.onTap});
 
   final String title;
   final String? subtitle;
   final Widget child;
   final Widget? trailing;
 
+  /// Opens the panel in full (e.g. a chart); shows an
+  /// "open" icon in the corner.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
+    final Widget panel = _panel(context);
+    if (onTap == null) return panel;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(borderRadius: BorderRadius.circular(18), onTap: onTap, child: panel),
+      ),
+    );
+  }
+
+  Widget _panel(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: EdgeInsets.only(bottom: onTap == null ? 16 : 0),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: BoxDecoration(
         color: AdminColors.card(context),
@@ -281,6 +308,8 @@ class AdminPanel extends StatelessWidget {
                 ),
               ),
               ?trailing,
+              if (onTap != null && trailing == null)
+                Icon(Icons.open_in_full_rounded, size: 18, color: AdminColors.muted(context)),
             ],
           ),
           const SizedBox(height: 12),
