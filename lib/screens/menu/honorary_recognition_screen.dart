@@ -96,7 +96,7 @@ const List<_Honoree> _honorees = [
   _Honoree(
     name: 'Umar Harun',
     faculty: 'Faculty of Physical Therapy',
-    role: 'Grand-Patron of Nubify',
+    role: 'Patron',
     photo: 'assets/honorary/umar_harun.jpg',
     avatar: 'assets/honorary/umar_harun_avatar.jpg',
   ),

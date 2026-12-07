@@ -1620,7 +1620,7 @@ class _CreatePostScreenState
                       decoration:
                       InputDecoration(
                         hintText:
-                        context.tr('What is happening on campus? Type @ to tag someone.'),
+                        context.tr('What is happening on campus?'),
 
                         hintStyle:
                         TextStyle(

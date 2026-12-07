@@ -31,8 +31,8 @@ void main() {
     await show(tester, 'en');
 
     expect(find.text('Gold Verified'), findsOneWidget);
-    expect(find.text('Founder & Admins'), findsOneWidget);
-    expect(find.textContaining('founder, developer and super admins'),
+    expect(find.text('Founder/Developer/Super-Admin'), findsOneWidget);
+    expect(find.textContaining('founder, developer and super admin'),
         findsOneWidget);
 
     expect(find.text('Green Verified'), findsOneWidget);
@@ -40,8 +40,8 @@ void main() {
     expect(find.textContaining('Honorary Recognition'), findsOneWidget);
 
     expect(find.text('Blue Verified'), findsOneWidget);
-    expect(find.text('Top members'), findsOneWidget);
-    expect(find.textContaining('Every month, the Nubify admins pick'),
+    expect(find.text('Active users'), findsOneWidget);
+    expect(find.textContaining('Every month, the Nubify admin pick'),
         findsOneWidget);
   });
 

@@ -92,9 +92,9 @@ class VerificationBadgesScreen extends StatelessWidget {
           _BadgeCard(
             color: gold,
             title: context.tr('Gold Verified'),
-            who: context.tr('Founder & Admins'),
+            who: context.tr('Founder/Developer/Super-Admin'),
             description: context.tr(
-              "Reserved for Nubify's founder, developer and super admins. It confirms the account belongs to the people who build and run Nubify.",
+              "Reserved for Nubify's founder, developer and super admin. It confirms the account belongs to the person who build and run Nubify.",
             ),
           ),
           const SizedBox(height: 12),
@@ -110,9 +110,9 @@ class VerificationBadgesScreen extends StatelessWidget {
           _BadgeCard(
             color: blue,
             title: context.tr('Blue Verified'),
-            who: context.tr('Top members'),
+            who: context.tr('Active users'),
             description: context.tr(
-              "For Nubify's most active members. Every month, the Nubify admins pick the most active users on the app and give them the blue badge.",
+              "For Nubify's most active users. Every month, the Nubify admin pick the most active users on the app and give them the blue badge.",
             ),
           ),
 

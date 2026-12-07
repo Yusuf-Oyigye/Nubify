@@ -61,12 +61,13 @@ void main() {
         );
       }
     }
-    expect(find.text('Grand-Patron of Nubify'), findsOneWidget);
+    // The patron's role pill (and no "Patron" group header).
+    expect(find.text('Patron'), findsOneWidget);
     expect(find.text('Advisor'), findsOneWidget);
     expect(find.text('Moderator'), findsNWidgets(3));
     expect(find.text('Member'), findsOneWidget);
 
-    for (final String header in ['Patron', 'Moderators', 'Members']) {
+    for (final String header in ['Patrons', 'Moderators', 'Members']) {
       expect(find.text(header), findsNothing);
     }
     expect(find.textContaining('honourees'), findsNothing);
@@ -82,7 +83,7 @@ void main() {
 
       final Set<Color?> colors = {
         for (final String role in [
-          'Grand-Patron of Nubify',
+          'Patron',
           'Advisor',
           'Moderator',
           'Member',
