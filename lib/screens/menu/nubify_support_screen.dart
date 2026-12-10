@@ -178,7 +178,7 @@ class NubifySupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return NubifyMenuPage(
-      title: context.tr('Support'),
+      title: context.tr('Help and Support'),
       subtitle: context.tr('Help, problems and ideas.'),
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 16, 10, 10),

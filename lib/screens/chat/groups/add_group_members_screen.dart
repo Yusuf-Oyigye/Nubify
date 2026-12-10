@@ -7,6 +7,7 @@ import '../../../models/chat/chat_group.dart';
 import '../../../services/chat/group_chat_service.dart';
 import '../../../l10n/nubify_text.dart';
 import '../../../utils/profile/name_transliteration.dart';
+import '../../../widgets/admin/nubify_verification_badge.dart';
 
 //===============================
 // ADD GROUP MEMBERS SCREEN
@@ -478,8 +479,10 @@ class _AddGroupMembersScreenState
                                 : null,
                           ),
                           title:
-                          Text(
-                            fullName.trim().isNotEmpty
+                          NameWithBadge(
+                            uid: document.id,
+                            storedBadge: (data['verifiedBadge'] ?? '').toString(),
+                            text: fullName.trim().isNotEmpty
                                 ? NubifyNames.display(fullName)
                                 : UsernameRules.at(username),
                             style:

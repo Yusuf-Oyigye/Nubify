@@ -7,6 +7,7 @@ import '../../services/admin/admin_service.dart';
 import '../../utils/common/cairo_time.dart';
 import '../../utils/faculties/faculty_catalog.dart';
 import '../../widgets/admin/admin_ui.dart';
+import 'admin_active_ranking_page.dart';
 import 'admin_export.dart';
 import 'admin_records_page.dart';
 import 'admin_users_pages.dart';
@@ -144,34 +145,35 @@ class AdminOverviewPage extends StatelessWidget {
       ),
       AdminGroup(
         title: 'Active users',
-        subtitle: 'People who opened Nubify (not the same as registered). $kActivityTrackingNote',
+        subtitle: 'People who opened Nubify (not the same as registered). Tap a card to see them ranked by what they did. $kActivityTrackingNote',
         children: <Widget>[
           AdminKpiCard(
             label: 'Daily active (today)',
             icon: Icons.today_rounded,
             color: AdminColors.green,
             load: () => AdminService.count(db.collection('userActivity').where('day', isEqualTo: adminDayKey(now))),
-            onTap: () => openUsers(AdminUserFilter.active1),
+            onTap: () => openActiveRanking(context, access, AdminRankPeriod.day),
           ),
           AdminKpiCard(
             label: 'Weekly active (7 days)',
             icon: Icons.view_week_rounded,
             color: AdminColors.green,
             load: () => AdminService.count(users.where('lastActiveAt', isGreaterThanOrEqualTo: ago(7))),
-            onTap: () => openUsers(AdminUserFilter.active7),
+            onTap: () => openActiveRanking(context, access, AdminRankPeriod.week),
           ),
           AdminKpiCard(
             label: 'Monthly active (30 days)',
             icon: Icons.calendar_view_month_rounded,
             color: AdminColors.green,
             load: () => AdminService.count(users.where('lastActiveAt', isGreaterThanOrEqualTo: ago(30))),
-            onTap: () => openUsers(AdminUserFilter.active30),
+            onTap: () => openActiveRanking(context, access, AdminRankPeriod.month),
           ),
           AdminKpiCard(
             label: 'Yearly active (365 days)',
             icon: Icons.event_repeat_rounded,
             color: AdminColors.green,
-            load: () => AdminService.count(users.where('lastActiveAt', isGreaterThanOrEqualTo: ago(365))), records: users.where('lastActiveAt', isGreaterThanOrEqualTo: ago(365)),
+            load: () => AdminService.count(users.where('lastActiveAt', isGreaterThanOrEqualTo: ago(365))),
+            onTap: () => openActiveRanking(context, access, AdminRankPeriod.year),
           ),
           AdminKpiCard(
             label: 'Profile visits today',
@@ -184,7 +186,8 @@ class AdminOverviewPage extends StatelessWidget {
             label: 'All-time active',
             icon: Icons.all_inclusive_rounded,
             color: AdminColors.green,
-            load: () => AdminService.count(users.where('lastActiveAt', isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(0))), records: users.where('lastActiveAt', isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(0)),
+            load: () => AdminService.count(users.where('lastActiveAt', isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(0))),
+            onTap: () => openActiveRanking(context, access, AdminRankPeriod.all),
           ),
         ],
       ),

@@ -230,3 +230,56 @@ class _UserVerifiedBadgeState extends State<UserVerifiedBadge> {
     );
   }
 }
+
+//===================================================
+// A NAME WITH ITS BADGE RIGHT AFTER IT
+//
+// For lists, cards and seats: the name shortens with
+// "…" when there is no room, the badge always shows.
+// [bounded] false where the width is open-ended (e.g. a
+// column inside a row without Expanded).
+//===================================================
+
+class NameWithBadge extends StatelessWidget {
+  const NameWithBadge({
+    super.key,
+    required this.uid,
+    required this.text,
+    this.style,
+    this.badgeSize = 15,
+    this.storedBadge,
+    this.maxLines = 1,
+    this.textAlign,
+    this.center = false,
+    this.bounded = true,
+  });
+
+  final String uid;
+  final String text;
+  final TextStyle? style;
+  final double badgeSize;
+  final String? storedBadge;
+  final int maxLines;
+  final TextAlign? textAlign;
+  final bool center;
+  final bool bounded;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget label = Text(
+      text,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      textAlign: textAlign,
+      style: style,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: center ? MainAxisAlignment.center : MainAxisAlignment.start,
+      children: <Widget>[
+        if (bounded) Flexible(child: label) else label,
+        UserVerifiedBadge(uid: uid, size: badgeSize, storedBadge: storedBadge),
+      ],
+    );
+  }
+}

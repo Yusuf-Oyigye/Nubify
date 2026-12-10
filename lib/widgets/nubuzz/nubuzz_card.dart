@@ -27,6 +27,7 @@ import '../../l10n/nubify_text.dart';
 import '../../screens/common/report_screen.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../profile/person_picture.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //===================================================
 // NUBUZZ CARD
@@ -1950,10 +1951,10 @@ class _NubuzzCardState extends State<NubuzzCard>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    NameWithBadge(
+                      uid: widget.video.uid,
+                      text: displayName,
+                      badgeSize: 16,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 16,

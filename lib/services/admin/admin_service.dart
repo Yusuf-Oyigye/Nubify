@@ -369,7 +369,8 @@ class AdminService {
         'uid': uid,
         'day': day,
         'at': FieldValue.serverTimestamp(),
-      });
+        // Merged: the day's time spent (seconds) is kept.
+      }, SetOptions(merge: true));
     } catch (error) {
       debugPrint('Activity not recorded: $error');
     }

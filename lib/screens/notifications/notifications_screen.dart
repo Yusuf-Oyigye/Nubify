@@ -12,6 +12,7 @@ import '../stories/story_viewer_screen.dart';
 import '../huddles/huddle_launcher.dart';
 import '../games/game_table_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/profile/person_picture.dart';
 import 'announcement_screen.dart';
@@ -883,6 +884,17 @@ class _NotificationTile extends StatelessWidget {
                                       text: displayName,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+
+                                    // Their badge right after the name.
+                                    WidgetSpan(
+                                      alignment: PlaceholderAlignment.middle,
+                                      child: UserVerifiedBadge(
+                                        uid: senderId,
+                                        size: 14,
+                                        storedBadge: (userData['verifiedBadge'] ?? '').toString(),
+                                        padding: const EdgeInsets.only(left: 3),
                                       ),
                                     ),
 

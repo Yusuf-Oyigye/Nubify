@@ -15,6 +15,7 @@ import 'huddle_invite_sheet.dart';
 import 'huddle_people_sheet.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // NUB HUDDLES — LIVE ROOM
@@ -1088,10 +1089,11 @@ class _SpeakerTile extends StatelessWidget {
             muted: muted,
           ),
           const SizedBox(height: 6),
-          Text(
-            person.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          NameWithBadge(
+            uid: person.uid,
+            text: person.name,
+            center: true,
+            badgeSize: 13,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 13,

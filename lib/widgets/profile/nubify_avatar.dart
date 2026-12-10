@@ -63,14 +63,14 @@ abstract final class NubifyAvatarColors {
   static const Map<String, Color> byFacultyId = <String, Color>{
     'medicine': Color(0xFF29B6F6),
     'oral_dental_medicine': Color(0xFF2EAD70),
-    'pharmacy': Color(0xFFC6539B),
+    'pharmacy': Color(0xFF8D5B3A),
     'engineering': Color(0xFF607D8B),
     'computer_science': Color(0xFFC62828),
     'business_administration': Color(0xFFD59B18),
     'mass_communication_languages': Color(0xFF14286B),
     'physical_therapy': Color(0xFF12A7B8),
     'fine_arts': Color(0xFF8E5AD7),
-    'nursing': Color(0xFFE76F8A),
+    'nursing': Color(0xFFC6539B),
     'other': Color(0xFF37474F),
   };
 

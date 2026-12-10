@@ -748,3 +748,81 @@ class _LinePainter extends CustomPainter {
   @override
   bool shouldRepaint(_LinePainter old) => old.points != points || old.color != color;
 }
+
+//===================================================
+// LAST ACTIVE (live)
+//
+// "Online now" while the person has Nubify open on the
+// screen; otherwise the date and time (Cairo) they last
+// left the app. From userPresence (refreshed every minute
+// while the app is open), else users.lastActiveAt.
+//===================================================
+
+class AdminLastActive extends StatelessWidget {
+  const AdminLastActive({super.key, required this.uid, this.lastActiveAt, this.prefix = ''});
+
+  final String uid;
+
+  /// users/{uid}.lastActiveAt, when already read.
+  final DateTime? lastActiveAt;
+
+  /// Shown before it, e.g. "Joined: 05/12/2026   ·   ".
+  final String prefix;
+
+  static bool isOnline(Map<String, dynamic> presence, {DateTime? now}) {
+    if (presence['online'] != true) return false;
+    final Object? updated = presence['updatedAt'];
+    if (updated is! Timestamp) return false;
+    // Refreshed every 60 seconds while the app is open.
+    return (now ?? DateTime.now()).difference(updated.toDate()).inSeconds <= 150;
+  }
+
+  /// The latest moment known for the person.
+  static DateTime? lastSeen(Map<String, dynamic> presence, DateTime? lastActiveAt) {
+    final Object? seen = presence['lastSeenAt'];
+    final DateTime? fromPresence = seen is Timestamp ? seen.toDate() : null;
+    if (fromPresence == null) return lastActiveAt;
+    if (lastActiveAt == null) return fromPresence;
+    return fromPresence.isAfter(lastActiveAt) ? fromPresence : lastActiveAt;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle style = TextStyle(color: AdminColors.muted(context), fontSize: 12.5);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('userPresence').doc(uid).snapshots(),
+      builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
+        final Map<String, dynamic> presence = snap.data?.data() ?? const <String, dynamic>{};
+        if (isOnline(presence)) {
+          return Text.rich(
+            TextSpan(
+              style: style,
+              children: <InlineSpan>[
+                TextSpan(text: prefix),
+                const WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: EdgeInsets.only(right: 5),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: AdminColors.green, shape: BoxShape.circle),
+                      child: SizedBox.square(dimension: 8),
+                    ),
+                  ),
+                ),
+                TextSpan(
+                  text: context.tr('Online now'),
+                  style: const TextStyle(color: AdminColors.green, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          );
+        }
+        final DateTime? seen = lastSeen(presence, lastActiveAt);
+        return Text(
+          '$prefix${context.tr('Last active')}: ${seen == null ? context.tr('not recorded yet') : adminDate(seen, withTime: true)}',
+          style: style,
+        );
+      },
+    );
+  }
+}

@@ -17,6 +17,7 @@ import '../../widgets/games/player_game_profile.dart';
 import '../../widgets/games/pool_table_view.dart';
 import '../stories/story_people_picker_screen.dart';
 import 'turn_game_view.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // A GAME TABLE: waiting room → pool → result
@@ -928,10 +929,11 @@ class _GameTableScreenState extends State<GameTableScreen>
           children: <Widget>[
             GamesAvatar(name: name, photoUrl: photo, size: 58, ring: colour),
             const SizedBox(height: 8),
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            NameWithBadge(
+              uid: uid,
+              text: name,
+              center: true,
+              badgeSize: 13,
               style: const TextStyle(
                 color: GamesColors.ivory,
                 fontWeight: FontWeight.w700,
@@ -1094,9 +1096,11 @@ class _GameTableScreenState extends State<GameTableScreen>
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  uid == _me ? context.tr('You') : table.nameOf(uid),
-                  maxLines: 1,
+                NameWithBadge(
+                  uid: uid,
+                  text: uid == _me ? context.tr('You') : table.nameOf(uid),
+                  bounded: false,
+                  badgeSize: 13.5,
                   style: const TextStyle(
                     color: GamesColors.ivory,
                     fontWeight: FontWeight.w800,

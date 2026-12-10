@@ -1762,9 +1762,13 @@ match /calls/{callId} {
 
               ||
 
-              changedOnly([
-                'likeCount'
-              ])
+              (
+                changedOnly([
+                  'likeCount',
+                  'reactions'
+                ]) &&
+                onlyOwnReactionChanged()
+              )
 
               ||
 
@@ -1822,8 +1826,20 @@ match /calls/{callId} {
 
                 ||
 
+                (
+                  changedOnly([
+                    'likeCount',
+                    'reactions'
+                  ]) &&
+                  onlyOwnReactionChanged()
+                )
+
+                ||
+
+                // Someone replied to (or removed a reply to)
+                // this reply.
                 changedOnly([
-                  'likeCount'
+                  'replyCount'
                 ])
               );
 
@@ -2424,7 +2440,10 @@ match /calls/{callId} {
           request.resource.data.profileUid is string &&
           request.resource.data.profileUid != request.auth.uid &&
           request.resource.data.day is string &&
-          visitId == request.resource.data.day + '_' + request.auth.uid + '_' + request.resource.data.profileUid;
+          visitId == request.resource.data.day + '_' + request.auth.uid + '_' + request.resource.data.profileUid &&
+          // count and the time of each visit that day (Profile views).
+          (!('visits' in request.resource.data) ||
+            (request.resource.data.visits is list && request.resource.data.visits.size() <= 300));
       allow read: if hasAdminPermission('users.profile') || hasAdminPermission('dashboard.analytics');
       allow delete: if false;
     }
@@ -2457,10 +2476,20 @@ match /calls/{callId} {
     }
 
     // One record per person per active day (real DAU).
+    // seconds: time spent in the app that day (added by the
+    // app every minute while it is open).
     match /userActivity/{entryId} {
       allow create, update: if isSignedIn() &&
           request.resource.data.uid == request.auth.uid &&
-          entryId == request.resource.data.day + '_' + request.auth.uid;
+          entryId == request.resource.data.day + '_' + request.auth.uid &&
+          (
+            !('seconds' in request.resource.data) ||
+            (
+              request.resource.data.seconds is int &&
+              request.resource.data.seconds >= 0 &&
+              request.resource.data.seconds <= 86400
+            )
+          );
       allow read: if hasAdminPermission('dashboard.analytics') ||
           hasAdminPermission('dashboard.overview');
       allow delete: if false;

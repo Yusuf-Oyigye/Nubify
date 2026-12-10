@@ -23,6 +23,7 @@ import '../../services/notifications/push_notifications.dart';
 import '../map/nub_map_screen.dart';
 import '../trends/nub_trend_screen.dart';
 import '../../widgets/profile/person_picture.dart';
+import '../../services/common/app_presence.dart';
 
 //===================================================
 // NUBIFY — PREMIUM MENU SCREEN
@@ -425,6 +426,9 @@ class _MenuScreenState extends State<MenuScreen> {
       // This phone stops getting this account's
       // notifications first (needs the session).
       await PushNotifications.instance.stop();
+
+      // Shows as offline from now (needs the session too).
+      await AppPresence.instance.stop();
 
       await FirebaseAuth.instance.signOut();
     }
@@ -1085,7 +1089,7 @@ class _MenuScreenState extends State<MenuScreen> {
       ),
 
       _MenuItem(
-        'Support',
+        'Help and Support',
         Symbols.support_agent_rounded,
         nubifySky,
         () => _push(const NubifySupportScreen()),

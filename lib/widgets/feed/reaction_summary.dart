@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/nubify_text.dart';
 import '../common/nubify_reactions.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //===================================================
 // REACTION SUMMARY + WHO REACTED
@@ -446,10 +447,10 @@ class _ReactorsSheetState extends State<_ReactorsSheet> {
           ),
         ],
       ),
-      title: Text(
-        FeedPeople.name(context, data),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      title: NameWithBadge(
+        uid: uid,
+        text: FeedPeople.name(context, data),
+        storedBadge: (data['verifiedBadge'] ?? '').toString(),
         style: const TextStyle(fontWeight: FontWeight.w700),
       ),
       subtitle: username.isEmpty

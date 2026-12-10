@@ -9,6 +9,7 @@ import '../../utils/marketplace/marketplace_motion.dart';
 import '../../utils/marketplace/marketplace_theme.dart';
 import 'marketplace_brand_icon.dart';
 import '../../l10n/nubify_text.dart';
+import '../admin/nubify_verification_badge.dart';
 
 class MarketplaceListingCard extends StatefulWidget {
   const MarketplaceListingCard({
@@ -212,14 +213,17 @@ class _MarketplaceListingCardState extends State<MarketplaceListingCard> {
                           ),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text(
-                              listing.sellerName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: MarketplaceTheme.mutedText(context),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: NameWithBadge(
+                                uid: listing.sellerId,
+                                text: listing.sellerName,
+                                badgeSize: 12,
+                                style: TextStyle(
+                                  color: MarketplaceTheme.mutedText(context),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),

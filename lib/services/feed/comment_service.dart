@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../models/feed/nubify_reaction.dart';
 import '../notifications/notification_service.dart';
 
 class CommentService {
@@ -1036,6 +1037,88 @@ class CommentService {
         .get();
 
     return snapshot.exists;
+  }
+
+  //===================================================
+  // REACTIONS ON COMMENTS AND REPLIES
+  //
+  // Like the feed: tap the heart to like (or take it
+  // back), long-press to pick 🩵 🔥 😂 🥲 😍 🚀. The like
+  // itself stays in likes/{uid} (so likeCount counts it);
+  // the picked one is saved as reactions.{uid} on the
+  // comment or reply. [reaction] null = no longer liked.
+  //===================================================
+
+  Future<void> setCommentReaction({
+    required String postId,
+    required String commentId,
+    required NubifyReaction? reaction,
+  }) {
+    return _setReaction(
+      target: _firestore
+          .collection('posts')
+          .doc(postId)
+          .collection('comments')
+          .doc(commentId),
+      reaction: reaction,
+    );
+  }
+
+  Future<void> setReplyReaction({
+    required String postId,
+    required String commentId,
+    required String replyId,
+    required NubifyReaction? reaction,
+  }) {
+    return _setReaction(
+      target: _firestore
+          .collection('posts')
+          .doc(postId)
+          .collection('comments')
+          .doc(commentId)
+          .collection('replies')
+          .doc(replyId),
+      reaction: reaction,
+    );
+  }
+
+  Future<void> _setReaction({
+    required DocumentReference<Map<String, dynamic>> target,
+    required NubifyReaction? reaction,
+  }) async {
+    final String uid = _uid;
+
+    final DocumentReference<Map<String, dynamic>> likeRef = target
+        .collection('likes')
+        .doc(uid);
+
+    final bool liked = (await likeRef.get()).exists;
+
+    final WriteBatch batch = _firestore.batch();
+
+    if (reaction == null) {
+      if (!liked) {
+        return;
+      }
+      batch.delete(likeRef);
+      batch.update(target, <String, dynamic>{
+        'likeCount': FieldValue.increment(-1),
+        'reactions.$uid': FieldValue.delete(),
+      });
+    } else if (!liked) {
+      batch.set(likeRef, <String, dynamic>{
+        'uid': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      batch.update(target, <String, dynamic>{
+        'likeCount': FieldValue.increment(1),
+        'reactions.$uid': reaction.key,
+      });
+    } else {
+      batch.update(target, <String, dynamic>{'reactions.$uid': reaction.key});
+    }
+
+    await batch.commit();
   }
 
   //===================================================

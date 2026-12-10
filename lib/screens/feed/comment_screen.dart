@@ -17,6 +17,7 @@ import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/profile/person_picture.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
+import '../../widgets/common/nubify_reactions.dart';
 
 //===================================================
 // COMMENTS SCREEN
@@ -930,7 +931,14 @@ class _CommentsScreenState extends State<CommentsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
+          // With replies, a line runs from under the picture
+          // down to them (each reply then branches off it).
+          CustomPaint(
+            painter: _CommentStemPainter(
+              show: replyCount > 0,
+              color: _threadColor(context),
+            ),
+            child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               //===================================================
@@ -1063,11 +1071,21 @@ class _CommentsScreenState extends State<CommentsScreen> {
                           ),
                         ),
 
-                        _CommentLikeButton(
-                          postId: widget.postId,
-                          commentId: commentId,
+                        // Tap: like. Long-press: 🩵 🔥 😂 🥲 😍 🚀.
+                        _ReactionLikeButton(
+                          key: ValueKey<String>('comment-like-$commentId'),
                           likeCount: likeCount,
-                          commentService: _commentService,
+                          reactions: _reactionsOf(data),
+                          loadLiked: () => _commentService.hasLikedComment(
+                            postId: widget.postId,
+                            commentId: commentId,
+                          ),
+                          save: (NubifyReaction? reaction) =>
+                              _commentService.setCommentReaction(
+                                postId: widget.postId,
+                                commentId: commentId,
+                                reaction: reaction,
+                              ),
                         ),
                       ],
                     ),
@@ -1091,6 +1109,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
                   icon: const Icon(Icons.more_vert, size: 20),
                 ),
             ],
+          ),
           ),
 
           //===================================================
@@ -1653,179 +1672,6 @@ class _CommentImageViewer extends StatelessWidget {
 }
 
 //===================================================
-// COMMENT LIKE BUTTON
-//===================================================
-
-class _CommentLikeButton extends StatefulWidget {
-  final String postId;
-
-  final String commentId;
-
-  final int likeCount;
-
-  final CommentService commentService;
-
-  const _CommentLikeButton({
-    required this.postId,
-    required this.commentId,
-    required this.likeCount,
-    required this.commentService,
-  });
-
-  @override
-  State<_CommentLikeButton> createState() => _CommentLikeButtonState();
-}
-
-//===================================================
-// COMMENT LIKE STATE
-//===================================================
-
-class _CommentLikeButtonState extends State<_CommentLikeButton> {
-  bool _isLiked = false;
-
-  bool _loading = false;
-
-  late int _count;
-
-  //===================================================
-  // INIT
-  //===================================================
-
-  @override
-  void initState() {
-    super.initState();
-
-    _count = widget.likeCount;
-
-    _loadLike();
-  }
-
-  //===================================================
-  // KEEP LIVE FIRESTORE COUNT IN SYNC
-  //===================================================
-
-  @override
-  void didUpdateWidget(covariant _CommentLikeButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.likeCount != widget.likeCount && !_loading) {
-      _count = widget.likeCount;
-    }
-  }
-
-  //===================================================
-  // LOAD LIKE
-  //===================================================
-
-  Future<void> _loadLike() async {
-    try {
-      final bool liked = await widget.commentService.hasLikedComment(
-        postId: widget.postId,
-        commentId: widget.commentId,
-      );
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _isLiked = liked;
-      });
-    } catch (_) {}
-  }
-
-  //===================================================
-  // TOGGLE LIKE
-  //===================================================
-
-  Future<void> _toggleLike() async {
-    if (_loading) {
-      return;
-    }
-
-    final bool oldLiked = _isLiked;
-
-    final int oldCount = _count;
-
-    //===================================================
-    // OPTIMISTIC COMMENT LIKE
-    //
-    // CHANGE HEART + COUNT FIRST. FIRESTORE SYNCS AFTER.
-    //===================================================
-
-    setState(() {
-      _loading = true;
-
-      _isLiked = !oldLiked;
-
-      if (_isLiked) {
-        _count = oldCount + 1;
-      } else {
-        _count = oldCount > 0 ? oldCount - 1 : 0;
-      }
-    });
-
-    //===================================================
-    // DO NOT SHOW A LONG SPINNER
-    //===================================================
-
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-
-    if (mounted) {
-      setState(() {
-        _loading = false;
-      });
-    }
-
-    unawaited(
-      widget.commentService
-          .toggleCommentLike(postId: widget.postId, commentId: widget.commentId)
-          .catchError((Object error) {
-            debugPrint('Comment like error: $error');
-
-            if (!mounted) {
-              return;
-            }
-
-            setState(() {
-              _isLiked = oldLiked;
-
-              _count = oldCount;
-            });
-          }),
-    );
-  }
-
-  //===================================================
-  // BUILD
-  //===================================================
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _loading ? null : _toggleLike,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(
-            _isLiked ? Icons.favorite : Icons.favorite_border,
-            size: 15,
-            color: _isLiked ? const Color(0xFF29B6F6) : Colors.grey.shade600,
-          ),
-
-          const SizedBox(width: 3),
-
-          Text(
-            '$_count',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-//===================================================
 // REPLIES SECTION
 //===================================================
 
@@ -1901,10 +1747,12 @@ class _ReplyThreadPainter extends CustomPainter {
 
   static const double avatarRadius = 16;
 
-  // The replies section itself begins 18 pixels after the
-  // main comment. One extra pixel puts the root connector
-  // back on the main comment avatar's horizontal centre.
-  static const double rootConnectorX = 1;
+  // The replies section begins 18 pixels after the main
+  // comment; 2 more is the centre of its 40-pixel picture.
+  static const double rootConnectorX = _CommentStemPainter.x - 18;
+
+  // The rounded corner where a line turns into a reply.
+  static const double corner = 8;
 
   static const double rootContentIndent = 14;
 
@@ -1954,29 +1802,38 @@ class _ReplyThreadPainter extends CustomPainter {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), linePaint);
     }
 
-    // This elbow comes from this reply's exact parent.
+    // This curve comes from this reply's exact parent: down
+    // its line, then a rounded turn into this reply's
+    // picture (like a YouTube thread).
     final double parentX = _connectorX(depth);
 
     final double replyAvatarCenterX = _connectorX(depth + 1);
 
-    canvas.drawLine(
-      Offset(parentX, 0),
-      Offset(parentX, isLastSibling ? avatarCenterY : size.height),
+    final double turnY = avatarCenterY - corner < 0 ? 0 : avatarCenterY - corner;
+
+    canvas.drawPath(
+      Path()
+        ..moveTo(parentX, 0)
+        ..lineTo(parentX, turnY)
+        ..quadraticBezierTo(parentX, avatarCenterY, parentX + corner, avatarCenterY)
+        ..lineTo(replyAvatarCenterX - avatarRadius, avatarCenterY),
       linePaint,
     );
 
-    canvas.drawLine(
-      Offset(parentX, avatarCenterY),
-      Offset(replyAvatarCenterX, avatarCenterY),
-      linePaint,
-    );
+    // More replies to the same parent below: its line goes on.
+    if (!isLastSibling) {
+      canvas.drawLine(
+        Offset(parentX, turnY),
+        Offset(parentX, size.height),
+        linePaint,
+      );
+    }
 
-    // When this reply's children are expanded, begin their
-    // connector at this reply's own avatar and hand it to
-    // the following child row.
+    // This reply's own replies are shown: a line starts
+    // under its picture and is handed to the next row.
     if (showsChildren) {
       canvas.drawLine(
-        Offset(replyAvatarCenterX, avatarCenterY),
+        Offset(replyAvatarCenterX, avatarCenterY + avatarRadius),
         Offset(replyAvatarCenterX, size.height),
         linePaint,
       );
@@ -2003,7 +1860,10 @@ class _RepliesSectionState extends State<_RepliesSection> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   int _visibleReplies = 3;
-  final Set<String> _expandedReplyIds = <String>{};
+
+  // Replies to replies show at once (so each reply sits
+  // under the one it answers); these were closed by hand.
+  final Set<String> _collapsedReplyIds = <String>{};
   final GlobalKey _highlightedReplyKey = GlobalKey();
   bool _replyRevealScheduled = false;
 
@@ -2495,7 +2355,7 @@ class _RepliesSectionState extends State<_RepliesSection> {
           <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 
       final bool showsChildren =
-          nodeChildren.isNotEmpty && _expandedReplyIds.contains(document.id);
+          nodeChildren.isNotEmpty && !_collapsedReplyIds.contains(document.id);
 
       output.add(
         _ThreadedReplyItem(
@@ -2590,7 +2450,7 @@ class _RepliesSectionState extends State<_RepliesSection> {
                 if (parentId.isEmpty || !byId.containsKey(parentId)) {
                   break;
                 }
-                _expandedReplyIds.add(parentId);
+                _collapsedReplyIds.remove(parentId);
                 currentId = parentId;
               }
             }
@@ -2620,9 +2480,15 @@ class _RepliesSectionState extends State<_RepliesSection> {
             }).length;
 
             return Padding(
-              padding: const EdgeInsets.only(left: 18, top: 8),
+              padding: const EdgeInsets.only(left: 18),
 
-              child: Column(
+              // Carries the comment's line across the small gap
+              // above the first reply.
+              child: CustomPaint(
+                painter: _ReplyGapPainter(color: _threadColor(context)),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
 
                 children: <Widget>[
@@ -2653,6 +2519,8 @@ class _RepliesSectionState extends State<_RepliesSection> {
                       ),
                     ),
                 ],
+              ),
+                ),
               ),
             );
           },
@@ -2739,7 +2607,7 @@ class _RepliesSectionState extends State<_RepliesSection> {
 
           showsChildren: item.showsChildren,
 
-          color: Colors.grey.shade600,
+          color: _threadColor(context),
         ),
 
         child: Padding(
@@ -2942,16 +2810,26 @@ class _RepliesSectionState extends State<_RepliesSection> {
                               ),
                             ),
 
-                            _ReplyLikeButton(
-                              postId: widget.postId,
-
-                              commentId: widget.commentId,
-
-                              replyId: replyId,
-
+                            // Tap: like. Long-press: 🩵 🔥 😂 🥲 😍 🚀.
+                            _ReactionLikeButton(
+                              key: ValueKey<String>('reply-like-$replyId'),
                               likeCount: likeCount,
-
-                              commentService: widget.commentService,
+                              reactions: _reactionsOf(data),
+                              iconSize: 14,
+                              fontSize: 11,
+                              loadLiked: () =>
+                                  widget.commentService.hasLikedReply(
+                                    postId: widget.postId,
+                                    commentId: widget.commentId,
+                                    replyId: replyId,
+                                  ),
+                              save: (NubifyReaction? reaction) =>
+                                  widget.commentService.setReplyReaction(
+                                    postId: widget.postId,
+                                    commentId: widget.commentId,
+                                    replyId: replyId,
+                                    reaction: reaction,
+                                  ),
                             ),
                           ],
                         ),
@@ -2966,16 +2844,16 @@ class _RepliesSectionState extends State<_RepliesSection> {
                             child: GestureDetector(
                               onTap: () {
                                 setState(() {
-                                  if (_expandedReplyIds.contains(replyId)) {
-                                    _expandedReplyIds.remove(replyId);
+                                  if (_collapsedReplyIds.contains(replyId)) {
+                                    _collapsedReplyIds.remove(replyId);
                                   } else {
-                                    _expandedReplyIds.add(replyId);
+                                    _collapsedReplyIds.add(replyId);
                                   }
                                 });
                               },
 
                               child: Text(
-                                _expandedReplyIds.contains(replyId)
+                                !_collapsedReplyIds.contains(replyId)
                                     ? context.tr('Hide replies')
                                     : context.tr(
                                         childCount == 1
@@ -3031,171 +2909,307 @@ class _RepliesSectionState extends State<_RepliesSection> {
 }
 
 //===================================================
-// REPLY LIKE BUTTON
+// THREAD LINES
 //===================================================
 
-class _ReplyLikeButton extends StatefulWidget {
-  final String postId;
+Map<String, dynamic> _reactionsOf(Map<String, dynamic> data) {
+  final Object? reactions = data['reactions'];
+  if (reactions is Map) {
+    return reactions.map(
+      (Object? key, Object? value) =>
+          MapEntry<String, dynamic>(key.toString(), value),
+    );
+  }
+  return const <String, dynamic>{};
+}
 
-  final String commentId;
+Color _threadColor(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? Colors.white.withValues(alpha: 0.28)
+      : Colors.black.withValues(alpha: 0.22);
+}
 
-  final String replyId;
+// From under a comment's picture down to its replies.
+class _CommentStemPainter extends CustomPainter {
+  const _CommentStemPainter({required this.show, required this.color});
 
-  final int likeCount;
+  /// The centre of the comment's 40-pixel picture.
+  static const double x = 20;
 
-  final CommentService commentService;
+  /// Just under the picture.
+  static const double top = 44;
 
-  const _ReplyLikeButton({
-    required this.postId,
-    required this.commentId,
-    required this.replyId,
-    required this.likeCount,
-    required this.commentService,
-  });
+  final bool show;
+  final Color color;
 
   @override
-  State<_ReplyLikeButton> createState() => _ReplyLikeButtonState();
+  void paint(Canvas canvas, Size size) {
+    if (!show || size.height <= top) {
+      return;
+    }
+    canvas.drawLine(
+      const Offset(x, top),
+      Offset(x, size.height),
+      Paint()
+        ..color = color
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CommentStemPainter oldDelegate) =>
+      oldDelegate.show != show || oldDelegate.color != color;
+}
+
+// The few pixels between a comment and its first reply.
+class _ReplyGapPainter extends CustomPainter {
+  const _ReplyGapPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double x = _ReplyThreadPainter.rootConnectorX;
+    canvas.drawLine(
+      const Offset(x, 0),
+      Offset(x, size.height < 8 ? size.height : 8),
+      Paint()
+        ..color = color
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ReplyGapPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 //===================================================
-// REPLY LIKE STATE
+// LIKE BUTTON WITH REACTIONS (comments and replies)
+//
+// Looks like before: the outline heart, or the sky-blue
+// heart, and the count. Tap: like / take it back.
+// Long-press: the reactions fan out on an arc, like on
+// posts and stories; the picked one pops up and shows
+// in place of the heart. Other people's reactions show as
+// small emoji beside the count.
 //===================================================
 
-class _ReplyLikeButtonState extends State<_ReplyLikeButton> {
+class _ReactionLikeButton extends StatefulWidget {
+  const _ReactionLikeButton({
+    super.key,
+    required this.likeCount,
+    required this.reactions,
+    required this.loadLiked,
+    required this.save,
+    this.iconSize = 15,
+    this.fontSize = 12,
+  });
+
+  final int likeCount;
+
+  /// reactions.{uid} of the comment or reply.
+  final Map<String, dynamic> reactions;
+
+  final Future<bool> Function() loadLiked;
+
+  /// null = take the like back.
+  final Future<void> Function(NubifyReaction? reaction) save;
+
+  final double iconSize;
+
+  final double fontSize;
+
+  @override
+  State<_ReactionLikeButton> createState() => _ReactionLikeButtonState();
+}
+
+class _ReactionLikeButtonState extends State<_ReactionLikeButton> {
+  final String _uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+
   bool _isLiked = false;
 
-  bool _loading = false;
+  late int _count = widget.likeCount;
 
-  late int _count;
+  NubifyReaction? _mine;
 
-  //===================================================
-  // INIT
-  //===================================================
+  // Saves still on their way: until they land, the live
+  // values from the database are not taken over.
+  int _pending = 0;
+
+  NubifyReaction? _burst;
+
+  int _burstId = 0;
+
+  // Saves run one after another, so quick changes end on
+  // the last one.
+  Future<void> _queue = Future<void>.value();
 
   @override
   void initState() {
     super.initState();
-
-    _count = widget.likeCount;
-
+    _mine = NubifyReaction.fromKey(widget.reactions[_uid]);
     _loadLike();
   }
 
-  //===================================================
-  // KEEP LIVE FIRESTORE COUNT IN SYNC
-  //===================================================
-
   @override
-  void didUpdateWidget(covariant _ReplyLikeButton oldWidget) {
+  void didUpdateWidget(covariant _ReactionLikeButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.likeCount != widget.likeCount && !_loading) {
-      _count = widget.likeCount;
+    if (_pending > 0) {
+      return;
     }
+    _count = widget.likeCount;
+    _mine = NubifyReaction.fromKey(widget.reactions[_uid]);
   }
-
-  //===================================================
-  // LOAD LIKE
-  //===================================================
 
   Future<void> _loadLike() async {
     try {
-      final bool liked = await widget.commentService.hasLikedReply(
-        postId: widget.postId,
-        commentId: widget.commentId,
-        replyId: widget.replyId,
-      );
-
-      if (!mounted) {
-        return;
+      final bool liked = await widget.loadLiked();
+      if (mounted && _pending == 0) {
+        setState(() => _isLiked = liked);
       }
-
-      setState(() {
-        _isLiked = liked;
-      });
     } catch (_) {}
   }
 
-  //===================================================
-  // TOGGLE LIKE
-  //===================================================
+  NubifyReaction? get _shown =>
+      _isLiked ? (_mine ?? NubifyReaction.heart) : null;
 
-  Future<void> _toggleLike() async {
-    if (_loading) {
-      return;
-    }
-
+  void _apply(NubifyReaction? target) {
     final bool oldLiked = _isLiked;
-
     final int oldCount = _count;
+    final NubifyReaction? oldMine = _mine;
 
+    final bool liked = target != null;
     setState(() {
-      _loading = true;
-
-      _isLiked = !oldLiked;
-
-      if (_isLiked) {
+      if (liked && !oldLiked) {
         _count = oldCount + 1;
-      } else {
+      } else if (!liked && oldLiked) {
         _count = oldCount > 0 ? oldCount - 1 : 0;
       }
+      _isLiked = liked;
+      _mine = target;
+      _pending++;
     });
 
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-
-    if (mounted) {
-      setState(() {
-        _loading = false;
-      });
-    }
-
-    unawaited(
-      widget.commentService
-          .toggleReplyLike(
-            postId: widget.postId,
-            commentId: widget.commentId,
-            replyId: widget.replyId,
-          )
-          .catchError((Object error) {
-            debugPrint('Reply like error: $error');
-
-            if (!mounted) {
-              return;
-            }
-
-            setState(() {
-              _isLiked = oldLiked;
-
-              _count = oldCount;
-            });
-          }),
-    );
+    _queue = _queue.then((_) async {
+      try {
+        await widget.save(target);
+      } catch (error) {
+        debugPrint('Comment reaction error: $error');
+        if (mounted) {
+          setState(() {
+            _isLiked = oldLiked;
+            _count = oldCount;
+            _mine = oldMine;
+          });
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _pending--);
+        } else {
+          _pending--;
+        }
+      }
+    });
   }
 
-  //===================================================
-  // BUILD
-  //===================================================
+  void _playBurst(NubifyReaction reaction) {
+    final int id = ++_burstId;
+    setState(() => _burst = reaction);
+    Future<void>.delayed(ReactionBurst.duration, () {
+      if (mounted && _burstId == id) {
+        setState(() => _burst = null);
+      }
+    });
+  }
+
+  void _tap() {
+    final NubifyReaction? target = _isLiked ? null : NubifyReaction.heart;
+    if (target != null) {
+      _playBurst(target);
+    }
+    _apply(target);
+  }
+
+  Future<void> _longPress(BuildContext anchor) async {
+    final NubifyReaction? picked = await showReactionPicker(
+      anchor,
+      current: _shown,
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    _playBurst(picked);
+    _apply(picked);
+  }
+
+  // The two reactions most used by everyone (other than
+  // the plain heart), shown small beside the count.
+  List<String> _topEmoji() {
+    final Map<String, int> counts = <String, int>{};
+    widget.reactions.forEach((String uid, dynamic value) {
+      final NubifyReaction? reaction = NubifyReaction.fromKey(
+        uid == _uid ? _mine?.key : value,
+      );
+      if (reaction != null && reaction != NubifyReaction.heart) {
+        counts[reaction.emoji] = (counts[reaction.emoji] ?? 0) + 1;
+      }
+    });
+    final List<MapEntry<String, int>> sorted = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return sorted.take(2).map((MapEntry<String, int> e) => e.key).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _loading ? null : _toggleLike,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(
-            _isLiked ? Icons.favorite : Icons.favorite_border,
-            size: 14,
-            color: _isLiked ? const Color(0xFF29B6F6) : Colors.grey.shade600,
-          ),
+    final List<String> emoji = _topEmoji();
 
-          const SizedBox(width: 3),
-
-          Text(
-            '$_count',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
-          ),
-        ],
+    return Builder(
+      builder: (BuildContext anchor) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _tap,
+        onLongPress: () => _longPress(anchor),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                ReactionGlyph(
+                  reaction: _shown,
+                  size: widget.iconSize,
+                  emptyColor: Colors.grey.shade600,
+                ),
+                const SizedBox(width: 3),
+                if (emoji.isNotEmpty) ...<Widget>[
+                  Text(
+                    emoji.join(),
+                    style: TextStyle(fontSize: widget.fontSize - 1, height: 1),
+                  ),
+                  const SizedBox(width: 3),
+                ],
+                Text(
+                  '$_count',
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontSize: widget.fontSize,
+                  ),
+                ),
+              ],
+            ),
+            if (_burst != null)
+              Positioned(
+                left: -14,
+                top: -40,
+                child: ReactionBurst(
+                  key: ValueKey<int>(_burstId),
+                  reaction: _burst!,
+                  size: 42,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

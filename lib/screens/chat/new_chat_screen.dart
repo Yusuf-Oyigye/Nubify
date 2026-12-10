@@ -6,6 +6,7 @@ import '../../utils/profile/username_rules.dart';
 import 'conversation_screen.dart';
 import '../../widgets/common/search_highlight_text.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===============================
 // NEW CHAT SCREEN
@@ -330,7 +331,10 @@ class _NewChatScreenState
             : null,
       ),
       title:
-      SearchHighlightText(
+      Row(
+        children: <Widget>[
+          Flexible(
+            child: SearchHighlightText(
         text:
         name,
 
@@ -345,6 +349,14 @@ class _NewChatScreenState
           fontWeight:
           FontWeight.w700,
         ),
+            ),
+          ),
+          UserVerifiedBadge(
+            uid: document.id,
+            size: 15,
+            storedBadge: (user['verifiedBadge'] ?? '').toString(),
+          ),
+        ],
       ),
       subtitle:
       username

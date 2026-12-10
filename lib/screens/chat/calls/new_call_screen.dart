@@ -6,6 +6,7 @@ import '../../../utils/profile/username_rules.dart';
 import 'audio_call_screen.dart';
 import '../../profile/profile_screen.dart';
 import '../../../l10n/nubify_text.dart';
+import '../../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // DIRECT NEW CALL PICKER
@@ -200,10 +201,10 @@ class _NewCallScreenState extends State<NewCallScreen> {
                               : null,
                         ),
                       ),
-                      title: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      title: NameWithBadge(
+                        uid: document.id,
+                        text: name,
+                        storedBadge: (user['verifiedBadge'] ?? '').toString(),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: username.isEmpty

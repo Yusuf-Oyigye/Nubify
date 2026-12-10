@@ -91,7 +91,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('NUB Trend'), findsOneWidget);
-    expect(find.text('Top 50 on Campus'), findsOneWidget);
+    expect(find.text('See what everyone on campus is talking about right now.'), findsOneWidget);
+    expect(find.text('Top 50 on Campus'), findsNothing);
     expect(find.text('#1'), findsOneWidget);
     expect(find.text('#AnatomyExam'), findsOneWidget);
     expect(find.text('1.2K posts'), findsOneWidget);

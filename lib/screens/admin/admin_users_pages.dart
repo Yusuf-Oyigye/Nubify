@@ -510,9 +510,11 @@ class _AdminUserBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        Text(
-          '${context.tr('Joined')}: ${adminDate(joined)}   ·   ${context.tr('Last active')}: ${adminDate(lastActive, withTime: true)}',
-          style: TextStyle(color: AdminColors.muted(context), fontSize: 12.5),
+        // Online now, or the date and time they last left Nubify.
+        AdminLastActive(
+          uid: uid,
+          lastActiveAt: lastActive,
+          prefix: '${context.tr('Joined')}: ${adminDate(joined)}   ·   ',
         ),
         if ((data['accountStatusReason'] ?? '').toString().isNotEmpty && status != 'active')
           Padding(

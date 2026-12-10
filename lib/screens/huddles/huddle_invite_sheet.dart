@@ -10,6 +10,7 @@ import '../../services/chat/group_chat_service.dart';
 import '../../services/huddles/huddle_service.dart';
 import '../../widgets/huddles/huddle_ui.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // NUB HUDDLES — INVITE / SHARE
@@ -281,11 +282,11 @@ class _InvitePickerState extends State<_InvitePicker> {
                         photoUrl: (doc.data()['photoUrl'] ?? '').toString(),
                         size: 38,
                       ),
-                      title: Text(
-                        (doc.data()['fullName'] ?? doc.data()['username'] ?? '')
+                      title: NameWithBadge(
+                        uid: doc.id,
+                        storedBadge: (doc.data()['verifiedBadge'] ?? '').toString(),
+                        text: (doc.data()['fullName'] ?? doc.data()['username'] ?? '')
                             .toString(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text('@${doc.data()['username'] ?? ''}'),
                     ),

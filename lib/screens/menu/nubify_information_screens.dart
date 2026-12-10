@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../widgets/menu/nubify_menu_components.dart';
-import '../../widgets/common/translatable_text.dart';
 import '../../l10n/nubify_text.dart';
+
+export 'legal/nubify_legal_screen.dart';
 
 //===================================================
 // NUBIFY — ABOUT THE APP
@@ -371,92 +372,7 @@ class NubifyDeveloperScreen extends StatelessWidget {
 // LEGAL DOCUMENT TYPES
 //===================================================
 
-enum NubifyLegalType { terms, privacy }
 
-//===================================================
-// NUBIFY — TERMS AND PRIVACY POLICY
-//===================================================
-
-class NubifyLegalScreen extends StatelessWidget {
-  const NubifyLegalScreen({super.key, required this.type});
-
-  final NubifyLegalType type;
-
-  @override
-  Widget build(BuildContext context) {
-    final isTerms = type == NubifyLegalType.terms;
-
-    final title = isTerms ? 'Terms and Conditions' : 'Privacy Policy';
-
-    // The owner can publish a translation next to the
-    // English (body_ar, title_ar ...); otherwise readers
-    // get the English with a Translate link.
-    final String language = Localizations.localeOf(context).languageCode;
-
-    return NubifyMenuPage(
-      title: context.tr(title),
-
-      subtitle: isTerms
-          ? context.tr('The official Nubify terms, when published.')
-          : context.tr('The official Nubify privacy policy, when published.'),
-
-      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('nubify_public_pages')
-            .doc(isTerms ? 'terms' : 'privacy')
-            .snapshots(),
-
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return _EmptyPublishedPage(
-              icon: Icons.wifi_off_rounded,
-              title: context.tr('Document unavailable'),
-              message:
-                  context.tr('We could not load this page right now. Please retry later.'),
-            );
-          }
-
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final data = snapshot.data?.data();
-
-          final String translated =
-              (data?['body_$language'] ?? '').toString().trim();
-
-          final text = translated.isNotEmpty
-              ? translated
-              : (data?['body'] ?? '').toString().trim();
-
-          if (data?['published'] != true || text.isEmpty) {
-            return _EmptyPublishedPage(
-              icon: isTerms ? Icons.gavel_rounded : Icons.shield_outlined,
-
-              title: context.tr('Official document not yet published'),
-
-              message: context.tr(
-                'No approved {title} is configured. Do not treat this as a legal policy.',
-                {'title': context.tr(title)},
-              ),
-            );
-          }
-
-          return _TextPanel(
-            title: (data?['title_$language'] ??
-                    data?['title'] ??
-                    context.tr(title))
-                .toString(),
-
-            content: text,
-
-            translatable: translated.isEmpty,
-          );
-        },
-      ),
-    );
-  }
-}
 //===================================================
 // NUB — THE UNIVERSITY
 //===================================================
@@ -528,15 +444,10 @@ class _TextPanel extends StatelessWidget {
   const _TextPanel({
     required this.title,
     required this.content,
-    this.translatable = false,
   });
 
   final String title;
   final String content;
-
-  // Shows the Translate link under the text (published
-  // documents only in English).
-  final bool translatable;
 
   TextStyle _contentStyle(BuildContext context) => TextStyle(
     fontSize: 14.5,
@@ -573,14 +484,7 @@ class _TextPanel extends StatelessWidget {
 
           const SizedBox(height: 14),
 
-          if (translatable)
-            TranslatableText(
-              text: content,
-              builder: (String shown) =>
-                  SelectableText(shown, style: _contentStyle(context)),
-            )
-          else
-            SelectableText(content, style: _contentStyle(context)),
+          SelectableText(content, style: _contentStyle(context)),
         ],
       ),
     );

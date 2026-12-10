@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
 import 'reaction_summary.dart' show FeedPeople;
+import '../admin/nubify_verification_badge.dart';
 
 //===================================================
 // TAGGED PEOPLE
@@ -169,10 +170,10 @@ class _TaggedPeopleSheetState extends State<_TaggedPeopleSheet> {
         backgroundImage: photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
         child: photoUrl.isEmpty ? const Icon(Icons.person) : null,
       ),
-      title: Text(
-        FeedPeople.name(context, data),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      title: NameWithBadge(
+        uid: uid,
+        text: FeedPeople.name(context, data),
+        storedBadge: (data['verifiedBadge'] ?? '').toString(),
         style: const TextStyle(fontWeight: FontWeight.w700),
       ),
       subtitle: username.isEmpty

@@ -6,6 +6,7 @@ import '../../services/stories/story_service.dart';
 import '../../utils/common/nubify_time.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 class StoryViewersScreen
     extends StatelessWidget {
@@ -215,8 +216,10 @@ class StoryViewersScreen
                     ),
 
                     title:
-                    Text(
-                      fullName
+                    NameWithBadge(
+                      uid: uid,
+                      storedBadge: (userData['verifiedBadge'] ?? '').toString(),
+                      text: fullName
                           .trim()
                           .isNotEmpty
                           ? NubifyNames.display(fullName)

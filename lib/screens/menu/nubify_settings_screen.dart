@@ -126,7 +126,7 @@ class NubifySettingsScreen extends StatelessWidget {
           // SUPPORT
           //=========================================
           _SettingsLink(
-            label: context.tr('Support'),
+            label: context.tr('Help and Support'),
             icon: Icons.support_agent_rounded,
             color: nubifySky,
             onTap: () {

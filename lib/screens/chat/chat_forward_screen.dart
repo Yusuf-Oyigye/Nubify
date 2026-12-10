@@ -10,6 +10,7 @@ import '../../services/chat/chat_share_service.dart';
 import '../../services/chat/group_chat_service.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // CHAT FORWARD / SHARE SCREEN
@@ -420,7 +421,11 @@ class _ChatForwardScreenState extends State<ChatForwardScreen> {
                         : null,
                   ),
 
-                  title: Text(name),
+                  title: NameWithBadge(
+                    uid: document.id,
+                    text: name,
+                    storedBadge: (data['verifiedBadge'] ?? '').toString(),
+                  ),
 
                   subtitle: username.trim().isNotEmpty
                       ? Text('@$username')

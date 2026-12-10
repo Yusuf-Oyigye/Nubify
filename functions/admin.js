@@ -27,7 +27,7 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {logger} = require("firebase-functions");
-const {getFirestore, FieldValue, Timestamp} = require("firebase-admin/firestore");
+const {getFirestore, FieldValue, Timestamp, AggregateField} = require("firebase-admin/firestore");
 
 const REGION = "europe-west1";
 const SUPER_ADMIN_UID = "kLMNyzE7q9eoatfHuZrXZ7sb7vb2";
@@ -792,7 +792,8 @@ const OPERATIONS = new Map([
   ["unpinPost", unpinPost],
 ]);
 
-exports.nubifyAdminAction = onCall({region: REGION}, async (request) => {
+// 120 s: the activity ranking counts many things per person.
+exports.nubifyAdminAction = onCall({region: REGION, timeoutSeconds: 120}, async (request) => {
   if (!request.auth) deny();
   const data = request.data && typeof request.data === "object" ? request.data : {};
   const op = text(data.op, 40);
@@ -1994,7 +1995,173 @@ async function messagingStats(db, actor) {
   return {conversations, groups, messages: all, messagesToday: todayCount, days};
 }
 
+// ---------------------------------------------------
+// ACTIVE USERS RANKED BY ENGAGEMENT
+//
+// For one period (today, 7, 30 or 365 days, or all time):
+// everyone who used Nubify in it, ranked by what they did
+// in it. Each count is weighted and added up; the highest
+// total is number 1. Time spent and active days come from
+// userActivity (time is recorded by the app from
+// 10 December 2026). Results are kept for 5 minutes.
+// ---------------------------------------------------
+
+const RANK_PERIODS = {day: 0, week: 7, month: 30, year: 365, all: -1};
+const RANK_WEIGHTS = {
+  posts: 5,
+  stories: 3,
+  comments: 3,
+  replies: 2,
+  likes: 1,
+  games: 2,
+  nubi: 2,
+  arabic: 1,
+  listings: 3,
+  days: 4,
+  minutes: 0.2,
+};
+const RANK_LIMIT = 300;
+const RANK_CACHE_MS = 5 * 60000;
+
+function rankScore(counts) {
+  let total = 0;
+  for (const [key, weight] of Object.entries(RANK_WEIGHTS)) {
+    total += (Number(counts[key]) || 0) * weight;
+  }
+  return Math.round(total * 10) / 10;
+}
+
+async function engagementFor(db, uid, start, startDay, missing) {
+  const safe = async (name, work) => {
+    try {
+      return await work();
+    } catch (error) {
+      // Usually an index still being built: say so instead
+      // of failing the whole list.
+      missing.add(name);
+      logger.warn("Ranking count failed", {name, error: String(error)});
+      return 0;
+    }
+  };
+  const count = (name, query) => safe(name, async () => (await query.count().get()).data().count);
+  const since = (query, field) => query.where(field, ">=", start);
+  const [posts, stories, comments, replies, likes, games, nubi, arabic, listings, activity] = await Promise.all([
+    count("posts", since(db.collection("posts").where("uid", "==", uid), "createdAt")),
+    count("stories", since(db.collection("stories").where("uid", "==", uid), "createdAt")),
+    count("comments", since(db.collectionGroup("comments").where("uid", "==", uid), "createdAt")),
+    count("replies", since(db.collectionGroup("replies").where("uid", "==", uid), "createdAt")),
+    count("likes", since(db.collectionGroup("likes").where("uid", "==", uid), "createdAt")),
+    count("games", since(db.collection("gameTables").where("memberIds", "array-contains", uid), "finishedAt")),
+    count("nubi", since(db.collection("nubiUsage").where("uid", "==", uid), "createdAt")),
+    count("arabic", since(db.collection("egyptianArabicProgress").doc(uid).collection("reviews"), "reviewedAt")),
+    count("listings", since(db.collection("marketplaceProducts").where("sellerId", "==", uid), "createdAt")),
+    safe("activity", async () => {
+      const snap = await db.collection("userActivity")
+        .where("uid", "==", uid)
+        .where("day", ">=", startDay)
+        .aggregate({days: AggregateField.count(), seconds: AggregateField.sum("seconds")})
+        .get();
+      return snap.data();
+    }),
+  ]);
+  const days = activity && typeof activity === "object" ? Number(activity.days) || 0 : 0;
+  const seconds = activity && typeof activity === "object" ? Number(activity.seconds) || 0 : 0;
+  return {
+    posts, stories, comments, replies, likes, games, nubi, arabic, listings,
+    days,
+    minutes: Math.round(seconds / 60),
+  };
+}
+
+async function activeRanking(db, actor, data) {
+  if (!can(actor, "dashboard.analytics") && !can(actor, "dashboard.overview")) deny();
+  const period = text(data.period, 10);
+  if (!Object.prototype.hasOwnProperty.call(RANK_PERIODS, period)) invalid("Unknown period.");
+  const cacheRef = db.collection("adminRankings").doc(period);
+  if (data.refresh !== true) {
+    const cached = await cacheRef.get();
+    const at = cached.get("computedAt");
+    if (cached.exists && at && Date.now() - at.toMillis() < RANK_CACHE_MS) {
+      return {...cached.data(), computedAt: at.toMillis(), cached: true};
+    }
+  }
+
+  const now = Date.now();
+  const w = cairoWall(now);
+  const days = RANK_PERIODS[period];
+  const startMs = days < 0 ? 1 : days === 0 ? cairoDayStart(w.year, w.month, w.day) : now - days * DAY;
+  const start = Timestamp.fromMillis(startMs);
+  const startDay = days < 0 ? "0000-00-00" : cairoDayKey(startMs);
+
+  // Who used Nubify in the period (the same people the
+  // dashboard cards count).
+  let uids;
+  if (period === "day") {
+    const snap = await db.collection("userActivity").where("day", "==", cairoDayKey(now)).get();
+    uids = [...new Set(snap.docs.map((d) => text(d.get("uid"), 128)).filter((u) => u))];
+  } else {
+    const snap = await db.collection("users")
+      .where("lastActiveAt", ">=", start)
+      .orderBy("lastActiveAt", "desc")
+      .limit(RANK_LIMIT)
+      .select()
+      .get();
+    uids = snap.docs.map((d) => d.id);
+  }
+  uids = uids.slice(0, RANK_LIMIT);
+
+  const profiles = new Map();
+  for (let i = 0; i < uids.length; i += 100) {
+    const refs = uids.slice(i, i + 100).map((u) => db.collection("users").doc(u));
+    if (refs.length === 0) continue;
+    const docs = await db.getAll(...refs);
+    for (const doc of docs) profiles.set(doc.id, doc.exists ? doc.data() : {});
+  }
+
+  const missing = new Set();
+  const rows = [];
+  // Ten people at a time keeps the database calm.
+  for (let i = 0; i < uids.length; i += 10) {
+    const part = await Promise.all(uids.slice(i, i + 10).map(async (uid) => {
+      const counts = await engagementFor(db, uid, start, startDay, missing);
+      const user = profiles.get(uid) || {};
+      const last = user.lastActiveAt && typeof user.lastActiveAt.toMillis === "function" ? user.lastActiveAt.toMillis() : 0;
+      return {
+        uid,
+        fullName: text(user.fullName, 120),
+        username: text(user.username, 60),
+        photoUrl: text(user.photoUrl, 1000),
+        faculty: text(user.faculty, 120),
+        badge: uid === SUPER_ADMIN_UID ? "gold" : text(user.verifiedBadge, 10),
+        lastActiveAt: last,
+        counts,
+        score: rankScore(counts),
+      };
+    }));
+    rows.push(...part);
+  }
+  rows.sort((a, b) => b.score - a.score || b.lastActiveAt - a.lastActiveAt);
+  rows.forEach((row, index) => {
+    row.rank = index + 1;
+  });
+
+  const result = {
+    period,
+    start: startMs,
+    weights: RANK_WEIGHTS,
+    rows,
+    missing: [...missing].sort(),
+    limited: uids.length >= RANK_LIMIT,
+  };
+  // Only keep a full answer for reuse.
+  if (missing.size === 0) {
+    await cacheRef.set({...result, computedAt: FieldValue.serverTimestamp()});
+  }
+  return {...result, computedAt: now, cached: false};
+}
+
 for (const [name, fn] of Object.entries({
+  activeRanking,
   messagingStats,
   exploreAdd,
   exploreRename,

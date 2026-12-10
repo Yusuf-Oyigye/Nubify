@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nubify/l10n/nubify_text.dart';
+import 'package:nubify/l10n/translations/activity.dart';
 import 'package:nubify/l10n/translations/admin.dart';
 import 'package:nubify/l10n/translations/chat.dart';
 import 'package:nubify/l10n/translations/egyptian_arabic.dart';
@@ -34,6 +35,7 @@ void main() {
         'profile': profileTranslations,
         'stories': storiesTranslations,
         'trends': trendsTranslations,
+        'activity': activityTranslations,
       };
 
   final RegExp placeholder = RegExp(r'\{[a-zA-Z0-9]+\}');

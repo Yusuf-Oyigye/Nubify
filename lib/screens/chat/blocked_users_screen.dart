@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../services/profile/profile_service.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===============================
 // BLOCKED USERS SCREEN
@@ -335,8 +336,9 @@ class BlockedUsersScreen
                           : null,
                     ),
                     title:
-                    Text(
-                      name,
+                    NameWithBadge(
+                      uid: blockedUid,
+                      text: name,
                       style:
                       TextStyle(
                         color:

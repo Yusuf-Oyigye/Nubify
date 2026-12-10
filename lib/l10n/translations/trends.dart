@@ -4,7 +4,7 @@
 const Map<String, Map<String, String>>
 trendsTranslations = <String, Map<String, String>>{
   'ar': <String, String>{
-    'Top 50 on Campus': 'أفضل 50 في الحرم',
+    'See what everyone on campus is talking about right now.': 'شاهد ما يتحدث عنه الجميع في الحرم الجامعي الآن.',
     'Search topics': 'ابحث عن المواضيع',
     'Updated just now': 'تم التحديث الآن',
     'Updated {count} min ago': 'تم التحديث قبل {count} دقيقة',
@@ -26,7 +26,7 @@ trendsTranslations = <String, Map<String, String>>{
     'No posts for this topic yet.': 'لا توجد منشورات عن هذا الموضوع بعد.',
   },
   'fr': <String, String>{
-    'Top 50 on Campus': 'Top 50 du campus',
+    'See what everyone on campus is talking about right now.': 'Découvrez de quoi tout le campus parle en ce moment.',
     'Search topics': 'Rechercher des sujets',
     'Updated just now': 'Mis à jour à l\'instant',
     'Updated {count} min ago': 'Mis à jour il y a {count} min',
@@ -48,7 +48,7 @@ trendsTranslations = <String, Map<String, String>>{
     'No posts for this topic yet.': 'Aucune publication sur ce sujet pour l\'instant.',
   },
   'ha': <String, String>{
-    'Top 50 on Campus': 'Manyan 50 a Harabar',
+    'See what everyone on campus is talking about right now.': 'Duba abin da kowa a harabar jami\'a ke magana a kai yanzu.',
     'Search topics': 'Nemo batutuwa',
     'Updated just now': 'An sabunta yanzu',
     'Updated {count} min ago': 'An sabunta minti {count} da suka wuce',
@@ -70,7 +70,7 @@ trendsTranslations = <String, Map<String, String>>{
     'No posts for this topic yet.': 'Babu rubutu kan wannan batu tukuna.',
   },
   'yo': <String, String>{
-    'Top 50 on Campus': 'Àwọn 50 Tó Ga Jùlọ Ní Ọgbà',
+    'See what everyone on campus is talking about right now.': 'Wo ohun tí gbogbo ènìyàn ní ọgbà ń sọ̀rọ̀ nípa rẹ̀ báyìí.',
     'Search topics': 'Wá àwọn kókó ọ̀rọ̀',
     'Updated just now': 'A ṣẹ̀ṣẹ̀ ṣe ìmúdójúìwọ̀n',
     'Updated {count} min ago': 'A ṣe ìmúdójúìwọ̀n ní ìṣẹ́jú {count} sẹ́yìn',
@@ -92,7 +92,7 @@ trendsTranslations = <String, Map<String, String>>{
     'No posts for this topic yet.': 'Kò tíì sí ìfiránṣẹ́ kankan nípa kókó yìí.',
   },
   'hi': <String, String>{
-    'Top 50 on Campus': 'कैंपस के टॉप 50',
+    'See what everyone on campus is talking about right now.': 'देखिए अभी पूरे कैंपस में किस बारे में बात हो रही है।',
     'Search topics': 'विषय खोजें',
     'Updated just now': 'अभी अपडेट हुआ',
     'Updated {count} min ago': '{count} मिनट पहले अपडेट हुआ',

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../utils/marketplace/marketplace_theme.dart';
 import 'marketplace_seller_store_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // CAMPUS SELLERS — NO SEPARATE SELLER REGISTRATION
@@ -375,10 +376,11 @@ class _CampusSellersScreenState extends State<CampusSellersScreen> {
                                         //===================================================
                                         // SELLER NAME
                                         //===================================================
-                                        Text(
-                                          seller.name,
+                                        NameWithBadge(
+                                          uid: seller.id,
+                                          text: seller.name,
                                           maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
+                                          center: true,
                                           textAlign: TextAlign.center,
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w900,

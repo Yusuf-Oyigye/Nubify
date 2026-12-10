@@ -229,7 +229,17 @@
     {"collectionGroup":"announcements","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"expiresAt","order":"ASCENDING"}]},
     {"collectionGroup":"marketplaceProducts","queryScope":"COLLECTION","fields":[{"fieldPath":"adminRemoved","order":"ASCENDING"},{"fieldPath":"adminRemovedAt","order":"DESCENDING"}]},
     {"collectionGroup":"profileVisits","queryScope":"COLLECTION","fields":[{"fieldPath":"profileUid","order":"ASCENDING"},{"fieldPath":"day","order":"ASCENDING"}]},
-    {"collectionGroup":"trend_post_topics","queryScope":"COLLECTION","fields":[{"fieldPath":"topicKeys","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"DESCENDING"}]}
+    {"collectionGroup":"trend_post_topics","queryScope":"COLLECTION","fields":[{"fieldPath":"topicKeys","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
+    {"collectionGroup":"posts","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
+    {"collectionGroup":"stories","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
+    {"collectionGroup":"comments","queryScope":"COLLECTION_GROUP","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
+    {"collectionGroup":"replies","queryScope":"COLLECTION_GROUP","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
+    {"collectionGroup":"likes","queryScope":"COLLECTION_GROUP","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
+    {"collectionGroup":"gameTables","queryScope":"COLLECTION","fields":[{"fieldPath":"memberIds","arrayConfig":"CONTAINS"},{"fieldPath":"finishedAt","order":"ASCENDING"}]},
+    {"collectionGroup":"nubiUsage","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
+    {"collectionGroup":"marketplaceProducts","queryScope":"COLLECTION","fields":[{"fieldPath":"sellerId","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
+    {"collectionGroup":"userActivity","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"day","order":"ASCENDING"}]},
+    {"collectionGroup":"profileVisits","queryScope":"COLLECTION","fields":[{"fieldPath":"profileUid","order":"ASCENDING"},{"fieldPath":"at","order":"DESCENDING"}]}
   ],
   "fieldOverrides": [
     {

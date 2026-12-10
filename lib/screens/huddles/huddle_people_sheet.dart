@@ -6,6 +6,7 @@ import '../../widgets/huddles/huddle_ui.dart';
 import '../../widgets/profile/report_user_dialog.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // NUB HUDDLES — PEOPLE PANEL
@@ -176,13 +177,15 @@ class _RequestRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              person.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: NameWithBadge(
+                uid: person.uid,
+                text: person.name,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -280,10 +283,9 @@ class _PersonRow extends StatelessWidget {
         size: 38,
         handRaised: person.handRaised,
       ),
-      title: Text(
-        _isMe ? '${person.name} (you)' : person.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      title: NameWithBadge(
+        uid: person.uid,
+        text: _isMe ? '${person.name} (you)' : person.name,
         style: const TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.w600,

@@ -15,6 +15,7 @@ import '../chat/conversation_screen.dart';
 import 'marketplace_listing_details_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 class MarketplaceSellerStoreScreen extends StatefulWidget {
   const MarketplaceSellerStoreScreen({super.key, required this.sellerId});
@@ -504,10 +505,12 @@ class _SellerProfileCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      name,
+                    NameWithBadge(
+                      uid: (profile['uid'] ?? '').toString(),
+                      storedBadge: (profile['verifiedBadge'] ?? '').toString(),
+                      text: name,
                       maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      badgeSize: 21,
                       style: const TextStyle(
                         fontSize: 23,
                         height: 1.15,

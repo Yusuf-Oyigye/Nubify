@@ -5,6 +5,7 @@ import '../../services/huddles/huddle_service.dart';
 import '../../widgets/huddles/huddle_ui.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // NUB HUDDLES — LIVE CHAT
@@ -311,8 +312,10 @@ class _Bubble extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    message.name,
+                  NameWithBadge(
+                    uid: message.uid,
+                    text: message.name,
+                    badgeSize: 12.5,
                     style: const TextStyle(
                       color: HuddleColors.sky,
                       fontSize: 12.5,

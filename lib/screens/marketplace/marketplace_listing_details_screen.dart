@@ -20,10 +20,10 @@ import '../chat/conversation_screen.dart';
 import 'create_marketplace_listing_screen.dart';
 import 'marketplace_seller_store_screen.dart';
 import '../../widgets/common/translatable_text.dart';
-import '../profile/profile_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../common/report_screen.dart';
 import '../../services/admin/admin_service.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 class MarketplaceListingDetailsScreen extends StatefulWidget {
   const MarketplaceListingDetailsScreen({super.key, required this.listingId});
@@ -348,6 +348,14 @@ class _MarketplaceListingDetailsScreenState
                   style: TextStyle(fontWeight: FontWeight.w900),
                 ),
                 actions: <Widget>[
+                  // Save: the heart turns red and the listing is
+                  // added to your Saved Listings (tap again to
+                  // take it out).
+                  if (!owner)
+                    _SaveListingButton(
+                      listingId: listing.listingId,
+                      service: _service,
+                    ),
                   if (owner || !listing.isAvailable)
                     IconButton(
                       tooltip: context.tr('Share listing'),
@@ -599,11 +607,14 @@ class _MarketplaceListingDetailsScreenState
                     const SizedBox(height: 30),
                     InkWell(
                       borderRadius: BorderRadius.circular(18),
+                      // The seller's Marketplace profile (their
+                      // store); it links on to their Nubify profile.
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute<void>(
-                          builder: (_) =>
-                              ProfileScreen(userId: listing.sellerId),
+                          builder: (_) => MarketplaceSellerStoreScreen(
+                            sellerId: listing.sellerId,
+                          ),
                         ),
                       ),
                       child: Padding(
@@ -624,10 +635,10 @@ class _MarketplaceListingDetailsScreenState
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
-                                  Text(
-                                    listing.sellerName,
+                                  NameWithBadge(
+                                    uid: listing.sellerId,
+                                    text: listing.sellerName,
                                     maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w900,
                                       fontSize: 15,
@@ -909,6 +920,91 @@ class _UnavailableListingView extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+//===================================================
+// SAVE THIS LISTING (the heart in the top bar)
+//===================================================
+
+class _SaveListingButton extends StatefulWidget {
+  const _SaveListingButton({required this.listingId, required this.service});
+
+  final String listingId;
+  final MarketplaceService service;
+
+  @override
+  State<_SaveListingButton> createState() => _SaveListingButtonState();
+}
+
+class _SaveListingButtonState extends State<_SaveListingButton> {
+  late final Stream<Set<String>> _savedIds = widget.service.watchSavedIds();
+
+  // Shown at once while the save goes through.
+  bool? _optimistic;
+  bool _busy = false;
+
+  Future<void> _toggle(bool saved) async {
+    if (_busy) {
+      return;
+    }
+    final bool next = !saved;
+    setState(() {
+      _busy = true;
+      _optimistic = next;
+    });
+    try {
+      await widget.service.setSaved(widget.listingId, saved: next);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                next
+                    ? context.tr('Saved to your Saved Listings.')
+                    : context.tr('Removed from your Saved Listings.'),
+              ),
+            ),
+          );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _optimistic = saved);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('Could not update Saved Listings.'))),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<Set<String>>(
+      stream: _savedIds,
+      builder: (BuildContext context, AsyncSnapshot<Set<String>> snapshot) {
+        final bool stored = snapshot.data?.contains(widget.listingId) ?? false;
+        final bool saved = _busy ? (_optimistic ?? stored) : stored;
+        return IconButton(
+          tooltip: saved ? context.tr('Remove from saved') : context.tr('Save listing'),
+          onPressed: () => _toggle(saved),
+          icon: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            transitionBuilder: (Widget child, Animation<double> animation) =>
+                ScaleTransition(scale: animation, child: child),
+            child: Icon(
+              saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              key: ValueKey<bool>(saved),
+              color: saved ? Colors.redAccent : Colors.white,
+            ),
+          ),
+        );
+      },
     );
   }
 }

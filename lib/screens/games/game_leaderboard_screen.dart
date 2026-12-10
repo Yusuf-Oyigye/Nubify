@@ -8,6 +8,7 @@ import '../../widgets/games/games_style.dart';
 import '../../widgets/games/player_game_profile.dart';
 import '../../widgets/games/pool_table_view.dart';
 import 'games_hub_screen.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // LEADERBOARDS
@@ -325,10 +326,11 @@ class _GameLeaderboardViewState extends State<GameLeaderboardView> {
               ring: c,
             ),
             const SizedBox(height: 8),
-            Text(
-              s.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            NameWithBadge(
+              uid: s.uid,
+              text: s.name,
+              center: true,
+              badgeSize: 14,
               style: const TextStyle(
                 color: GamesColors.ivory,
                 fontWeight: FontWeight.w800,
@@ -453,6 +455,7 @@ class GameLeaderboardRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                    UserVerifiedBadge(uid: stats.uid, size: 14),
                     if (stats.streak >= 2) ...<Widget>[
                       const SizedBox(width: 6),
                       Text(

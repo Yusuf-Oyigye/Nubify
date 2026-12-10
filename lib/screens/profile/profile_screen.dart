@@ -35,6 +35,7 @@ import '../../utils/profile/name_transliteration.dart';
 import '../onboarding/nubify_onboarding.dart' show nubifyDeveloperUid;
 import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../utils/common/cairo_time.dart';
+import 'profile_views_screen.dart';
 
 //===================================================
 // PROFILE SCREEN
@@ -158,6 +159,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   // The founder's gold (tick and card on the developer's profile).
   static const Color _founderGold = Color(0xFFF2B01E);
 
+  // The green of the official (green) verification seal.
+  static const Color _officialGreen = Color(0xFF22B567);
+
   //===================================================
   // PROFILE UID
   //===================================================
@@ -235,12 +239,16 @@ class _ProfileScreenState extends State<ProfileScreen>
     final String them = _profileUid;
     if (me.isEmpty || them.isEmpty || me == them) return;
     final String day = CairoTime.dayKey(DateTime.now());
+    // One record per visitor and day: how many times, and
+    // the time of each visit (Profile views).
     FirebaseFirestore.instance.collection('profileVisits').doc('${day}_${me}_$them').set(<String, dynamic>{
       'profileUid': them,
       'visitorUid': me,
       'day': day,
       'at': FieldValue.serverTimestamp(),
-    }).catchError((Object error) {
+      'count': FieldValue.increment(1),
+      'visits': FieldValue.arrayUnion(<Timestamp>[Timestamp.now()]),
+    }, SetOptions(merge: true)).catchError((Object error) {
       debugPrint('Profile visit not recorded: $error');
     });
   }
@@ -823,6 +831,31 @@ class _ProfileScreenState extends State<ProfileScreen>
                     );
                   },
                 ),
+              //===================================================
+              // PROFILE VIEWS (the Super Admin's own profile)
+              //===================================================
+
+              if (_isOwner && _profileUid == nubifyDeveloperUid)
+                ListTile(
+                  leading: const Icon(Icons.visibility_outlined),
+
+                  title: Text(context.tr('Profile views')),
+
+                  subtitle: Text(context.tr('Who viewed your profile, when and how often')),
+
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+
+                    Navigator.push(
+                      context,
+
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ProfileViewsScreen(),
+                      ),
+                    );
+                  },
+                ),
+
               //===================================================
               // OWNER HIDDEN POSTS
               //===================================================
@@ -1415,6 +1448,46 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
           ],
 
+          //===================================================
+          // NUBIFY OFFICIAL CARD (green verified accounts)
+          //===================================================
+          if (_profileUid != nubifyDeveloperUid &&
+              (data['verifiedBadge'] ?? '').toString() == 'green') ...<Widget>[
+            const SizedBox(height: 10),
+
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _officialGreen.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(
+                  color: _officialGreen.withValues(alpha: 0.55),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.verified_user_rounded,
+                    color: _officialGreen,
+                    size: 17,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      context.tr('Nubify Official'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           if (faculty.isNotEmpty || hobbies.isNotEmpty) ...<Widget>[
             const SizedBox(height: 10),
 
@@ -1571,7 +1644,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
 
-                    style: _primaryButtonStyle(),
+                    // Sky blue "Follow"; black "Unfollow" once followed.
+                    style: isFollowing ? _unfollowButtonStyle() : _primaryButtonStyle(),
                   ),
                 ),
 
@@ -1605,6 +1679,20 @@ class _ProfileScreenState extends State<ProfileScreen>
           ),
         ),
       ],
+    );
+  }
+
+  ButtonStyle _unfollowButtonStyle() {
+    return FilledButton.styleFrom(
+      backgroundColor: Colors.black,
+      foregroundColor: Colors.white,
+      minimumSize: const Size.fromHeight(40),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Colors.white24),
+      ),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
     );
   }
 

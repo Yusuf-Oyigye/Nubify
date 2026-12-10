@@ -25,6 +25,7 @@ import '../widgets/admin/nubify_verification_badge.dart';
 import '../widgets/common/nubify_count_badge.dart';
 import '../widgets/huddles/huddle_mini_bar.dart';
 import '../l10n/nubify_text.dart';
+import '../services/common/app_presence.dart';
 
 //===================================================
 // MOBILE SCREEN LAYOUT
@@ -105,6 +106,8 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
     unawaited(ProfileService().ensureAvatarPhoto());
     // Counts towards daily / weekly / monthly active users.
     unawaited(AdminService.markActive());
+    // Online now / last active, and time spent in the app.
+    AppPresence.instance.start();
     _adminSubscription = AdminService.watchMyAccess().listen((AdminAccess access) {
       // Every change (permissions too), for admin actions
       // offered elsewhere, e.g. "Pin for everyone" on a post.
@@ -233,6 +236,7 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
 
   @override
   void dispose() {
+    unawaited(AppPresence.instance.stop());
     _adminSubscription?.cancel();
     AdminService.current.value = AdminAccess.none;
     _chatPendingSubscription?.cancel();

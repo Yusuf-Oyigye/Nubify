@@ -10,6 +10,7 @@ import '../../services/profile/profile_service.dart';
 import '../profile/edit_profile_screen.dart';
 import '../profile/user_connections_screen.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
+import '../../widgets/common/nubify_step_buttons.dart';
 
 //===================================================
 // FIRST STEPS AFTER SIGNING UP
@@ -368,6 +369,10 @@ class _NubifyOnboardingFlowState extends State<NubifyOnboardingFlow> {
 
         return UserDirectoryScreen(
           onFinished: widget.onFinished,
+          // Previous: back to "Follow the developer".
+          onBack: developer == null
+              ? null
+              : () => setState(() => _showFriends = false),
           stepLabel: total == 1
               ? null
               : context.tr('Step {n} of {total}', {'n': 2, 'total': total}),
@@ -461,21 +466,11 @@ class _FollowDeveloperStepState extends State<FollowDeveloperStep> {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-        child: FilledButton.icon(
-          onPressed: widget.onNext,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            backgroundColor: _blue,
-            foregroundColor: Colors.white,
-          ),
-          icon: const Icon(Icons.arrow_forward_rounded),
-          label: Text(
-            context.tr('Next'),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-        ),
+      // The first step: Previous is greyed out; Next goes on
+      // to "Find friends and connect".
+      bottomNavigationBar: NubifyStepButtons(
+        onPrevious: null,
+        onNext: widget.onNext,
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _me,
@@ -588,14 +583,23 @@ class _FollowDeveloperStepState extends State<FollowDeveloperStep> {
                     const SizedBox(height: 18),
                     SizedBox(
                       width: double.infinity,
+                      // Sky blue "Follow"; black "Unfollow" once followed.
                       child: isFollowing
-                          ? OutlinedButton.icon(
+                          ? FilledButton.icon(
                               onPressed: _busy ? null : _toggle,
-                              style: OutlinedButton.styleFrom(
+                              style: FilledButton.styleFrom(
                                 minimumSize: const Size.fromHeight(48),
+                                backgroundColor: Colors.black,
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white24),
                               ),
-                              icon: const Icon(Icons.check_rounded),
-                              label: Text(context.tr('Following')),
+                              icon: const Icon(Icons.person_remove_outlined),
+                              label: Text(
+                                context.tr('Unfollow'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             )
                           : FilledButton.icon(
                               onPressed: _busy ? null : _toggle,

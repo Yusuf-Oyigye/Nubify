@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import '../../services/nubi/nubi_service.dart';
 import 'nubi_learning_screens.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 // ===========================================
 // MINDRUSH LOOK
@@ -1202,10 +1203,9 @@ class _FriendPickerSheetState extends State<_FriendPickerSheet> {
                           photoUrl: friend.photoUrl,
                           radius: 21,
                         ),
-                        title: Text(
-                          friend.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        title: NameWithBadge(
+                          uid: friend.uid,
+                          text: friend.name,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(

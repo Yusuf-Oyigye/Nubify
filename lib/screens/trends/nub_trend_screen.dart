@@ -180,10 +180,16 @@ class _NubTrendScreenState extends State<NubTrendScreen> {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  context.tr('Top 50 on Campus'),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                  context.tr('See what everyone on campus is talking about right now.'),
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 15,
+                    height: 1.35,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
+              const SizedBox(width: 12),
               Text(_updatedText(context), style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
             ],
           ),

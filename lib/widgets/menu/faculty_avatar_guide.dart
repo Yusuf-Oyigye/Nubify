@@ -22,14 +22,14 @@ class FacultyAvatarGuide extends StatelessWidget {
   static const Map<String, String> colourNames = <String, String>{
     'medicine': 'Sky blue',
     'oral_dental_medicine': 'Green',
-    'pharmacy': 'Pink',
+    'pharmacy': 'Brown',
     'engineering': 'Steel grey',
     'computer_science': 'Red',
     'business_administration': 'Gold',
     'mass_communication_languages': 'Navy blue',
     'physical_therapy': 'Teal',
     'fine_arts': 'Purple',
-    'nursing': 'Rose',
+    'nursing': 'Pink',
     'other': 'Charcoal',
   };
 

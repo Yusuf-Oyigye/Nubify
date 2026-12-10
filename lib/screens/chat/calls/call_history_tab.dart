@@ -12,6 +12,7 @@ import '../../../widgets/chat/nubify_chat_style.dart';
 import 'audio_call_screen.dart';
 import '../conversation_screen.dart';
 import '../../../l10n/nubify_text.dart';
+import '../../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // CALL HISTORY TAB
@@ -262,13 +263,9 @@ class _CallHistoryTabState extends State<CallHistoryTab> {
                 stories: _stories,
                 radius: 23,
               ),
-              title: Text(
-                name,
-
-                maxLines: 1,
-
-                overflow: TextOverflow.ellipsis,
-
+              title: NameWithBadge(
+                uid: otherUid,
+                text: name,
                 style: TextStyle(
                   color: scheme.onSurface,
 

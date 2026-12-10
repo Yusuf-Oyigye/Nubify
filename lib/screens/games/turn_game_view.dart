@@ -21,6 +21,7 @@ import '../../widgets/games/boards/xo_board.dart';
 import '../../widgets/games/games_style.dart';
 import '../../widgets/games/player_game_profile.dart';
 import 'game_table_screen.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // A TURN GAME IN PLAY (X & O, Ludo, Whot!, Draughts, Chess)
@@ -280,9 +281,11 @@ class _TurnGameViewState extends State<TurnGameView> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  uid == _me ? context.tr('You') : table.nameOf(uid),
-                  maxLines: 1,
+                NameWithBadge(
+                  uid: uid,
+                  text: uid == _me ? context.tr('You') : table.nameOf(uid),
+                  bounded: false,
+                  badgeSize: 13.5,
                   style: const TextStyle(
                     color: GamesColors.ivory,
                     fontWeight: FontWeight.w800,

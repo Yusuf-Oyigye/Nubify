@@ -5,6 +5,7 @@ import '../../utils/profile/username_rules.dart';
 
 import '../../models/stories/story.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 class StoryPeoplePickerScreen
     extends StatefulWidget {
@@ -598,6 +599,7 @@ class _StoryPeoplePickerScreenState
                             TextOverflow.ellipsis,
                           ),
                         ),
+                        UserVerifiedBadge(uid: person.uid, size: 14),
                         if (connected) ...<Widget>[
                           const SizedBox(
                             width:

@@ -38,6 +38,7 @@ import '../../widgets/chat/chat_story_avatar.dart';
 import '../../services/notifications/push_notifications.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===============================
 // IS ONLINE
@@ -1515,10 +1516,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      NubifyNames.display(widget.otherName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    NameWithBadge(
+                      uid: widget.otherUserId,
+                      text: NubifyNames.display(widget.otherName),
                       style: TextStyle(
                         color: palette.text,
                         fontSize: 15,

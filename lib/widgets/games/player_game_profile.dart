@@ -1,15 +1,18 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
 import '../../screens/profile/profile_screen.dart';
+import '../../services/admin/admin_catalog.dart';
 import '../../services/games/game_catalog.dart';
 import '../../services/games/game_service.dart';
 import 'games_style.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //===================================================
 // PLAYER GAME PROFILE
@@ -19,7 +22,16 @@ import '../../utils/profile/name_transliteration.dart';
 // every game with its own wins, rank and win rate.
 // Opens from the leaderboard, the players at a table, the
 // seats in a lobby and "My stats".
+//
+// The Super Admin's game profile is private: only they
+// can open it. They can open everyone's.
 //===================================================
+
+/// Whether the signed-in person may see [uid]'s game profile.
+bool canSeeGameProfile(String uid, {String? viewerUid}) {
+  final String viewer = viewerUid ?? FirebaseAuth.instance.currentUser?.uid ?? '';
+  return uid != nubifySuperAdminUid || viewer == nubifySuperAdminUid;
+}
 
 Future<void> showPlayerGameProfile(
   BuildContext context, {
@@ -36,9 +48,54 @@ Future<void> showPlayerGameProfile(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.88,
       ),
-      child: _PlayerGameProfile(uid: uid, name: name, photoUrl: photoUrl),
+      child: canSeeGameProfile(uid)
+          ? _PlayerGameProfile(uid: uid, name: name, photoUrl: photoUrl)
+          : _PrivateGameProfile(uid: uid),
     ),
   );
+}
+
+class _PrivateGameProfile extends StatelessWidget {
+  const _PrivateGameProfile({required this.uid});
+
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Icon(Icons.lock_rounded, color: GamesColors.gold, size: 44),
+          const SizedBox(height: 12),
+          Text(
+            context.tr('This game profile is private.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: GamesColors.ivory,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 18),
+          GamesQuietButton(
+            label: context.tr('View Nubify profile'),
+            icon: Icons.person_rounded,
+            onPressed: () {
+              final NavigatorState navigator = Navigator.of(context);
+              navigator.pop();
+              unawaited(
+                navigator.push<void>(
+                  MaterialPageRoute<void>(builder: (_) => ProfileScreen(userId: uid)),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _PlayerGameProfile extends StatefulWidget {
@@ -134,10 +191,10 @@ class _PlayerGameProfileState extends State<_PlayerGameProfile> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          NameWithBadge(
+                            uid: widget.uid,
+                            text: name,
+                            badgeSize: 19,
                             style: const TextStyle(
                               color: GamesColors.ivory,
                               fontSize: 20,

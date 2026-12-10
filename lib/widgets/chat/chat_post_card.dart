@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/nubify_text.dart';
 import '../../models/chat/chat_message.dart';
 import '../../models/feed/post.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //===================================================
 // A POST IN CHAT
@@ -163,10 +164,10 @@ class _ChatPostCardState extends State<ChatPostCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      name.isEmpty ? context.tr('Nubify User') : name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    NameWithBadge(
+                      uid: post.uid,
+                      text: name.isEmpty ? context.tr('Nubify User') : name,
+                      badgeSize: 13,
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,

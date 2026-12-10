@@ -7,6 +7,7 @@ import '../../utils/common/nubify_time.dart';
 import '../feed/post_media_carousel.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //=================================
 // SHARED POST STORY CARD
@@ -253,10 +254,10 @@ class SharedPostStoryCard extends StatelessWidget {
                                   : () {
                                       onOpenProfile!(current.uid.trim());
                                     },
-                              child: Text(
-                                displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              child: NameWithBadge(
+                                uid: current.uid.trim(),
+                                text: displayName,
+                                badgeSize: compact ? 14 : 15,
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: compact ? 14 : 15,

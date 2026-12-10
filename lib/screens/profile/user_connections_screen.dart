@@ -9,6 +9,9 @@ import '../../services/profile/profile_service.dart';
 import 'profile_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../services/admin/admin_catalog.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
+import '../../widgets/common/nubify_step_buttons.dart';
 
 //===================================================
 // FOLLOWERS / FOLLOWING
@@ -221,11 +224,21 @@ class _ConnectionListState extends State<_ConnectionList> {
 // for each person (and each visit), so everyone's first
 // suggestions are different.
 class UserDirectoryScreen extends StatefulWidget {
-  const UserDirectoryScreen({super.key, this.onFinished, this.stepLabel});
+  const UserDirectoryScreen({
+    super.key,
+    this.onFinished,
+    this.onBack,
+    this.stepLabel,
+  });
 
-  /// Last signup step: no back arrow, and a "Start using
-  /// Nubify" button at the bottom that calls this.
+  /// Last signup step: no back arrow, and Previous /
+  /// "Continue to Nubify" buttons at the bottom; this is
+  /// called by "Continue to Nubify".
   final VoidCallback? onFinished;
+
+  /// Signup: "Previous" (and the phone's back button) go to
+  /// the step before. Null: Previous is off (first step).
+  final VoidCallback? onBack;
 
   /// e.g. "Step 2 of 2", shown above the heading.
   final String? stepLabel;
@@ -268,7 +281,17 @@ class _UserDirectoryScreenState extends State<UserDirectoryScreen> {
 
     final VoidCallback? onFinished = widget.onFinished;
 
-    return Scaffold(
+    final VoidCallback? onBack = widget.onBack;
+
+    return PopScope(
+      // Signup: the phone's back button goes to the step before.
+      canPop: onFinished == null,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) {
+          onBack?.call();
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: onFinished == null,
         title: Text(
@@ -278,24 +301,10 @@ class _UserDirectoryScreenState extends State<UserDirectoryScreen> {
       ),
       bottomNavigationBar: onFinished == null
           ? null
-          : SafeArea(
-              minimum: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-              child: FilledButton.icon(
-                onPressed: onFinished,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  backgroundColor: const Color(0xFF29B6F6),
-                  foregroundColor: Colors.white,
-                ),
-                icon: const Icon(Icons.arrow_forward_rounded),
-                label: Text(
-                  context.tr('Start using Nubify'),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
+          : NubifyStepButtons(
+              onPrevious: onBack,
+              onNext: onFinished,
+              nextLabel: context.tr('Continue to Nubify'),
             ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: currentUid.isEmpty
@@ -325,15 +334,25 @@ class _UserDirectoryScreenState extends State<UserDirectoryScreen> {
                 );
               }
 
+              // From the Menu, the developer (the Super Admin)
+              // comes first. At signup they had their own step,
+              // so they are not repeated here.
+              final bool signup = onFinished != null;
               final List<_ConnectionUser> allUsers =
                   (snapshot.data?.docs ??
                           <QueryDocumentSnapshot<Map<String, dynamic>>>[])
                       .where((document) => document.id != currentUid)
+                      .where(
+                        (document) =>
+                            !signup || document.id != nubifySuperAdminUid,
+                      )
                       .map(_ConnectionUser.fromSnapshot)
                       .toList()
-                    ..sort(
-                      (a, b) => _orderFor(a.uid).compareTo(_orderFor(b.uid)),
-                    );
+                    ..sort((a, b) {
+                      if (a.uid == nubifySuperAdminUid) return -1;
+                      if (b.uid == nubifySuperAdminUid) return 1;
+                      return _orderFor(a.uid).compareTo(_orderFor(b.uid));
+                    });
 
               final List<_ConnectionUser> users = _query.isEmpty
                   ? allUsers
@@ -462,6 +481,7 @@ class _UserDirectoryScreenState extends State<UserDirectoryScreen> {
             },
           );
         },
+      ),
       ),
     );
   }
@@ -624,13 +644,20 @@ class _DirectoryUserCardState extends State<_DirectoryUserCard> {
       style: FilledButton.styleFrom(
         elevation: 0,
         padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 16),
+        // Sky blue "Follow"; black "Unfollow" once followed.
         backgroundColor: widget.isFollowing
-            ? colors.secondaryContainer
-            : colors.primary,
-        foregroundColor: widget.isFollowing
-            ? colors.onSecondaryContainer
-            : colors.onPrimary,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ? Colors.black
+            : const Color(0xFF29B6F6),
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: widget.isFollowing
+            ? Colors.black54
+            : const Color(0xFF29B6F6).withValues(alpha: 0.5),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: widget.isFollowing
+              ? const BorderSide(color: Colors.white24)
+              : BorderSide.none,
+        ),
       ),
       child: _busy
           ? const SizedBox.square(
@@ -644,7 +671,7 @@ class _DirectoryUserCardState extends State<_DirectoryUserCard> {
                 if (compact) ...<Widget>[
                   Icon(
                     widget.isFollowing
-                        ? Icons.check_rounded
+                        ? Icons.person_remove_outlined
                         : Icons.person_add_alt_1_rounded,
                     size: 18,
                   ),
@@ -652,7 +679,7 @@ class _DirectoryUserCardState extends State<_DirectoryUserCard> {
                 ],
                 Flexible(
                   child: Text(
-                    widget.isFollowing ? context.tr('Following') : context.tr('Follow'),
+                    widget.isFollowing ? context.tr('Unfollow') : context.tr('Follow'),
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14.5,
@@ -690,15 +717,26 @@ class _DirectoryUserCardState extends State<_DirectoryUserCard> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(
-                        widget.user.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: colors.onSurface,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              widget.user.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.onSurface,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          UserVerifiedBadge(
+                            uid: widget.user.uid,
+                            size: 15,
+                            storedBadge: widget.user.badge,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 5),
                       Text(
@@ -744,17 +782,29 @@ class _DirectoryUserCardState extends State<_DirectoryUserCard> {
             children: <Widget>[
               _DirectoryAvatar(user: widget.user),
               const SizedBox(height: 13),
-              Text(
-                widget.user.displayName,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: colors.onSurface,
-                  fontSize: 15,
-                  height: 1.15,
-                  fontWeight: FontWeight.w800,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      widget.user.displayName,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.onSurface,
+                        fontSize: 15,
+                        height: 1.15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  UserVerifiedBadge(
+                    uid: widget.user.uid,
+                    size: 15,
+                    storedBadge: widget.user.badge,
+                  ),
+                ],
               ),
               const SizedBox(height: 5),
               Text(
@@ -829,12 +879,16 @@ class _ConnectionUser {
     required this.displayName,
     required this.username,
     required this.photoUrl,
+    this.badge = '',
   });
 
   final String uid;
   final String displayName;
   final String username;
   final String photoUrl;
+
+  /// verifiedBadge ('blue', 'green' or '').
+  final String badge;
 
   factory _ConnectionUser.fromSnapshot(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
@@ -855,6 +909,7 @@ class _ConnectionUser {
           : NubifyText.tr('Nubify user'),
       username: username,
       photoUrl: (data['photoUrl'] ?? '').toString().trim(),
+      badge: (data['verifiedBadge'] ?? '').toString().trim(),
     );
   }
 }
@@ -878,11 +933,18 @@ class _ConnectionUserTile extends StatelessWidget {
             ? const Icon(Icons.person_rounded, color: Color(0xFF29B6F6))
             : null,
       ),
-      title: Text(
-        user.displayName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w700),
+      title: Row(
+        children: <Widget>[
+          Flexible(
+            child: Text(
+              user.displayName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          UserVerifiedBadge(uid: user.uid, size: 15, storedBadge: user.badge),
+        ],
       ),
       subtitle: user.username.isEmpty
           ? null

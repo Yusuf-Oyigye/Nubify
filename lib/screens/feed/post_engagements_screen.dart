@@ -8,6 +8,7 @@ import '../../utils/common/nubify_time.dart';
 import '../../widgets/feed/post_card.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // POST ENGAGEMENTS SCREEN
@@ -502,6 +503,8 @@ class _RepostedByTile extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
           ),
+
+          UserVerifiedBadge(uid: uid, size: 15),
 
           const SizedBox(width: 6),
 

@@ -12,6 +12,7 @@ import '../../widgets/games/player_game_profile.dart';
 import 'create_table_sheet.dart';
 import 'game_leaderboard_screen.dart';
 import 'game_table_screen.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // GAME HUB (Menu → Game Hub)
@@ -649,17 +650,24 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(
-                        context.tr('{name} invited you', {
-                          'name': table.nameOf(table.hostId),
-                        }),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: GamesColors.ivory,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              context.tr('{name} invited you', {
+                                'name': table.nameOf(table.hostId),
+                              }),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: GamesColors.ivory,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          UserVerifiedBadge(uid: table.hostId, size: 14),
+                        ],
                       ),
                       const SizedBox(height: 3),
                       Text(

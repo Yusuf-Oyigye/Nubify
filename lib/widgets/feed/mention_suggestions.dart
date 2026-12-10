@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/nubify_text.dart';
 import '../../models/stories/story.dart';
 import '../links/universal_link_text.dart' show kNubifyMentionColor;
+import '../admin/nubify_verification_badge.dart';
 
 //===================================================
 // PEOPLE TO @MENTION OR TAG
@@ -244,10 +245,9 @@ class _MentionSuggestionPanelState extends State<MentionSuggestionPanel> {
                               person.photoUrl.isEmpty ? null : NetworkImage(person.photoUrl),
                           child: person.photoUrl.isEmpty ? const Icon(Icons.person, size: 18) : null,
                         ),
-                        title: Text(
-                          person.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        title: NameWithBadge(
+                          uid: person.uid,
+                          text: person.displayName,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(

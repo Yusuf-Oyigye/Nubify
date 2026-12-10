@@ -17,6 +17,7 @@ import '../../../widgets/common/full_photo_viewer.dart';
 import 'group_join_requests_screen.dart';
 import '../../../l10n/nubify_text.dart';
 import '../../../utils/profile/name_transliteration.dart';
+import '../../../widgets/admin/nubify_verification_badge.dart';
 
 //===============================
 // GROUP INFO SCREEN
@@ -919,8 +920,10 @@ class _GroupInfoScreenState
                 : null,
           ),
           title:
-          Text(
-            name,
+          NameWithBadge(
+            uid: memberId,
+            text: name,
+            storedBadge: (user['verifiedBadge'] ?? '').toString(),
             style:
             const TextStyle(
               color:

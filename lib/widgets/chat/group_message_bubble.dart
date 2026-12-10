@@ -12,6 +12,7 @@ import 'chat_post_card.dart';
 import 'chat_story_card.dart';
 import 'nubify_shared_chat_card.dart';
 import '../../l10n/nubify_text.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //===============================
 // GROUP MESSAGE BUBBLE
@@ -461,8 +462,10 @@ class GroupMessageBubble extends StatelessWidget {
                     if (!mine)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          senderName,
+                        child: NameWithBadge(
+                          uid: message.senderId,
+                          text: senderName,
+                          badgeSize: 12,
                           style: const TextStyle(
                             color: Color(0xFF7DD3FC),
                             fontSize: 11.5,

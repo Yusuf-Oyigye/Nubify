@@ -407,10 +407,7 @@ class _MemberAccountLine extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             AdminChip('${context.tr('Account')}: ${context.tr(AccountStatus.label(status))}', color: adminStatusColor(status)),
-            Text(
-              '${context.tr('Last active')}: ${adminDate(lastActive, withTime: true)}',
-              style: TextStyle(color: AdminColors.muted(context), fontSize: 12.5),
-            ),
+            AdminLastActive(uid: uid, lastActiveAt: lastActive),
           ],
         );
       },

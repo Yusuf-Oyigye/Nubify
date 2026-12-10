@@ -14,6 +14,7 @@ import '../../l10n/nubify_text.dart';
 import 'heart_story_avatar.dart';
 import '../profile/person_picture.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //===================================================
 // STORY TRAY
@@ -837,15 +838,15 @@ class _StoryTrayState extends State<StoryTray> {
               3,
             ),
             child:
-            // Full name (the @username only when there is no name).
-            Text(
-              group.owner.fullName.trim().isNotEmpty
+            // Full name (the @username only when there is no
+            // name), with their badge.
+            NameWithBadge(
+              uid: group.owner.uid,
+              center: true,
+              badgeSize: 11.5,
+              text: group.owner.fullName.trim().isNotEmpty
                   ? NubifyNames.display(group.owner.fullName.trim())
                   : UsernameRules.at(group.owner.username),
-              maxLines:
-              1,
-              overflow:
-              TextOverflow.ellipsis,
               textAlign:
               TextAlign.center,
               style:

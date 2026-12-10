@@ -27,6 +27,7 @@ import '../../widgets/common/full_photo_viewer.dart';
 import '../../widgets/chat/nubify_chat_style.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===============================
 // CHAT LIST PREVIEW
@@ -1204,16 +1205,27 @@ class _DirectConversationTile extends StatelessWidget {
                 photoUrl: photoUrl,
                 stories: stories,
               ),
-              title: SearchHighlightText(
-                text: NubifyNames.display(name),
+              title: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: SearchHighlightText(
+                      text: NubifyNames.display(name),
 
-                query: search,
+                      query: search,
 
-                style: TextStyle(
-                  color: palette.text,
+                      style: TextStyle(
+                        color: palette.text,
 
-                  fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w700,
-                ),
+                        fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  UserVerifiedBadge(
+                    uid: otherUid,
+                    size: 15,
+                    storedBadge: (user['verifiedBadge'] ?? '').toString(),
+                  ),
+                ],
               ),
 
               subtitle: Row(

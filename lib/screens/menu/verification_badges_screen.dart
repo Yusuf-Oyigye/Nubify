@@ -4,7 +4,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../l10n/nubify_text.dart';
 import '../../widgets/menu/nubify_menu_components.dart';
 import '../../widgets/menu/faculty_avatar_guide.dart';
-import 'verification_request_screen.dart';
 
 //===================================================
 // VERIFICATION BADGES
@@ -114,23 +113,6 @@ class VerificationBadgesScreen extends StatelessWidget {
             description: context.tr(
               "For Nubify's most active users. Every month, the Nubify admin pick the most active users on the app and give them the blue badge.",
             ),
-          ),
-
-          //=========================================
-          // APPLY FOR THE BLUE BADGE
-          //=========================================
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF29B6F6),
-              minimumSize: const Size.fromHeight(48),
-            ),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const VerificationRequestScreen()),
-            ),
-            icon: const Icon(Icons.verified_rounded),
-            label: Text(context.tr('Apply for the Blue badge')),
           ),
 
           const SizedBox(height: 28),

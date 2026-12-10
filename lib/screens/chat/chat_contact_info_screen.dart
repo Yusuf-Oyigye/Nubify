@@ -10,6 +10,7 @@ import '../../widgets/chat/nubify_chat_style.dart';
 import 'chat_media_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===============================
 // CONTACT INFO SCREEN
@@ -244,11 +245,13 @@ class _ChatContactInfoScreenState extends State<ChatContactInfoScreen> {
 
           const SizedBox(height: 14),
 
-          Text(
-            name,
-            textAlign: TextAlign.center,
+          NameWithBadge(
+            uid: widget.otherUserId,
+            text: name,
+            center: true,
             maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            badgeSize: 22,
             style: TextStyle(
               color: scheme.onSurface,
               fontSize: 24,

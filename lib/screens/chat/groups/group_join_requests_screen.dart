@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../services/chat/group_chat_service.dart';
 import '../../../l10n/nubify_text.dart';
+import '../../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // GROUP JOIN REQUESTS SCREEN
@@ -161,10 +162,11 @@ class _GroupJoinRequestsScreenState
                         crossAxisAlignment:
                         CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            name,
+                          NameWithBadge(
+                            uid: userId,
+                            text: name,
                             maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            storedBadge: (user['verifiedBadge'] ?? '').toString(),
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 15,
