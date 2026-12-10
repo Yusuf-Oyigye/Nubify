@@ -19,18 +19,19 @@ class FacultyAvatarGuide extends StatelessWidget {
   const FacultyAvatarGuide({super.key});
 
   /// What each avatar colour is called (by faculty id).
+  /// (The same colours as the faculty icons.)
   static const Map<String, String> colourNames = <String, String>{
-    'medicine': 'Sky blue',
-    'oral_dental_medicine': 'Green',
-    'pharmacy': 'Brown',
-    'engineering': 'Steel grey',
-    'computer_science': 'Red',
+    'medicine': 'Red',
+    'oral_dental_medicine': 'Turquoise',
+    'pharmacy': 'Green',
+    'engineering': 'Orange',
+    'computer_science': 'Blue',
     'business_administration': 'Gold',
-    'mass_communication_languages': 'Navy blue',
+    'mass_communication_languages': 'Magenta',
     'physical_therapy': 'Teal',
     'fine_arts': 'Purple',
     'nursing': 'Pink',
-    'other': 'Charcoal',
+    'other': 'Blue grey',
   };
 
   @override

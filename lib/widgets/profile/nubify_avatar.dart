@@ -55,25 +55,14 @@ abstract final class NubifyAvatarStyle {
 //===================================================
 // AVATAR COLOUR FOR EACH FACULTY
 //
-// Change a colour here to choose a faculty's avatar
-// colour. Faculties not listed use their badge colour.
+// Every avatar has the colour of its faculty's icon (see
+// NubifyFacultyCatalog in faculty_catalog.dart), so the
+// faculty list, signup, profiles and the Verification
+// Badges screen always match. To change a faculty's
+// colour, change it there.
 //===================================================
 
 abstract final class NubifyAvatarColors {
-  static const Map<String, Color> byFacultyId = <String, Color>{
-    'medicine': Color(0xFF29B6F6),
-    'oral_dental_medicine': Color(0xFF2EAD70),
-    'pharmacy': Color(0xFF8D5B3A),
-    'engineering': Color(0xFF607D8B),
-    'computer_science': Color(0xFFC62828),
-    'business_administration': Color(0xFFD59B18),
-    'mass_communication_languages': Color(0xFF14286B),
-    'physical_therapy': Color(0xFF12A7B8),
-    'fine_arts': Color(0xFF8E5AD7),
-    'nursing': Color(0xFFC6539B),
-    'other': Color(0xFF37474F),
-  };
-
   /// Before a faculty is chosen.
   static const Color neutral = Color(0xFF2F6BFF);
 
@@ -86,7 +75,7 @@ abstract final class NubifyAvatarColors {
         NubifyFacultyCatalog.byId(value) ??
         NubifyFacultyCatalog.displayFor(value);
 
-    return byFacultyId[match.id] ?? match.color;
+    return match.color;
   }
 
   /// Names the avatar picture for this style and faculty.

@@ -10,6 +10,7 @@ import 'package:nubify/services/admin/admin_catalog.dart';
 import 'package:nubify/widgets/admin/admin_ui.dart';
 import 'package:nubify/widgets/common/nubify_step_buttons.dart';
 import 'package:nubify/widgets/games/player_game_profile.dart';
+import 'package:nubify/utils/faculties/faculty_catalog.dart';
 import 'package:nubify/widgets/profile/nubify_avatar.dart';
 
 void main() {
@@ -100,10 +101,14 @@ void main() {
     expect(canSeeGameProfile('student', viewerUid: 'friend'), isTrue);
   });
 
-  test('Pharmacy avatars are brown and Nursing avatars are pink', () {
-    expect(NubifyAvatarColors.forFaculty('pharmacy'), const Color(0xFF8D5B3A));
-    expect(NubifyAvatarColors.forFaculty('nursing'), const Color(0xFFC6539B));
-    expect(NubifyAvatarColors.forFaculty('Faculty of Pharmacy'), const Color(0xFF8D5B3A));
+  test('every avatar has the colour of its faculty icon', () {
+    for (final NubifyFaculty faculty in NubifyFacultyCatalog.all) {
+      expect(NubifyAvatarColors.forFaculty(faculty.id), faculty.color, reason: faculty.id);
+    }
+    expect(
+      NubifyAvatarColors.forFaculty('Faculty of Pharmacy'),
+      NubifyFacultyCatalog.byId('pharmacy')!.color,
+    );
   });
 
   testWidgets('signup steps: Previous off on the first step, last Next says Continue to Nubify', (
@@ -253,6 +258,7 @@ void main() {
       ),
     );
     expect(find.text('Apply for the Blue badge'), findsNothing);
-    expect(find.text('Brown'), findsOneWidget);
+    expect(find.text('Brown'), findsNothing);
+    expect(find.text('Turquoise'), findsOneWidget);
   });
 }
