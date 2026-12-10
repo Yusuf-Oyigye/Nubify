@@ -26,6 +26,7 @@ import '../widgets/common/nubify_count_badge.dart';
 import '../widgets/huddles/huddle_mini_bar.dart';
 import '../l10n/nubify_text.dart';
 import '../services/common/app_presence.dart';
+import '../widgets/common/app_guide.dart';
 
 //===================================================
 // MOBILE SCREEN LAYOUT
@@ -130,6 +131,7 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
             setState(() => _notificationUnreadCount = count);
           }
         }, onError: _handleNotificationUnreadError);
+    _showGuideFor(0);
   }
 
   void _handleChatUnreadError(Object error, StackTrace stackTrace) {
@@ -170,10 +172,23 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
   // PAGE CHANGED
   //===================================================
 
+  // The first-visit guide of each tab.
+  static const List<String> _pageGuides = <String>['home', 'nubi', 'nubuzz', 'arabic', 'menu'];
+
+  void _showGuideFor(int page) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && page >= 0 && page < _pageGuides.length) {
+        AppGuide.showOnce(context, _pageGuides[page]);
+      }
+    });
+  }
+
   void onPageChanged(int page) {
     if (!mounted || page < 0 || page >= _pages.length) {
       return;
     }
+
+    _showGuideFor(page);
 
     // Stop Home/feed media before the new page is painted. This closes the
     // short window where Android could otherwise keep the old audio playing.

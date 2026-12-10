@@ -16,6 +16,7 @@ import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/profile/person_picture.dart';
 import 'announcement_screen.dart';
+import '../../widgets/common/app_guide.dart';
 
 //===================================================
 // NOTIFICATIONS SCREEN
@@ -73,6 +74,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     super.initState();
 
     _notificationsStream = _notificationService.getNotifications();
+
+    // First visit: a short guide to this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.openNotificationId.trim().isEmpty) {
+        AppGuide.showOnce(context, 'notifications');
+      }
+    });
 
     if (widget.openNotificationId.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openFromPhone());

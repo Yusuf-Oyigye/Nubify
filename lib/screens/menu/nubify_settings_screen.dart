@@ -6,6 +6,7 @@ import '../../widgets/menu/nubify_menu_components.dart';
 import 'nubify_information_screens.dart';
 import 'nubify_support_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/common/app_guide.dart';
 
 //===================================================
 // NUBIFY — PREMIUM SETTINGS SCREEN
@@ -42,6 +43,26 @@ class NubifySettingsScreen extends StatelessWidget {
           const SizedBox(height: 13),
 
           const NubifyAppearanceSelector(),
+
+          const SizedBox(height: 13),
+
+          //=========================================
+          // SHOW THE GUIDES AGAIN
+          //=========================================
+          _SettingsLink(
+            label: context.tr('Show the guides again'),
+            icon: Icons.tips_and_updates_outlined,
+            color: nubifySky,
+
+            onTap: () async {
+              await AppGuide.resetAll();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(context.tr('The guides will show again on every screen and game.'))),
+                );
+              }
+            },
+          ),
 
           const SizedBox(height: 25),
 

@@ -9,6 +9,9 @@ import '../../services/games/game_catalog.dart';
 import '../../services/games/game_cheers.dart';
 import '../../services/games/game_service.dart';
 import '../../services/games/turn/ayo_game.dart';
+import '../../services/games/turn/carrom_game.dart';
+import '../../services/games/turn/dara_game.dart';
+import '../../services/games/turn/senet_game.dart';
 import '../../services/games/turn/chess_game.dart';
 import '../../services/games/turn/dominoes_game.dart';
 import '../../services/games/turn/dots_game.dart';
@@ -18,6 +21,9 @@ import '../../services/games/turn/turn_game.dart';
 import '../../services/games/turn/whot_game.dart';
 import '../../services/games/turn/xo_game.dart';
 import '../../widgets/games/boards/ayo_board.dart';
+import '../../widgets/games/boards/carrom_board.dart';
+import '../../widgets/games/boards/dara_board.dart';
+import '../../widgets/games/boards/senet_board.dart';
 import '../../widgets/games/boards/chess_board.dart';
 import '../../widgets/games/boards/dominoes_table.dart';
 import '../../widgets/games/boards/dots_board.dart';
@@ -424,6 +430,23 @@ class _TurnGameViewState extends State<TurnGameView> {
           context.tr('{count} seeds', {'count': AyoGame.storeOf(s, uid)}),
           style: small,
         );
+      case 'senet':
+        return dot(
+          TurnState.order(s).indexOf(uid) == 0 ? senetGold : senetBlue,
+          context.tr('{count} / 5 off', {'count': SenetGame.offCount(s, uid)}),
+        );
+      case 'dara':
+        return dot(
+          DaraGame.markOf(s, uid) == 'a' ? daraLight : daraDark,
+          DaraGame.phase(s) == 'place'
+              ? context.tr('{count} to place', {'count': DaraGame.toPlace(s, uid)})
+              : context.tr('{count} on board', {'count': DaraGame.onBoard(s, uid)}),
+        );
+      case 'carrom':
+        return dot(
+          CarromGame.colorOf(s, uid) == 'b' ? carromBlack : carromWhite,
+          context.tr('{count} / 9 pocketed', {'count': CarromGame.pocketedBy(s, uid)}),
+        );
       case 'dots':
         final int seat = DotsGame.seatOf(s, uid);
         return dot(
@@ -567,6 +590,54 @@ class _TurnGameViewState extends State<TurnGameView> {
           return context.tr('{name} took {count} seeds!', {'name': byName, 'count': last['count']});
         }
         return context.tr('{name} is thinking…', {'name': turnName});
+      case 'senet':
+        if (myTurn) {
+          return SenetGame.phase(s) == 'roll'
+              ? context.tr('Your turn: throw the sticks.')
+              : context.tr('You threw {count}. Tap a glowing piece.', {'count': SenetGame.throwOf(s)});
+        }
+        switch (last['kind']) {
+          case 'swap':
+            return context.tr('{name} swapped places!', {'name': byName});
+          case 'water':
+            return context.tr('{name} fell in the water!', {'name': byName});
+          case 'off':
+            return context.tr('{name} took a piece off!', {'name': byName});
+          case 'noMove':
+            return context.tr('{name} threw {count} and cannot move.', {'name': byName, 'count': last['throw']});
+        }
+        return SenetGame.phase(s) == 'move'
+            ? context.tr('{name} threw {count}.', {'name': turnName, 'count': SenetGame.throwOf(s)})
+            : context.tr('{name} is throwing…', {'name': turnName});
+      case 'dara':
+        if (myTurn) {
+          if (DaraGame.taker(s) == _me) {
+            return context.tr('Three in a row! Take one of their pieces.');
+          }
+          return DaraGame.phase(s) == 'place'
+              ? context.tr('Your turn: place a piece.')
+              : context.tr('Your turn: tap a piece to move.');
+        }
+        switch (last['kind']) {
+          case 'take':
+            return context.tr('{name} took one of your pieces!', {'name': byName});
+          case 'three':
+            return context.tr('{name} made three in a row!', {'name': byName});
+        }
+        return context.tr('{name} is thinking…', {'name': turnName});
+      case 'carrom':
+        if (myTurn) {
+          return CarromGame.queen(s) == 'p:$_me'
+              ? context.tr('Cover the queen: pocket one of your coins now!')
+              : context.tr('Your shot: slide the striker, then drag back to aim.');
+        }
+        if (last['kind'] == 'foul') {
+          return context.tr('{name} pocketed the striker. Foul!', {'name': byName});
+        }
+        if (((last['own'] as num?)?.toInt() ?? 0) > 0) {
+          return context.tr('{name} pocketed {count}!', {'name': byName, 'count': last['own']});
+        }
+        return context.tr('{name} is aiming…', {'name': turnName});
       case 'dots':
         if (myTurn) {
           return by == _me && last['kind'] == 'box'
@@ -616,6 +687,12 @@ class _TurnGameViewState extends State<TurnGameView> {
         return AyoBoardView(state: s, myUid: _me, canMove: myTurn, onMove: _move);
       case 'dots':
         return DotsBoardView(state: s, canMove: myTurn, onMove: _move);
+      case 'senet':
+        return SenetBoardView(state: s, myUid: _me, canMove: myTurn, onMove: _move);
+      case 'dara':
+        return DaraBoardView(state: s, myUid: _me, canMove: myTurn, onMove: _move);
+      case 'carrom':
+        return CarromBoardView(state: s, myUid: _me, canMove: myTurn, onMove: _move);
     }
     return const SizedBox.shrink();
   }
@@ -674,6 +751,9 @@ class _TurnGameViewState extends State<TurnGameView> {
     'stuck' => context.tr('No moves left: each player took the seeds on their side'),
     'quiet' => context.tr('100 moves without a capture'),
     'boxes' => context.tr('Most boxes'),
+    'senet' => context.tr('All five pieces off the board'),
+    'dara' => context.tr('Fewer than 3 pieces left'),
+    'carrom' => context.tr('All nine coins pocketed'),
     _ => '',
   };
 

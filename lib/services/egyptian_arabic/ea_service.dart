@@ -217,6 +217,7 @@ class EaLearningService {
 
         final combined = <String, dynamic>{
           ...doc.data(),
+          'cardCreatedAt': doc.data()['createdAt'],
           'schedule': _newSchedule(doc.id),
           'dueAt': Timestamp.fromDate(
             DateTime.now().toUtc(),

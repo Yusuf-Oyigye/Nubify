@@ -1,10 +1,13 @@
 import 'pool/pool_rules.dart';
 import 'turn/ayo_game.dart';
+import 'turn/carrom_game.dart';
 import 'turn/chess_game.dart';
+import 'turn/dara_game.dart';
 import 'turn/dominoes_game.dart';
 import 'turn/dots_game.dart';
 import 'turn/draughts_game.dart';
 import 'turn/ludo_game.dart';
+import 'turn/senet_game.dart';
 import 'turn/turn_game.dart';
 import 'turn/whot_game.dart';
 
@@ -32,6 +35,10 @@ int? gameStanding(String game, Map<String, dynamic> s, String me) {
     'dominoes' => (String uid) => -DominoesGame.handOf(s, uid).length,
     'ayo' => (String uid) => AyoGame.storeOf(s, uid),
     'dots' => (String uid) => DotsGame.boxesOf(s, uid),
+    'senet' => (String uid) =>
+        SenetGame.piecesOf(s, uid).fold<int>(0, (int sum, int p) => sum + p),
+    'dara' => (String uid) => DaraGame.onBoard(s, uid) + DaraGame.toPlace(s, uid),
+    'carrom' => (String uid) => CarromGame.pointsOf(s, uid),
     'chess' => (String uid) => _chessMaterial(s, ChessGame.colorOf(s, uid) == 'w'),
     'draughts' => (String uid) => _draughtsMaterial(s, DraughtsGame.colorOf(s, uid) == 'w'),
     _ => null,
@@ -128,6 +135,9 @@ String winningWords(String game) => switch (game) {
   'chess' => 'Brilliant! You won! 🏆',
   'draughts' => 'Well played! You won! 🏆',
   'xo' => 'Three in a row! You won! 🎉',
+  'senet' => 'Glory of the pharaohs! You won! 🏆',
+  'dara' => 'Dara champion! You won! 🏆',
+  'carrom' => 'Clean board! You won! 🎯',
   _ => 'You won!',
 };
 

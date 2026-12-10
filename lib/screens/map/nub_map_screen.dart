@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/nubify_text.dart';
 import '../../services/admin/admin_service.dart';
+import '../../widgets/common/app_guide.dart';
 
 //===================================================
 // NUB MAP
@@ -133,6 +134,18 @@ class _NubMapScreenState extends State<NubMapScreen> {
   // map.edit / map.delete) manage places; the database
   // rules check the exact permission for each change.
   bool get _isOwner => AdminService.current.value.canAny(<String>['map.add', 'map.edit', 'map.delete']);
+
+  @override
+  void initState() {
+    super.initState();
+
+    // First visit: a short guide to this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppGuide.showOnce(context, 'map');
+      }
+    });
+  }
 
   @override
   void dispose() {

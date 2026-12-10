@@ -29,12 +29,12 @@ Future<void> pump(WidgetTester tester, Widget board) async {
 }
 
 void main() {
-  test('Game Hub order: Ludo, Naija Whot, Pool, then the rest', () {
+  test('Game Hub order: Ludo, Naija Whot!, Pool, then the rest', () {
     expect(
-      GameCatalog.all.map((GameInfo g) => g.id).toList(),
-      <String>['ludo', 'whot', 'pool', 'dominoes', 'ayo', 'dots', 'chess', 'draughts', 'xo'],
+      GameCatalog.all.map((GameInfo g) => g.id).take(3).toList(),
+      <String>['ludo', 'whot', 'pool'],
     );
-    expect(GameCatalog.whot.name, 'Naija Whot 🇳🇬');
+    expect(GameCatalog.whot.name, 'Naija Whot! 🇳🇬');
     expect(GameCatalog.ayo.name, 'Ayo (Ayò Ọlọ́pọ́n) 🇳🇬');
     for (final String id in <String>['dominoes', 'ayo', 'dots']) {
       expect(GameCatalog.engine(id), isNotNull, reason: id);

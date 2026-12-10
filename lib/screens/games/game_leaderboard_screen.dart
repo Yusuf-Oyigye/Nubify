@@ -46,18 +46,21 @@ class GameBoard {
   final bool available;
 }
 
-// Same order as the Game Hub: Ludo, Naija Whot, Pool, then the rest.
+// Same order as the Game Hub.
 const List<GameBoard> gameBoards = <GameBoard>[
   GameBoard('ludo-classic', 'Ludo', icon: Icons.casino_outlined),
-  GameBoard('whot-classic', 'Naija Whot 🇳🇬', icon: Icons.style_outlined),
+  GameBoard('whot-classic', 'Naija Whot! 🇳🇬', icon: Icons.style_outlined),
   GameBoard('pool-eightBall', '8-Ball Pool', ball: 8),
   GameBoard('pool-points', 'Points Pool', ball: 9),
-  GameBoard('dominoes-classic', 'Dominoes', icon: Icons.splitscreen_rounded),
-  GameBoard('ayo-classic', 'Ayo (Ayò Ọlọ́pọ́n) 🇳🇬', icon: Icons.blur_circular_rounded),
-  GameBoard('dots-classic', 'Dots and Boxes', icon: Icons.apps_rounded),
-  GameBoard('chess-classic', 'Chess', glyph: '♞'),
-  GameBoard('draughts-classic', 'Draughts', icon: Icons.grid_on_rounded),
+  GameBoard('senet-classic', 'Senet (سِنِت) 🇪🇬', glyph: '☥'),
   GameBoard('xo-classic', 'X & O', icon: Icons.tag_rounded),
+  GameBoard('dara-classic', 'Wasan dara 🇳🇬', icon: Icons.blur_on_rounded),
+  GameBoard('chess-classic', 'Chess', glyph: '♞'),
+  GameBoard('ayo-classic', 'Ayo (Ayò Ọlọ́pọ́n) 🇳🇬', icon: Icons.blur_circular_rounded),
+  GameBoard('draughts-classic', 'Draughts', icon: Icons.grid_on_rounded),
+  GameBoard('carrom-classic', 'Carrom (कैरम) 🇮🇳', icon: Icons.adjust_rounded),
+  GameBoard('dots-classic', 'Dots and Boxes', icon: Icons.apps_rounded),
+  GameBoard('dominoes-classic', 'Dominoes', icon: Icons.splitscreen_rounded),
 ];
 
 class GameLeaderboardScreen extends StatelessWidget {

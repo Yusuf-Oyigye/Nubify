@@ -1,0 +1,290 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../l10n/nubify_text.dart';
+
+//===================================================
+// APP GUIDE
+//
+// The first time someone opens a main screen (Home,
+// NUBI, NUBuzz, Egyptian Arabic, Menu, Chats, the
+// Marketplace, Notifications, their profile, the Game
+// Hub, NUB Map, NUB Trend, Huddles, a new post), a short
+// guide explains it one tip at a time: Next, Skip, and
+// "Got it!" at the end. Settings → "Show the guides
+// again" brings every guide back.
+//===================================================
+
+class AppGuideStep {
+  const AppGuideStep(this.text, {this.emoji = '👋'});
+
+  /// English (translated when shown).
+  final String text;
+
+  final String emoji;
+}
+
+class AppGuide {
+  AppGuide._();
+
+  static const Map<String, List<AppGuideStep>> guides = <String, List<AppGuideStep>>{
+    'home': <AppGuideStep>[
+      AppGuideStep('Welcome to Nubify! Home shows the newest posts from campus.', emoji: '🏠'),
+      AppGuideStep('Stories are at the top: tap a circle to watch, or add your own.', emoji: '⭕'),
+      AppGuideStep('Share a post with words, photos, videos or a poll, and react, comment or repost on others.', emoji: '📝'),
+      AppGuideStep('The icons at the top open the Market, your Chats, Notifications and your Profile.', emoji: '🔔'),
+      AppGuideStep('The bar at the bottom takes you to NUBI, NUBuzz, Egyptian Arabic and the Menu.', emoji: '👇'),
+    ],
+    'nubi': <AppGuideStep>[
+      AppGuideStep('Meet NUBI, your AI study partner.', emoji: '🤖'),
+      AppGuideStep('Ask a question or share your notes, and NUBI explains it step by step.', emoji: '📚'),
+      AppGuideStep('Try MindRush quizzes to test what you learned.', emoji: '⚡'),
+    ],
+    'nubuzz': <AppGuideStep>[
+      AppGuideStep('NUBuzz: short videos from campus life.', emoji: '🎬'),
+      AppGuideStep('Swipe up for the next video. Tap to pause.', emoji: '👆'),
+      AppGuideStep('Like, comment and share with the buttons on the side.', emoji: '❤️'),
+    ],
+    'arabic': <AppGuideStep>[
+      AppGuideStep('Learn Egyptian Arabic a little every day.', emoji: '🇪🇬'),
+      AppGuideStep('Tap a deck to study it part by part: 20 words in each part.', emoji: '📘'),
+      AppGuideStep('Finish a part to unlock the next one.', emoji: '🔓'),
+      AppGuideStep('Ready for today brings back the words you have studied, just before you forget them.', emoji: '🧠'),
+    ],
+    'arabicParts': <AppGuideStep>[
+      AppGuideStep('Each part has 20 words. Start with Part 1.', emoji: '1️⃣'),
+      AppGuideStep('Tap Show Answer, then say how well you knew it: Again, Hard, Good or Easy.', emoji: '🃏'),
+      AppGuideStep('Study every word of a part to open the next part.', emoji: '🔓'),
+      AppGuideStep('Come back every day: Ready for today brings back the words you learned.', emoji: '📅'),
+    ],
+    'menu': <AppGuideStep>[
+      AppGuideStep('The Menu has everything else: the Game Hub, NUB Map, NUB Trend, Huddles and more.', emoji: '☰'),
+      AppGuideStep('Settings, Help and Support and the legal pages are here too.', emoji: '⚙️'),
+    ],
+    'chat': <AppGuideStep>[
+      AppGuideStep('Your chats and groups live here.', emoji: '💬'),
+      AppGuideStep('Start a new chat or create a group for your class or team.', emoji: '✏️'),
+      AppGuideStep('Calls, voice notes, photos and files all work inside a chat.', emoji: '📞'),
+    ],
+    'market': <AppGuideStep>[
+      AppGuideStep('NUB Marketplace: buy and sell on campus.', emoji: '🛒'),
+      AppGuideStep('Tap Sell to list something with photos and a price.', emoji: '🏷️'),
+      AppGuideStep('Tap a listing to see it, save it with the heart, or chat with the seller.', emoji: '💬'),
+      AppGuideStep('Meet in safe places on campus and check the item before you pay.', emoji: '🛡️'),
+    ],
+    'notifications': <AppGuideStep>[
+      AppGuideStep('Likes, comments, follows and invites show up here.', emoji: '🔔'),
+      AppGuideStep('Tap a notification to open it.', emoji: '👆'),
+    ],
+    'profile': <AppGuideStep>[
+      AppGuideStep('This is your profile: your posts, highlights, followers and following.', emoji: '👤'),
+      AppGuideStep('Edit your profile to change your picture, cover and details.', emoji: '✏️'),
+      AppGuideStep('The ⋮ menu at the top has more options.', emoji: '⋮'),
+    ],
+    'games': <AppGuideStep>[
+      AppGuideStep('Welcome to the Game Hub! Pick a game, then create a table or take an open seat.', emoji: '🎮'),
+      AppGuideStep('The grid button at the top shows every game at once.', emoji: '🔲'),
+      AppGuideStep('Win games to climb from Bronze to Legend.', emoji: '🏆'),
+    ],
+    'map': <AppGuideStep>[
+      AppGuideStep('NUB Map shows the campus by satellite.', emoji: '🗺️'),
+      AppGuideStep('Tap a place to see it and get walking directions.', emoji: '🚶'),
+    ],
+    'trend': <AppGuideStep>[
+      AppGuideStep('NUB Trend shows what everyone on campus is talking about.', emoji: '🔥'),
+      AppGuideStep('Tap a topic to see its posts.', emoji: '👆'),
+    ],
+    'huddles': <AppGuideStep>[
+      AppGuideStep('NUB Huddles: live audio rooms.', emoji: '🎙️'),
+      AppGuideStep('Join a room to listen, raise your hand to speak, or start your own.', emoji: '✋'),
+    ],
+    'createPost': <AppGuideStep>[
+      AppGuideStep('Write your post, then add photos, videos or a poll.', emoji: '📝'),
+      AppGuideStep('Tag friends with @ and share it when you are ready.', emoji: '🚀'),
+    ],
+  };
+
+  static const String _prefix = 'appGuideSeen_';
+
+  static bool _showing = false;
+
+  /// Shows the guide for [id] the first time only.
+  static Future<void> showOnce(BuildContext context, String id) async {
+    final List<AppGuideStep> steps = guides[id] ?? const <AppGuideStep>[];
+    if (steps.isEmpty || _showing) {
+      return;
+    }
+    SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('$_prefix$id') ?? false) {
+        return;
+      }
+    } catch (_) {
+      return;
+    }
+    if (!context.mounted || _showing) {
+      return;
+    }
+    _showing = true;
+    try {
+      await showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        barrierColor: Colors.black.withValues(alpha: 0.55),
+        transitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (BuildContext dialogContext, _, _) => AppGuideCard(steps: steps),
+        transitionBuilder: (_, Animation<double> a, _, Widget child) =>
+            FadeTransition(opacity: a, child: child),
+      );
+      await prefs.setBool('$_prefix$id', true);
+    } catch (_) {
+      // Shown again next time.
+    } finally {
+      _showing = false;
+    }
+  }
+
+  /// Every app and game guide shows again.
+  static Future<void> resetAll() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      for (final String key in prefs.getKeys().toList()) {
+        if (key.startsWith(_prefix) || key.startsWith('gameGuideSeen_')) {
+          await prefs.remove(key);
+        }
+      }
+    } catch (_) {
+      // Nothing saved yet.
+    }
+  }
+}
+
+/// One guide: a bubble with the tip, dots for the steps,
+/// Skip and Next.
+class AppGuideCard extends StatefulWidget {
+  const AppGuideCard({super.key, required this.steps});
+
+  final List<AppGuideStep> steps;
+
+  @override
+  State<AppGuideCard> createState() => _AppGuideCardState();
+}
+
+class _AppGuideCardState extends State<AppGuideCard> {
+  int _step = 0;
+
+  void _close() => Navigator.of(context).pop();
+
+  void _next() {
+    if (_step + 1 >= widget.steps.length) {
+      _close();
+      return;
+    }
+    setState(() => _step++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppGuideStep step = widget.steps[_step];
+    final bool last = _step == widget.steps.length - 1;
+    return SafeArea(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: <Widget>[
+            Positioned(
+              left: 16,
+              top: 12,
+              child: OutlinedButton(
+                key: const ValueKey<String>('app-guide-skip'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: const Color(0xFF0B3D2E),
+                  side: const BorderSide(color: Colors.white, width: 2),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _close,
+                child: Text(
+                  context.tr('Skip'),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+            Align(
+              alignment: const Alignment(0, 0.35),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: Container(
+                  key: ValueKey<int>(_step),
+                  margin: const EdgeInsets.symmetric(horizontal: 22),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF6FF),
+                    borderRadius: BorderRadius.circular(20),
+                    border: const Border(bottom: BorderSide(color: Color(0xFF29B6F6), width: 5)),
+                    boxShadow: const <BoxShadow>[
+                      BoxShadow(color: Color(0x88000000), blurRadius: 20, offset: Offset(0, 8)),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(step.emoji, style: const TextStyle(fontSize: 26)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              context.tr(step.text),
+                              style: const TextStyle(
+                                color: Color(0xFF0B2540),
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: <Widget>[
+                          for (int i = 0; i < widget.steps.length; i++)
+                            Container(
+                              width: i == _step ? 18 : 7,
+                              height: 7,
+                              margin: const EdgeInsets.only(right: 4),
+                              decoration: BoxDecoration(
+                                color: i == _step ? const Color(0xFF29B6F6) : const Color(0x3329B6F6),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          const Spacer(),
+                          FilledButton(
+                            key: const ValueKey<String>('app-guide-next'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF1E88E5),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: _next,
+                            child: Text(
+                              last ? context.tr('Got it!') : context.tr('Next'),
+                              style: const TextStyle(fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

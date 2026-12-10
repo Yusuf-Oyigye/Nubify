@@ -13,6 +13,7 @@ import 'create_table_sheet.dart';
 import 'game_leaderboard_screen.dart';
 import 'game_table_screen.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
+import '../../widgets/common/app_guide.dart';
 
 //===================================================
 // GAME HUB (Menu → Game Hub)
@@ -56,6 +57,145 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
   final TextEditingController _search = TextEditingController();
 
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+
+    // First visit: a short guide to this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppGuide.showOnce(context, 'games');
+      }
+    });
+  }
+
+  // Each game's card, so "All games" can scroll to it.
+  final Map<String, GlobalKey> _gameKeys = <String, GlobalKey>{};
+
+  GlobalKey _gameKey(String id) => _gameKeys.putIfAbsent(id, GlobalKey.new);
+
+  //===================================================
+  // ALL GAMES AT ONCE
+  //
+  // Every game with its picture in a grid; tap one to go
+  // to its card.
+  //===================================================
+
+  Future<void> _showAllGames() async {
+    final String? picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: GamesColors.surface,
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: Text(
+                    context.tr('All games'),
+                    style: const TextStyle(
+                      color: GamesColors.ivory,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: GridView.count(
+                    key: const ValueKey<String>('all-games-grid'),
+                    shrinkWrap: true,
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.78,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                    children: <Widget>[
+                      for (final GameInfo info in GameCatalog.all)
+                        _gameTile(sheetContext, info),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    if (_query.isNotEmpty) {
+      _search.clear();
+      setState(() => _query = '');
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? target = _gameKey(picked).currentContext;
+      if (target != null) {
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutCubic,
+          alignment: 0.04,
+        );
+      }
+    });
+  }
+
+  Widget _gameTile(BuildContext sheetContext, GameInfo info) {
+    return InkWell(
+      key: ValueKey<String>('all-games-${info.id}'),
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => Navigator.pop(sheetContext, info.id),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: info.isPool
+                ? const <Color>[Color(0xFF167F60), GamesColors.feltDeep]
+                : <Color>[
+                    Color.lerp(info.color, Colors.white, 0.08)!,
+                    Color.lerp(info.color, Colors.black, 0.55)!,
+                  ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Column(
+          children: <Widget>[
+            Expanded(
+              child: FittedBox(
+                child: info.isPool ? const PoolMiniRack() : GameArt(game: info.id, size: 90),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              info.name,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: GamesColors.ivory,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                height: 1.2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   int _tab = 0;
 
@@ -263,6 +403,28 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
               ),
             ),
           ),
+          // Every game at once, with its picture.
+          if (back)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Tooltip(
+                message: context.tr('All games'),
+                child: InkWell(
+                  key: const ValueKey<String>('all-games-button'),
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _showAllGames,
+                  child: Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: GamesColors.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: GamesColors.gold.withValues(alpha: 0.5)),
+                    ),
+                    child: const Icon(Icons.grid_view_rounded, color: GamesColors.goldSoft, size: 20),
+                  ),
+                ),
+              ),
+            ),
           // Your game profile: wins and rank in every game.
           if (back && _me.isNotEmpty)
             Tooltip(
@@ -324,8 +486,12 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
         SliverToBoxAdapter(child: _title(context.tr('Game Hub'), back: true)),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate(<Widget>[
+          // A plain column (every card built), so "All games"
+          // can scroll to any of them.
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
               _searchField(),
 
               if (!searching && invites.isNotEmpty) ...<Widget>[
@@ -356,8 +522,9 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                 ),
 
               for (final GameInfo game in found)
-                _gameHero(game),
-            ]),
+                KeyedSubtree(key: _gameKey(game.id), child: _gameHero(game)),
+              ],
+            ),
           ),
         ),
       ],

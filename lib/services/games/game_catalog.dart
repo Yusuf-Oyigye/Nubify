@@ -4,10 +4,13 @@ import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
 import 'pool/pool_rules.dart';
 import 'turn/ayo_game.dart';
+import 'turn/carrom_game.dart';
 import 'turn/chess_game.dart';
+import 'turn/dara_game.dart';
 import 'turn/dominoes_game.dart';
 import 'turn/dots_game.dart';
 import 'turn/draughts_game.dart';
+import 'turn/senet_game.dart';
 import 'turn/ludo_game.dart';
 import 'turn/turn_game.dart';
 import 'turn/whot_game.dart';
@@ -131,8 +134,8 @@ class GameCatalog {
 
   static const GameInfo whot = GameInfo(
     id: 'whot',
-    name: 'Naija Whot 🇳🇬',
-    tagline: 'The Naija card game.',
+    name: 'Naija Whot! 🇳🇬',
+    tagline: 'The Nigerian card game.',
     minPlayers: 2,
     maxPlayers: 5,
     color: Color(0xFF8C2433),
@@ -250,17 +253,83 @@ class GameCatalog {
     ],
   );
 
-  // Ludo first, Naija Whot second, Pool third, then the rest.
+  static const GameInfo senet = GameInfo(
+    id: 'senet',
+    name: 'Senet (سِنِت) 🇪🇬',
+    tagline: 'The board game of the pharaohs.',
+    minPlayers: 2,
+    maxPlayers: 2,
+    color: Color(0xFF9C6B1E),
+    glyph: '☥',
+    keywords: <String>['senet', 'سنت', 'سِنِت', 'egypt', 'pharaoh', 'sticks', 'ancient'],
+    rules: <String>[
+      'Two players, five pieces each, on three rows of ten squares played in an S.',
+      'Throw the four sticks: the light sides up give 1 to 4; none up gives 5.',
+      'Move one piece forward. Land on an opponent to swap places, unless two of theirs stand side by side.',
+      "Three of a player's pieces in a row cannot be passed.",
+      'Every piece must stop on square 26 (✦). Square 27 (≈) is water: it sends you back to square 15 (☥).',
+      'Leave the board from 26 with a 5, from 28 with a 3, from 29 with a 2 and from 30 with a 1.',
+      'Throws of 1, 4 and 5 give another throw. Take all five pieces off first to win.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
+    ],
+  );
+
+  static const GameInfo dara = GameInfo(
+    id: 'dara',
+    name: 'Wasan dara 🇳🇬',
+    tagline: 'The Hausa game of three in a row.',
+    minPlayers: 2,
+    maxPlayers: 2,
+    color: Color(0xFFB07A3E),
+    icon: Icons.blur_on_rounded,
+    keywords: <String>['dara', 'wasan dara', 'derrah', 'hausa', 'kanuri', 'nigeria', 'naija', 'three in a row'],
+    rules: <String>[
+      'A board of 5 rows by 6 holes; each player has 12 pieces.',
+      'First, take turns placing your pieces in empty holes. Lines made while placing do not count.',
+      'Then move one piece one hole up, down, left or right into an empty hole.',
+      "Make a line of exactly three of your pieces to take one of your opponent's pieces. Four in a row does not count.",
+      'A player with fewer than 3 pieces, or with no move, loses.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
+    ],
+  );
+
+  static const GameInfo carrom = GameInfo(
+    id: 'carrom',
+    name: 'Carrom (कैरम) 🇮🇳',
+    tagline: 'Flick the striker, pocket your coins.',
+    minPlayers: 2,
+    maxPlayers: 2,
+    color: Color(0xFF9E2B25),
+    icon: Icons.adjust_rounded,
+    keywords: <String>['carrom', 'कैरम', 'carom', 'striker', 'coins', 'queen', 'india'],
+    rules: <String>[
+      'White and black each own 9 coins; the red queen sits in the middle.',
+      'Slide your striker along your baseline, then drag back and let go to shoot.',
+      'Pocket one of your coins and you shoot again.',
+      'Pocket the striker and it is a foul: one of your coins goes back to the middle and your turn ends.',
+      'Pocket the queen, then cover it by pocketing one of your coins in the same or your next shot. The queen is worth 3 points.',
+      "Pocket all 9 of your coins to win. The queen must be covered before anyone's last coin.",
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
+    ],
+  );
+
+  // The order in the Game Hub.
   static const List<GameInfo> all = <GameInfo>[
     ludo,
     whot,
     pool,
-    dominoes,
-    ayo,
-    dots,
-    chess,
-    draughts,
+    senet,
     xo,
+    dara,
+    chess,
+    ayo,
+    draughts,
+    carrom,
+    dots,
+    dominoes,
   ];
 
   static GameInfo of(String id) =>
@@ -276,6 +345,9 @@ class GameCatalog {
     'dominoes' => const DominoesGame(),
     'ayo' => const AyoGame(),
     'dots' => const DotsGame(),
+    'senet' => const SenetGame(),
+    'dara' => const DaraGame(),
+    'carrom' => const CarromGame(),
     _ => null,
   };
 

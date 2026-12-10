@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'boards/ayo_board.dart';
+import 'boards/carrom_board.dart';
 import 'boards/chess_board.dart';
+import 'boards/dara_board.dart';
 import 'boards/dominoes_table.dart';
 import 'boards/dots_board.dart';
 import 'boards/draughts_board.dart';
+import 'boards/senet_board.dart';
 import 'boards/ludo_board.dart';
 import 'boards/whot_table.dart';
 import 'boards/xo_board.dart';
@@ -40,6 +43,9 @@ class GameArt extends StatelessWidget {
         'ayo' => _ayo(),
         'dominoes' => _dominoes(),
         'dots' => _dots(),
+        'senet' => _tilted(SenetBoardArt(width: size * 0.98), -0.1),
+        'dara' => _tilted(DaraBoardArt(width: size * 0.92), 0.08),
+        'carrom' => _tilted(CarromBoardArt(size: size * 0.86), -0.12),
         _ => const SizedBox.shrink(),
       },
     );
@@ -73,6 +79,12 @@ class GameArt extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _tilted(Widget art, double angle) {
+    return Center(
+      child: Transform.rotate(angle: angle, child: _shadowed(art, radius: 12)),
     );
   }
 

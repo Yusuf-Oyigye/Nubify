@@ -14,6 +14,7 @@ import '../../models/egyptian_arabic/ea_models.dart';
 import '../../services/egyptian_arabic/ea_service.dart';
 import '../../widgets/common/dispose_when_closed.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/common/app_guide.dart';
 
 //===================================================
 // NUBIFY EGYPTIAN ARABIC — APP STYLING
@@ -170,12 +171,25 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
     }
   }
 
-  void _openReview({String? deckId, String title = 'Daily Review'}) {
+  void _openReview({String? deckId, String title = 'Daily Review', bool studiedOnly = false}) {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) =>
-            _EAReviewScreen(service: _service, deckId: deckId, title: title),
+        builder: (_) => _EAReviewScreen(
+          service: _service,
+          deckId: deckId,
+          title: title,
+          studiedOnly: studiedOnly,
+        ),
+      ),
+    );
+  }
+
+  void _openParts(EaDeck deck) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => _EADeckPartsScreen(service: _service, deck: deck),
       ),
     );
   }
@@ -250,7 +264,11 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                     .where((card) => !card.suspended)
                     .toList();
 
-                final due = available.where((card) => card.isDue).length;
+                // Ready for today: only the words you have already
+                // studied (new words are learned part by part).
+                final due = available.where((card) => !card.isNew && card.isDue).length;
+
+                final bool anyStudied = available.any((card) => !card.isNew);
 
                 final fresh = available.where((card) => card.isNew).length;
 
@@ -384,7 +402,11 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                             child: FilledButton.icon(
                               onPressed: available.isEmpty
                                   ? null
-                                  : () => _openReview(),
+                                  : anyStudied
+                                  ? () => _openReview(studiedOnly: true)
+                                  : decks.isEmpty
+                                  ? null
+                                  : () => _openParts(decks.first),
                               style: FilledButton.styleFrom(
                                 backgroundColor: _EAStyle.sky,
                                 foregroundColor: _EAStyle.navy,
@@ -393,6 +415,8 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                               label: Text(
                                 available.isEmpty
                                     ? context.tr('No Flashcards Yet')
+                                    : !anyStudied
+                                    ? context.tr('Start Part 1')
                                     : due > 0
                                     ? context.tr('Continue Learning')
                                     : context.tr('Practice Anytime'),
@@ -480,8 +504,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                         padding: const EdgeInsets.only(bottom: 11),
                         child: _EAPanel(
                           child: InkWell(
-                            onTap: () =>
-                                _openReview(deckId: deck.id, title: deck.name),
+                            onTap: () => _openParts(deck),
                             onLongPress: (deck.published ? EaLearningService.can('edu.unpublish') : EaLearningService.can('edu.publish'))
                                 ? () => _togglePublished(deck)
                                 : null,
@@ -508,16 +531,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                                       ),
                                       const SizedBox(height: 5),
                                       Text(
-                                        context.tr('{count} cards  •  {due} due', {
-                                          'count': cards
-                                              .where((c) => c.deckId == deck.id)
-                                              .length,
-                                          'due': cards
-                                              .where(
-                                                (c) => c.deckId == deck.id && c.isDue,
-                                              )
-                                              .length,
-                                        }),
+                                        _deckLine(context, deck, available),
                                         style: TextStyle(color: palette.muted),
                                       ),
                                     ],
@@ -547,16 +561,348 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
 // FLASHCARD REVIEW — COMPACT, NO FLIPPING
 //===================================================
 
+/// "2 of 8 parts done · 160 words" for a deck tile.
+String _deckLine(BuildContext context, EaDeck deck, List<EaCard> available) {
+  final List<List<EaCard>> parts = EaSteps.of(
+    available.where((EaCard c) => c.deckId == deck.id).toList(),
+  );
+  final int words = parts.fold<int>(0, (int sum, List<EaCard> p) => sum + p.length);
+  return context.tr('{done} of {parts} parts done  •  {count} words', {
+    'done': parts.where(EaSteps.done).length,
+    'parts': parts.length,
+    'count': words,
+  });
+}
+
+//===================================================
+// A DECK, PART BY PART
+//
+// Parts of 20 words, like the units of a course: Part 1
+// is open, the others unlock one by one as you finish
+// the part before.
+//===================================================
+
+class _EADeckPartsScreen extends StatefulWidget {
+  const _EADeckPartsScreen({required this.service, required this.deck});
+
+  final EaLearningService service;
+  final EaDeck deck;
+
+  @override
+  State<_EADeckPartsScreen> createState() => _EADeckPartsScreenState();
+}
+
+class _EADeckPartsScreenState extends State<_EADeckPartsScreen> {
+  late final Stream<List<EaCard>> _cardsStream = widget.service.watchCards();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppGuide.showOnce(context, 'arabicParts');
+      }
+    });
+  }
+
+  void _openPart(int index, List<EaCard> part) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => _EAReviewScreen(
+          service: widget.service,
+          deckId: widget.deck.id,
+          title: context.tr('Part {number}', {'number': index + 1}),
+          onlyIds: part.map((EaCard c) => c.id).toSet(),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _EAPalette palette = _EAPalette.of(context);
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      appBar: AppBar(
+        backgroundColor: palette.canvas,
+        foregroundColor: palette.text,
+        title: Text(widget.deck.name),
+      ),
+      body: StreamBuilder<List<EaCard>>(
+        stream: _cardsStream,
+        builder: (BuildContext context, AsyncSnapshot<List<EaCard>> snapshot) {
+          if (snapshot.hasError) {
+            return _EAError(snapshot.error.toString());
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator(color: _EAStyle.sky));
+          }
+          final List<List<EaCard>> parts = EaSteps.of(
+            snapshot.data!
+                .where((EaCard c) => c.deckId == widget.deck.id && !c.reversed && !c.suspended)
+                .toList(),
+          );
+          if (parts.isEmpty) {
+            return Center(
+              child: Text(
+                context.tr('No flashcards available in this deck.'),
+                style: TextStyle(color: palette.text),
+              ),
+            );
+          }
+          final int open = EaSteps.unlocked(parts);
+          final int words = parts.fold<int>(0, (int sum, List<EaCard> p) => sum + p.length);
+          final int studied = parts.fold<int>(0, (int sum, List<EaCard> p) => sum + EaSteps.studied(p));
+          final int done = parts.where(EaSteps.done).length;
+
+          return ListView(
+            padding: EdgeInsets.fromLTRB(16, 6, 16, MediaQuery.viewPaddingOf(context).bottom + 24),
+            children: <Widget>[
+              // Progress through the deck.
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: <Color>[Color(0xFF1E7B5A), Color(0xFF1B5E8C)],
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: const <BoxShadow>[
+                    BoxShadow(color: Color(0x44000000), blurRadius: 18, offset: Offset(0, 8)),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            context.tr('Part {number} of {parts}', {
+                              'number': open > parts.length ? parts.length : open,
+                              'parts': parts.length,
+                            }),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5),
+                          ),
+                        ),
+                        const Spacer(),
+                        const Text('🇪🇬', style: TextStyle(fontSize: 22)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      context.tr('{done} of {parts} parts done', {'done': done, 'parts': parts.length}),
+                      style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      context.tr('{studied} of {count} words studied', {'studied': studied, 'count': words}),
+                      style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 14),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: words == 0 ? 0 : studied / words,
+                        minHeight: 9,
+                        color: const Color(0xFF9BF0C6),
+                        backgroundColor: Colors.white24,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              for (int i = 0; i < parts.length; i++)
+                _EAPartTile(
+                  key: ValueKey<String>('ea-part-${i + 1}'),
+                  number: i + 1,
+                  words: parts[i].length,
+                  studied: EaSteps.studied(parts[i]),
+                  locked: i >= open,
+                  onTap: i >= open
+                      ? () => _eaMessage(
+                            context,
+                            context.tr('Finish Part {number} to open this part.', {'number': i}),
+                          )
+                      : () => _openPart(i, parts[i]),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _EAPartTile extends StatelessWidget {
+  const _EAPartTile({
+    super.key,
+    required this.number,
+    required this.words,
+    required this.studied,
+    required this.locked,
+    required this.onTap,
+  });
+
+  final int number;
+  final int words;
+  final int studied;
+  final bool locked;
+  final VoidCallback onTap;
+
+  static String _arabicDigits(int n) => n
+      .toString()
+      .split('')
+      .map((String d) => '٠١٢٣٤٥٦٧٨٩'[int.parse(d)])
+      .join();
+
+  @override
+  Widget build(BuildContext context) {
+    final _EAPalette palette = _EAPalette.of(context);
+    final bool done = studied >= words && words > 0;
+    final Color tint = done ? const Color(0xFF2EB58A) : _EAStyle.sky;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: locked ? palette.border : tint.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: locked
+                        ? null
+                        : LinearGradient(colors: <Color>[tint, Color.lerp(tint, Colors.black, 0.35)!]),
+                    color: locked ? palette.field : null,
+                  ),
+                  child: Text(
+                    '$number',
+                    style: TextStyle(
+                      color: locked ? palette.muted : Colors.white,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Text(
+                            context.tr('Part {number}', {'number': number}),
+                            style: TextStyle(
+                              color: locked ? palette.muted : palette.text,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 16,
+                            margin: const EdgeInsets.symmetric(horizontal: 10),
+                            color: palette.border,
+                          ),
+                          Text(
+                            'الجزء ${_arabicDigits(number)}',
+                            textDirection: TextDirection.rtl,
+                            style: TextStyle(
+                              color: locked ? palette.muted : _EAStyle.amber,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        locked
+                            ? context.tr('{count} words', {'count': words})
+                            : context.tr('{studied} of {count} words studied', {'studied': studied, 'count': words}),
+                        style: TextStyle(color: palette.muted, fontSize: 13),
+                      ),
+                      if (!locked && !done) ...<Widget>[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: words == 0 ? 0 : studied / words,
+                            minHeight: 6,
+                            color: tint,
+                            backgroundColor: palette.field,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: locked ? palette.field : tint.withValues(alpha: 0.15),
+                  ),
+                  child: Icon(
+                    locked
+                        ? Icons.lock_rounded
+                        : done
+                        ? Icons.check_rounded
+                        : Icons.play_arrow_rounded,
+                    color: locked ? palette.muted : tint,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EAReviewScreen extends StatefulWidget {
   const _EAReviewScreen({
     required this.service,
     this.deckId,
     this.title = 'Daily Review',
+    this.studiedOnly = false,
+    this.onlyIds,
   });
 
   final EaLearningService service;
   final String? deckId;
   final String title;
+
+  /// Ready for today: only words studied before.
+  final bool studiedOnly;
+
+  /// One part of a deck.
+  final Set<String>? onlyIds;
 
   @override
   State<_EAReviewScreen> createState() => _EAReviewScreenState();
@@ -773,7 +1119,9 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
                   (card) =>
                       !card.reversed &&
                       !card.suspended &&
-                      (widget.deckId == null || card.deckId == widget.deckId),
+                      (widget.deckId == null || card.deckId == widget.deckId) &&
+                      (!widget.studiedOnly || !card.isNew) &&
+                      (widget.onlyIds == null || widget.onlyIds!.contains(card.id)),
                 )
                 .toList();
 
@@ -792,8 +1140,37 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
                 .toList();
 
             if (unstudied.isEmpty) {
+              final bool partDone = widget.onlyIds != null &&
+                  availableCards.every((EaCard c) => c.reviewCount > 0);
               return Center(
-                child: FilledButton.icon(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (partDone) ...<Widget>[
+                      const Text('🎉', style: TextStyle(fontSize: 52)),
+                      const SizedBox(height: 10),
+                      Text(
+                        context.tr('Part finished! The next part is open.'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: palette.text,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: () => Navigator.of(context).pop(),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _EAStyle.sky,
+                          foregroundColor: _EAStyle.navy,
+                        ),
+                        icon: const Icon(Icons.list_alt_rounded),
+                        label: Text(context.tr('Back to the parts')),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    FilledButton.icon(
                   onPressed: () {
                     setState(() {
                       _reviewedThisRound.clear();
@@ -802,6 +1179,8 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
                   },
                   icon: const Icon(Icons.replay_rounded),
                   label: Text(context.tr('Study Again')),
+                ),
+                  ],
                 ),
               );
             }

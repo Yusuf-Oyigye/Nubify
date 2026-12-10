@@ -36,6 +36,7 @@ import '../onboarding/nubify_onboarding.dart' show nubifyDeveloperUid;
 import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../utils/common/cairo_time.dart';
 import 'profile_views_screen.dart';
+import '../../widgets/common/app_guide.dart';
 
 //===================================================
 // PROFILE SCREEN
@@ -201,6 +202,13 @@ class _ProfileScreenState extends State<ProfileScreen>
     super.initState();
 
     _configureProfile();
+
+    // First visit: a short guide to this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isOwner) {
+        AppGuide.showOnce(context, 'profile');
+      }
+    });
   }
 
   //===================================================

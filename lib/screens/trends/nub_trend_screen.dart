@@ -6,6 +6,7 @@ import '../../l10n/nubify_text.dart';
 import '../../models/trends/nub_trend.dart';
 import '../../services/trends/nub_trend_service.dart';
 import 'nub_trend_details_screen.dart';
+import '../../widgets/common/app_guide.dart';
 
 //===================================================
 // NUB TREND: the Top 50 on campus
@@ -47,6 +48,13 @@ class _NubTrendScreenState extends State<NubTrendScreen> {
   void initState() {
     super.initState();
     _listen();
+
+    // First visit: a short guide to this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppGuide.showOnce(context, 'trend');
+      }
+    });
   }
 
   void _listen() {

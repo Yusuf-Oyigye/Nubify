@@ -81,6 +81,27 @@ class GameGuides {
       GameGuideStep('Reach the far row to crown a king.', emoji: '👑'),
       GameGuideStep(_timer, emoji: '⏱️'),
     ],
+    'senet': <GameGuideStep>[
+      GameGuideStep('Tap Throw sticks to get a number from 1 to 5.', emoji: '🪵'),
+      GameGuideStep('Tap a glowing piece to move it forward.'),
+      GameGuideStep('Land on an opponent to swap places. Two pieces side by side are safe.', emoji: '🔄'),
+      GameGuideStep('Stop on ✦ (26), avoid the water ≈ (27), then take your pieces off to win.', emoji: '🏺'),
+      GameGuideStep(_timer, emoji: '⏱️'),
+    ],
+    'dara': <GameGuideStep>[
+      GameGuideStep('First place your 12 pieces: tap an empty hole each turn.'),
+      GameGuideStep('Then tap one of your pieces and a glowing hole next to it.'),
+      GameGuideStep('Make exactly three in a row to take one of their pieces.', emoji: '✋'),
+      GameGuideStep('Fewer than 3 pieces left loses.', emoji: '🏆'),
+      GameGuideStep(_timer, emoji: '⏱️'),
+    ],
+    'carrom': <GameGuideStep>[
+      GameGuideStep('Slide the striker along your line with the slider.', emoji: '↔️'),
+      GameGuideStep('Drag back on the board like a catapult: the arrow shows the direction and the power.', emoji: '🎯'),
+      GameGuideStep('Let go to shoot. Pocket your own coins to shoot again.', emoji: '⚪'),
+      GameGuideStep('Pocket the red queen, then cover her with one of your coins. Clear all 9 coins to win!', emoji: '👑'),
+      GameGuideStep(_timer, emoji: '⏱️'),
+    ],
     'xo': <GameGuideStep>[
       GameGuideStep('Tap an empty square to place your mark.'),
       GameGuideStep('Get three in a row to win.', emoji: '🎉'),
@@ -91,7 +112,8 @@ class GameGuides {
   static List<GameGuideStep> of(String game) => steps[game] ?? const <GameGuideStep>[];
 
   /// Card and tile games point at your hand at the bottom.
-  static bool pointsAtHand(String game) => game == 'whot' || game == 'dominoes';
+  static bool pointsAtHand(String game) =>
+      game == 'whot' || game == 'dominoes' || game == 'senet' || game == 'carrom';
 
   static String _key(String game) => 'gameGuideSeen_$game';
 

@@ -43,23 +43,24 @@ void main() {
       'game': 'ludo',
     });
     expect(stats(4, 5000).tier, 'Bronze');
-    expect(stats(16, 10).tier, 'Gold');
+    expect(stats(56, 10).tier, 'Gold');
     expect(stats(4, 0).winRate, 20);
     expect(stats(4, 0).game, 'ludo');
   });
 
   test('ranks go up with wins, through eight levels', () {
     expect(GameStats.rankFor(0), 'Bronze');
-    expect(GameStats.rankFor(4), 'Bronze');
-    expect(GameStats.rankFor(5), 'Silver');
-    expect(GameStats.rankFor(15), 'Gold');
-    expect(GameStats.rankFor(30), 'Platinum');
-    expect(GameStats.rankFor(50), 'Diamond');
-    expect(GameStats.rankFor(100), 'Master');
-    expect(GameStats.rankFor(200), 'Grandmaster');
-    expect(GameStats.rankFor(1000), 'Legend');
-    expect(GameStats.nextRankFor(12), ('Gold', 15));
-    expect(GameStats.nextRankFor(400), isNull);
+    expect(GameStats.rankFor(19), 'Bronze');
+    expect(GameStats.rankFor(20), 'Silver');
+    expect(GameStats.rankFor(50), 'Gold');
+    expect(GameStats.rankFor(100), 'Platinum');
+    expect(GameStats.rankFor(200), 'Diamond');
+    expect(GameStats.rankFor(300), 'Master');
+    expect(GameStats.rankFor(400), 'Grandmaster');
+    expect(GameStats.rankFor(500), 'Legend');
+    expect(GameStats.nextRankFor(42), ('Gold', 50));
+    expect(GameStats.nextRankFor(400), ('Legend', 500));
+    expect(GameStats.nextRankFor(500), isNull);
     expect(GameStats.ranks.length, 8);
   });
 }

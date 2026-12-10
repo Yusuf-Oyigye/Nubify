@@ -28,6 +28,7 @@ import '../../widgets/chat/nubify_chat_style.dart';
 import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
+import '../../widgets/common/app_guide.dart';
 
 //===============================
 // CHAT LIST PREVIEW
@@ -204,6 +205,13 @@ class _ChatScreenState extends State<ChatScreen>
   void initState() {
     super.initState();
     _conversationsStream = _chatService.getConversations();
+
+    // First visit: a short guide to this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppGuide.showOnce(context, 'chat');
+      }
+    });
 
     _groupsStream = _groupService.getGroups();
 

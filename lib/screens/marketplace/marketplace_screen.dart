@@ -23,6 +23,7 @@ import 'my_marketplace_listings_screen.dart';
 import '../notifications/notifications_screen.dart';
 import 'saved_marketplace_listings_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/common/app_guide.dart';
 
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key, this.initialProductId = ''});
@@ -58,6 +59,13 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   void initState() {
     super.initState();
     _savedIdsStream = _service.watchSavedIds();
+
+    // First visit: a short guide to this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppGuide.showOnce(context, 'market');
+      }
+    });
     final MarketplaceListingPage? cachedFresh = _service.cachedFreshPage;
     if (cachedFresh != null) {
       _freshListings = _newestFirst(cachedFresh.listings);

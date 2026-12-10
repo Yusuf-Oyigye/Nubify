@@ -10,6 +10,7 @@ import '../../widgets/huddles/huddle_ui.dart';
 import 'create_huddle_screen.dart';
 import 'huddle_launcher.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/common/app_guide.dart';
 
 //===================================================
 // NUB HUDDLES — HOME (live now)
@@ -34,6 +35,13 @@ class _HuddlesScreenState extends State<HuddlesScreen> {
   void initState() {
     super.initState();
     _loadConnections();
+
+    // First visit: a short guide to this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppGuide.showOnce(context, 'huddles');
+      }
+    });
   }
 
   Future<void> _loadConnections() async {

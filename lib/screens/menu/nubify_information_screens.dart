@@ -87,6 +87,25 @@ const String _aboutAppText =
     'Nubify is available in English, Arabic, French, Hausa, Yoruba and Hindi, and it is designed to keep everyone safe: any account can be blocked or reported at any time, and every report is reviewed in confidence.\n\n'
     'Nubify is more than an app. It is the digital home of NUB: one campus, more connections.';
 
+/// The flags of the students' home countries (shown, not named).
+class _CampusFlags extends StatelessWidget {
+  const _CampusFlags();
+
+  static const String flags = '🇪🇬 🇳🇬 🇮🇳 🇯🇴 🇸🇩 🇸🇦 🇧🇩 🇵🇸 🇲🇾 🇮🇶 🇾🇪 🇸🇾';
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Text(
+        flags,
+        key: ValueKey<String>('campus-flags'),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 24, height: 1.6, letterSpacing: 2),
+      ),
+    );
+  }
+}
+
 class _AboutNubifyPanel extends StatelessWidget {
   const _AboutNubifyPanel();
 
@@ -150,6 +169,10 @@ class _AboutNubifyPanel extends StatelessWidget {
           const SizedBox(height: 14),
 
           SelectableText(context.tr(_aboutAppText), style: body),
+
+          const SizedBox(height: 18),
+
+          const _CampusFlags(),
         ],
       ),
     );
@@ -418,6 +441,11 @@ class NubUniversityScreen extends StatelessWidget {
             content: context.tr(_nubAboutText),
           ),
 
+          const SizedBox(height: 18),
+
+          const _CampusFlags(),
+
+          const SizedBox(height: 8),
         ],
       ),
     );

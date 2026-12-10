@@ -2753,7 +2753,7 @@ match /calls/{callId} {
           request.resource.data.status == 'waiting' &&
           request.resource.data.game in
               ['pool', 'ludo', 'whot', 'chess', 'draughts', 'xo',
-               'dominoes', 'ayo', 'dots'] &&
+               'dominoes', 'ayo', 'dots', 'senet', 'dara', 'carrom'] &&
           request.resource.data.visibility in ['public', 'private'] &&
           request.resource.data.seats is int &&
           request.resource.data.seats >= 2 &&

@@ -12,6 +12,7 @@
 
 const TURN_GAMES = [
   "xo", "ludo", "whot", "chess", "draughts", "dominoes", "ayo", "dots",
+  "senet", "dara", "carrom",
 ];
 
 /** Seconds for one move (same as the app). */
@@ -25,6 +26,9 @@ const TURN_SECONDS = {
   dominoes: 30,
   ayo: 30,
   dots: 30,
+  senet: 30,
+  dara: 30,
+  carrom: 45,
 };
 
 const LUDO_HOME = 56;
@@ -140,6 +144,8 @@ function removeFromTurnGame(game, state, uid) {
   } else if (wasTurn) {
     s.turn = nextActive(order, out, uid);
   }
+  if (game === "senet") s.phase = "roll";
+  if (game === "dara" && s.take === uid) s.take = "";
   if (game === "ludo" && wasTurn) {
     s.phase = "roll";
     s.sixes = 0;
@@ -193,6 +199,27 @@ function turnScores(game, state) {
       case "ayo":
         result[uid] = Number((state.store || {})[uid] || 0);
         break;
+      case "senet":
+        result[uid] = list((state.pieces || {})[uid])
+            .filter((p) => Number(p) === 31).length;
+        break;
+      case "dara": {
+        const mark = order.indexOf(uid) === 1 ? "b" : "a";
+        result[uid] = String(state.board || "").split("")
+            .filter((c) => c === mark).length +
+          Number((state.toPlace || {})[uid] || 0);
+        break;
+      }
+      case "carrom": {
+        const color = String((state.colors || {})[uid] || "w");
+        const coins = Array.isArray(state.coins) ? state.coins : [];
+        let pocketed = 0;
+        for (let i = color === "w" ? 1 : 10, k = 0; k < 9; i++, k++) {
+          if (Number(coins[i * 2]) < 0) pocketed++;
+        }
+        result[uid] = pocketed + (state.queen === uid ? 3 : 0);
+        break;
+      }
       case "dots": {
         const seat = String(order.indexOf(uid));
         result[uid] = String(state.boxes || "").split("")

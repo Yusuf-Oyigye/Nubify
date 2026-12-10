@@ -235,13 +235,13 @@ class GameStats {
   /// Ranks by wins: (name, wins needed).
   static const List<(String, int)> ranks = <(String, int)>[
     ('Bronze', 0),
-    ('Silver', 5),
-    ('Gold', 15),
-    ('Platinum', 30),
-    ('Diamond', 50),
-    ('Master', 100),
-    ('Grandmaster', 200),
-    ('Legend', 350),
+    ('Silver', 20),
+    ('Gold', 50),
+    ('Platinum', 100),
+    ('Diamond', 200),
+    ('Master', 300),
+    ('Grandmaster', 400),
+    ('Legend', 500),
   ];
 
   /// The rank [wins] earns.

@@ -16,6 +16,7 @@ import '../../widgets/feed/mention_suggestions.dart';
 import '../../widgets/links/universal_link_text.dart' show kNubifyMentionColor;
 import '../stories/story_people_picker_screen.dart';
 import 'post_preview_screen.dart';
+import '../../widgets/common/app_guide.dart';
 
 class CreatePostScreen extends StatefulWidget {
   const CreatePostScreen({super.key});
@@ -116,6 +117,13 @@ class _CreatePostScreenState
   @override
   void initState() {
     super.initState();
+
+    // First visit: a short guide to this screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppGuide.showOnce(context, 'createPost');
+      }
+    });
 
     _addPollOption();
     _addPollOption();
