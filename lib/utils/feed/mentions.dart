@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 //
 // "@username" in posts, NUBuzz, comments and bios. A
 // mention is not counted inside an email address
-// (yusuf@nub.edu.eg) and a full stop right after the
+// (name@example.com) and a full stop right after the
 // name ends the sentence, not the name.
 //===================================================
 
@@ -49,6 +49,26 @@ abstract final class Mentions {
       if (name.length >= 3) names.add(name);
     }
     return names.toList();
+  }
+
+  /// [text] without a leading "@[username]" (replies used
+  /// to start with the name of the person answered; the
+  /// "Replying to" line already says who it is).
+  static String withoutLeading(String text, String username) {
+    final String name = username.trim();
+    if (name.isEmpty) return text;
+    final String trimmed = text.trimLeft();
+    final String at = '@$name';
+    if (trimmed.length < at.length ||
+        trimmed.substring(0, at.length).toLowerCase() != at.toLowerCase()) {
+      return text;
+    }
+    final String rest = trimmed.substring(at.length);
+    // A whole username only (not @username2).
+    if (rest.isNotEmpty && RegExp(r'[A-Za-z0-9_]').hasMatch(rest[0])) {
+      return text;
+    }
+    return rest.trimLeft();
   }
 
   /// The mention being typed at the cursor, or null.

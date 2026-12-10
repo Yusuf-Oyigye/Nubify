@@ -5,7 +5,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/profile/user.dart' as model;
-import '../../utils/auth/student_email.dart';
 import '../../utils/common/egyptian_phone.dart';
 import '../../utils/common/email_check.dart';
 import '../../utils/profile/full_name_rules.dart';
@@ -228,8 +227,6 @@ class AuthMethods {
 
   Future<String> signUpUser({
     required String email,
-    // Nahda student mail (…@nub.edu.eg), saved privately.
-    required String studentEmail,
     required String password,
     required String username,
     required String fullName,
@@ -245,7 +242,7 @@ class AuthMethods {
   }) async {
     String res = 'Some error occurred';
     UserCredential? cred;
-    bool claimedStudentEmail = false;
+    bool savedPrivateDetails = false;
 
     try {
       final String cleanEmail = email.trim();
@@ -253,8 +250,6 @@ class AuthMethods {
       final String cleanUsername = UsernameRules.clean(username);
 
       final String cleanFullName = FullNameRules.clean(fullName);
-
-      final String cleanStudentEmail = StudentEmail.clean(studentEmail);
 
       final String cleanFaculty = faculty.trim();
 
@@ -278,14 +273,6 @@ class AuthMethods {
 
       if (emailError != null) {
         return emailError;
-      }
-
-      final String? studentEmailError = StudentEmail.validate(
-        cleanStudentEmail,
-      );
-
-      if (studentEmailError != null) {
-        return studentEmailError;
       }
 
       final String? fullNameError = FullNameRules.validate(cleanFullName);
@@ -330,24 +317,17 @@ class AuthMethods {
 
       final String uid = cred.user!.uid;
 
-      //===================================================
-      // ONE ACCOUNT PER STUDENT MAIL
-      //
-      // Saved with the private details (phone) in one
-      // write, together with its lock. If another account
-      // already uses it, the new login is removed again.
-      //===================================================
+      // The private details (the phone number) are never
+      // shown on the profile.
+      await _firestore.collection('userPrivate').doc(uid).set(<String, dynamic>{
+        'uid': uid,
+        'phoneE164': phoneE164,
+        'allowMarketplaceCalls': phoneE164.isNotEmpty,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
 
-      if (!await _claimStudentEmail(
-        uid: uid,
-        studentEmail: cleanStudentEmail,
-        phoneE164: phoneE164,
-      )) {
-        await _deleteUnfinishedAccount(cred);
-        return StudentEmail.taken;
-      }
-
-      claimedStudentEmail = true;
+      savedPrivateDetails = true;
 
       await cred.user!.updateDisplayName(cleanFullName);
 
@@ -429,10 +409,10 @@ class AuthMethods {
       res = 'success';
     } on UsernameTakenException {
       // Someone claimed the name a moment earlier: remove
-      // the new login (and free its student mail) so the
+      // the new login (and its private details) so the
       // person can pick another name.
-      if (claimedStudentEmail) {
-        await _releaseStudentEmail(cred?.user?.uid, StudentEmail.clean(studentEmail));
+      if (savedPrivateDetails) {
+        await _removePrivateDetails(cred?.user?.uid);
       }
       await _deleteUnfinishedAccount(cred);
       res = UsernameRules.taken;
@@ -455,95 +435,14 @@ class AuthMethods {
     return res;
   }
 
-  //===================================================
-  // STUDENT MAIL LOCK
-  //===================================================
-
-  /// Saves the private details (phone, student mail) and
-  /// locks the student mail to [uid]. False when another
-  /// account already uses that student mail.
-  Future<bool> _claimStudentEmail({
-    required String uid,
-    required String studentEmail,
-    required String phoneE164,
-  }) async {
-    final DocumentReference<Map<String, dynamic>> lock = _firestore
-        .collection('studentEmails')
-        .doc(studentEmail);
-
-    final DocumentReference<Map<String, dynamic>> privateUser = _firestore
-        .collection('userPrivate')
-        .doc(uid);
-
-    // Before the lock rules are deployed every lock read is
-    // refused; then signup still works, without the lock.
-    bool locksLive = true;
-
-    try {
-      final DocumentSnapshot<Map<String, dynamic>> existing = await lock.get();
-      if (existing.exists && existing.data()?['uid'] != uid) {
-        return false;
-      }
-    } on FirebaseException catch (error) {
-      if (error.code != 'permission-denied') rethrow;
-      // Someone else's lock, or no lock rules yet: a missing
-      // lock can always be read once the rules are live.
-      locksLive = await _studentLocksLive(uid);
-      if (locksLive) {
-        return false;
-      }
-    }
-
-    final Map<String, dynamic> details = <String, dynamic>{
-      'uid': uid,
-      'phoneE164': phoneE164,
-      'allowMarketplaceCalls': phoneE164.isNotEmpty,
-      if (locksLive) 'studentEmail': studentEmail,
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-
-    final WriteBatch batch = _firestore.batch()..set(privateUser, details);
-    if (locksLive) {
-      batch.set(lock, <String, dynamic>{
-        'uid': uid,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    }
-
-    try {
-      await batch.commit();
-    } on FirebaseException catch (error) {
-      if (error.code != 'permission-denied' || !locksLive) rethrow;
-      // Taken a moment ago by someone else.
-      debugPrint('Student mail lock refused: $error');
-      return false;
-    }
-
-    if (!locksLive) {
-      debugPrint('Student mail rules not deployed yet; saved without it.');
-    }
-
-    return true;
-  }
-
-  Future<bool> _studentLocksLive(String uid) async {
-    try {
-      await _firestore.collection('studentEmails').doc('probe-$uid').get();
-      return true;
-    } on FirebaseException {
-      return false;
-    }
-  }
-
-  /// Undoes a claim from a signup that did not finish.
-  Future<void> _releaseStudentEmail(String? uid, String studentEmail) async {
+  /// Removes the private details of a signup that did not
+  /// finish.
+  Future<void> _removePrivateDetails(String? uid) async {
     if (uid == null) return;
     try {
       await _firestore.collection('userPrivate').doc(uid).delete();
-      await _firestore.collection('studentEmails').doc(studentEmail).delete();
     } catch (error) {
-      debugPrint('Could not free the student mail: $error');
+      debugPrint('Could not remove the private details: $error');
     }
   }
 

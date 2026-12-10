@@ -7,7 +7,6 @@ import '../../services/auth/auth_method.dart';
 import '../../services/common/language_preference.dart';
 import '../../services/profile/username_service.dart';
 import '../../utils/auth/auth_text.dart';
-import '../../utils/auth/student_email.dart';
 import '../../utils/common/egyptian_phone.dart';
 import '../../utils/common/email_check.dart';
 import '../../utils/faculties/faculty_catalog.dart';
@@ -26,8 +25,7 @@ import 'login_screen.dart';
 //
 // Six short steps on the blue & black look:
 // 1. Language (the next steps show in it)
-// 2. Contact: email (to sign in), Nahda student mail
-//    (@nub.edu.eg) + optional Egyptian mobile
+// 2. Contact: email + optional Egyptian mobile
 // 3. About you: full name (English letters), username
 //    (a-z, 0-9, _), male or female
 // 4. Campus life: faculty, hobbies, favourite quote
@@ -65,9 +63,6 @@ class _SignupScreenState extends State<SignupScreen> {
   bool _checking = false;
 
   final TextEditingController _emailController = TextEditingController();
-
-  final TextEditingController _studentEmailController =
-      TextEditingController();
 
   final TextEditingController _fullNameController = TextEditingController();
 
@@ -113,8 +108,6 @@ class _SignupScreenState extends State<SignupScreen> {
 
   String? _emailError;
 
-  String? _studentEmailError;
-
   UsernameCheck _usernameStatus = UsernameCheck.empty;
 
   Uint8List? _image;
@@ -142,7 +135,7 @@ class _SignupScreenState extends State<SignupScreen> {
   // English here; shown through _t in the chosen language.
   final List<String> _stepTitles = const <String>[
     'Choose your language',
-    'Email, student mail and phone',
+    'How can we reach you?',
     'Tell us about you',
     'Your campus life',
     'Secure your account',
@@ -151,7 +144,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   final List<String> _stepSubtitles = const <String>[
     'Nubify will show the next steps in this language.',
-    'Three quick details. Only the phone number is optional.',
+    'Use an email you can open. Your number is optional.',
     'Your name, your unique @username and who you are.',
     'Pick your faculty and share a little about you.',
     'Use at least 6 characters, then type it again.',
@@ -247,18 +240,7 @@ class _SignupScreenState extends State<SignupScreen> {
       return false;
     }
 
-    final String? studentError = StudentEmail.validate(
-      _studentEmailController.text,
-    );
-
-    setState(() {
-      _emailError = null;
-      _studentEmailError = studentError;
-    });
-
-    if (studentError != null) {
-      return false;
-    }
+    setState(() => _emailError = null);
 
     final String phone = _phoneController.text.trim();
     if (phone.isNotEmpty && !EgyptianPhone.isValid(phone)) {
@@ -387,8 +369,6 @@ class _SignupScreenState extends State<SignupScreen> {
     final String res = await AuthMethods().signUpUser(
       email: _emailController.text.trim(),
 
-      studentEmail: _studentEmailController.text,
-
       password: _passwordController.text,
 
       username: _usernameController.text,
@@ -438,9 +418,7 @@ class _SignupScreenState extends State<SignupScreen> {
     final String lower = res.toLowerCase();
     if (lower.contains('username') || lower.contains('your name')) {
       _goToStep(_aboutStep);
-    } else if (lower.contains('email') ||
-        lower.contains('student mail') ||
-        lower.contains('egyptian')) {
+    } else if (lower.contains('email') || lower.contains('egyptian')) {
       _goToStep(_contactStep);
     }
   }
@@ -772,7 +750,6 @@ class _SignupScreenState extends State<SignupScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _intro(_t('Add your email to sign in to the app.')),
             NubifyAuthField(
               controller: _emailController,
               label: _t('Email'),
@@ -786,32 +763,8 @@ class _SignupScreenState extends State<SignupScreen> {
             if (_emailError != null)
               _helper(_t(_emailError!), color: const Color(0xFFFF5C6C)),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
-            _intro(
-              _t(
-                "To verify that you're a student of Nahda University, enter your student mail. It ends with @nub.edu.eg.",
-              ),
-            ),
-            NubifyAuthField(
-              controller: _studentEmailController,
-              label: _t('Student mail'),
-              hint: 'username@nub.edu.eg',
-              icon: Icons.school_outlined,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              textDirection: TextDirection.ltr,
-            ),
-            if (_studentEmailError != null)
-              _helper(_t(_studentEmailError!), color: const Color(0xFFFF5C6C)),
-
-            const SizedBox(height: 20),
-
-            _intro(
-              _t(
-                "You can add your Egyptian phone number. It starts with 010, 011, 012 or 015. It's optional, so skip it if you don't have one.",
-              ),
-            ),
             _field(
               controller: _phoneController,
               hintText: 'Egyptian mobile number',
@@ -822,7 +775,11 @@ class _SignupScreenState extends State<SignupScreen> {
               action: TextInputAction.done,
               textDirection: TextDirection.ltr,
             ),
-            _helper(_t('Your number stays private.')),
+            _helper(
+              _t(
+                "Starts with 010, 011, 012, 015 or +20, and stays private. If you don't have an Egyptian number, you can skip this.",
+              ),
+            ),
           ],
         );
 
@@ -835,7 +792,7 @@ class _SignupScreenState extends State<SignupScreen> {
             NubifyAuthField(
               controller: _fullNameController,
               label: _t('Full name'),
-              // An example inside the box, like the student mail.
+              // An example inside the box.
               hint: FullNameRules.example,
               icon: Icons.badge_outlined,
               keyboardType: TextInputType.name,
@@ -1291,8 +1248,6 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   void dispose() {
     _emailController.dispose();
-
-    _studentEmailController.dispose();
 
     _fullNameController.dispose();
 

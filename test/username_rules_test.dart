@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nubify/utils/auth/student_email.dart';
 import 'package:nubify/utils/common/email_check.dart';
 import 'package:nubify/utils/profile/full_name_rules.dart';
 import 'package:nubify/utils/profile/username_rules.dart';
@@ -96,7 +95,7 @@ void main() {
 
   group('EmailCheck.validateFormat', () {
     test('accepts normal emails', () {
-      expect(EmailCheck.validateFormat('student@nub.edu.eg'), isNull);
+      expect(EmailCheck.validateFormat('student@university.edu'), isNull);
       expect(EmailCheck.validateFormat('a.b+c@gmail.com'), isNull);
     });
 
@@ -157,25 +156,6 @@ void main() {
 
     test('tidies spaces', () {
       expect(FullNameRules.clean('  Yusuf   Oyigye '), 'Yusuf Oyigye');
-    });
-  });
-
-  group('StudentEmail.validate', () {
-    test('accepts Nahda student mails', () {
-      expect(StudentEmail.validate('yusuf@nub.edu.eg'), isNull);
-      expect(StudentEmail.validate(' Yusuf.Oyigye2026@NUB.edu.eg '), isNull);
-      expect(StudentEmail.clean(' Yusuf@NUB.edu.eg '), 'yusuf@nub.edu.eg');
-    });
-
-    test('blocks other mails', () {
-      expect(StudentEmail.validate(''), StudentEmail.empty);
-      expect(StudentEmail.validate('yusuf@gmail.com'), StudentEmail.wrongDomain);
-      expect(StudentEmail.validate('yusuf'), StudentEmail.wrongDomain);
-      expect(StudentEmail.validate('yusuf@nub.edu.eg.com'), StudentEmail.wrongDomain);
-      expect(StudentEmail.validate('@nub.edu.eg'), StudentEmail.invalid);
-      expect(StudentEmail.validate('a b@nub.edu.eg'), StudentEmail.invalid);
-      expect(StudentEmail.validate('a..b@nub.edu.eg'), StudentEmail.invalid);
-      expect(StudentEmail.validate('yusuf@sub.nub.edu.eg'), StudentEmail.wrongDomain);
     });
   });
 }

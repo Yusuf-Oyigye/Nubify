@@ -612,6 +612,9 @@ class CommentService {
     required String text,
     String parentReplyId = '',
     String replyToUsername = '',
+    // Full name and uid of the person answered ("Replying to").
+    String replyToName = '',
+    String replyToUid = '',
     String? imagePath,
   }) async {
     final String cleanText =
@@ -781,6 +784,12 @@ class CommentService {
 
         'replyToUsername':
         replyToUsername.trim(),
+
+        'replyToName':
+        replyToName.trim(),
+
+        'replyToUid':
+        replyToUid.trim(),
 
         'createdAt':
         FieldValue.serverTimestamp(),

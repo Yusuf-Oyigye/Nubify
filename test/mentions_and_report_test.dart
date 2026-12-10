@@ -6,10 +6,19 @@ import 'package:nubify/screens/feed/post_preview_screen.dart';
 import 'package:nubify/utils/feed/mentions.dart';
 
 void main() {
+  test('a reply does not repeat the name "Replying to" already shows', () {
+    expect(Mentions.withoutLeading('@digitaldoc kjnn', 'digitaldoc'), 'kjnn');
+    expect(Mentions.withoutLeading('  @DigitalDoc   thanks', 'digitaldoc'), 'thanks');
+    expect(Mentions.withoutLeading('@digitaldoc2 hi', 'digitaldoc'), '@digitaldoc2 hi');
+    expect(Mentions.withoutLeading('hi @digitaldoc', 'digitaldoc'), 'hi @digitaldoc');
+    expect(Mentions.withoutLeading('@oyi', 'oyi'), '');
+    expect(Mentions.withoutLeading('@oyi hello', ''), '@oyi hello');
+  });
+
   group('Mentions', () {
     test('finds @usernames but not emails, once each', () {
       expect(
-        Mentions.usernamesIn('Hi @Amina_K and @bola. Mail me at yusuf@nub.edu.eg @amina_k'),
+        Mentions.usernamesIn('Hi @Amina_K and @bola. Mail me at yusuf@example.com @amina_k'),
         <String>['amina_k', 'bola'],
       );
       expect(Mentions.usernamesIn('@ab is too short'), isEmpty);
@@ -23,7 +32,7 @@ void main() {
       expect(at('Hello @yu')!.query, 'yu');
       expect(at('Hello @yu')!.start, 6);
       expect(at('Hello @yusuf '), isNull);
-      expect(at('mail yusuf@nub'), isNull);
+      expect(at('mail yusuf@exam'), isNull);
       expect(at('no mention'), isNull);
     });
   });

@@ -577,7 +577,7 @@ class GameService {
   }
 
   /// End your extra turn (after a pot in Pool, after an extra
-  /// roll in Ludo, after Hold On or General Market in Whot!).
+  /// roll in Ludo, after Hold On or General Market in Naija Whot).
   Future<void> passTurn(GameTable table) async {
     final String uid = _uid;
     await _firestore.runTransaction((Transaction tx) async {
@@ -604,7 +604,7 @@ class GameService {
     });
   }
 
-  /// A move in a turn game (X & O, Ludo, Whot!, Draughts,
+  /// A move in a turn game (X & O, Ludo, Naija Whot, Draughts,
   /// Chess). The rules are checked again inside the
   /// transaction, on the latest table.
   Future<void> submitMove(GameTable table, Map<String, dynamic> move) async {

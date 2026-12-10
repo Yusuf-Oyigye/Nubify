@@ -105,16 +105,6 @@ class _NubifyLegalScreenState extends State<NubifyLegalScreen> {
                 const SizedBox(height: 6),
                 Center(
                   child: Text(
-                    '${context.tr('Last updated')}: $nubifyLegalUpdated',
-                    style: TextStyle(
-                      color: NubifyMenuColors.secondaryText(context),
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Center(
-                  child: Text(
                     'Nubify · Campus Social',
                     style: TextStyle(
                       color: NubifyMenuColors.secondaryText(context),
@@ -188,32 +178,6 @@ class _Header extends StatelessWidget {
                     const Text(
                       'Nubify · Campus Social',
                       style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          const Icon(Icons.event_rounded, color: Colors.white, size: 14),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              '${context.tr('Last updated')}: $nubifyLegalUpdated',
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ],
                 ),

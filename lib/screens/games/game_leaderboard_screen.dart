@@ -46,11 +46,15 @@ class GameBoard {
   final bool available;
 }
 
+// Same order as the Game Hub: Ludo, Naija Whot, Pool, then the rest.
 const List<GameBoard> gameBoards = <GameBoard>[
+  GameBoard('ludo-classic', 'Ludo', icon: Icons.casino_outlined),
+  GameBoard('whot-classic', 'Naija Whot 🇳🇬', icon: Icons.style_outlined),
   GameBoard('pool-eightBall', '8-Ball Pool', ball: 8),
   GameBoard('pool-points', 'Points Pool', ball: 9),
-  GameBoard('ludo-classic', 'Ludo', icon: Icons.casino_outlined),
-  GameBoard('whot-classic', 'Whot!', icon: Icons.style_outlined),
+  GameBoard('dominoes-classic', 'Dominoes', icon: Icons.splitscreen_rounded),
+  GameBoard('ayo-classic', 'Ayo', icon: Icons.blur_circular_rounded),
+  GameBoard('dots-classic', 'Dots and Boxes', icon: Icons.apps_rounded),
   GameBoard('chess-classic', 'Chess', glyph: '♞'),
   GameBoard('draughts-classic', 'Draughts', icon: Icons.grid_on_rounded),
   GameBoard('xo-classic', 'X & O', icon: Icons.tag_rounded),
@@ -110,7 +114,7 @@ class GameLeaderboardView extends StatefulWidget {
   const GameLeaderboardView({
     super.key,
     this.weekly = false,
-    this.board = 'pool-eightBall',
+    this.board = 'ludo-classic',
   });
 
   final bool weekly;

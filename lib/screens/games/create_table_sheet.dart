@@ -73,7 +73,8 @@ class _CreateTableFormState extends State<CreateTableForm> {
 
   late String _mode = _isPool ? PoolMode.eightBall : GameInfo.classic;
 
-  // Ludo and Whot! start with four seats; two-player games with two.
+  // Ludo, Naija Whot, Dominoes and Dots and Boxes start with four
+  // seats; two-player games with two.
   late int _seats = _isPool ? 2 : (_info.maxPlayers >= 4 ? 4 : _info.minPlayers);
   bool _anyone = true;
   final List<StoryPerson> _invitees = <StoryPerson>[];

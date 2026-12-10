@@ -144,13 +144,49 @@ void main() {
   });
 
   group('Privacy Policy and Terms', () {
-    test('no children section in the Privacy Policy', () {
-      final String all = nubifyPrivacyPolicy.sections
-          .map((LegalSection s) => '${s.title} ${s.body}')
-          .join(' ')
-          .toLowerCase();
-      expect(all.contains('children'), isFalse);
-      expect(all.contains('law no. 151 of 2020'), isTrue);
+    String textOf(LegalDocument doc) => <String>[
+      doc.intro,
+      ...doc.glance,
+      for (final LegalSection s in doc.sections) '${s.title} ${s.body}',
+    ].join(' ').toLowerCase();
+
+    test('the Privacy Policy leaves out what was asked to go', () {
+      final String all = textOf(nubifyPrivacyPolicy);
+      for (final String gone in <String>[
+        'children',
+        'law no. 151',
+        'profile visits',
+        'presence and time',
+        'understand how nubify is used',
+        'who we share',
+        'ask for a copy',
+        'how much each feature of nubi',
+        'student email',
+        'nub.edu.eg',
+      ]) {
+        expect(all.contains(gone), isFalse, reason: gone);
+      }
+    });
+
+    test('the Terms leave out what was asked to go', () {
+      final String all = textOf(nubifyTermsAndConditions);
+      for (final String gone in <String>[
+        'governing law',
+        'cheat in exams',
+        'use nubi to cheat',
+        'copy, sell or change',
+        'nub.edu.eg',
+      ]) {
+        expect(all.contains(gone), isFalse, reason: gone);
+      }
+      expect(all.contains('do not sell or change them.'), isTrue);
+    });
+
+    test('Nubify speaks as Nubify, not "we"', () {
+      final RegExp we = RegExp(r"\b(we|us|our)\b");
+      for (final LegalDocument doc in <LegalDocument>[nubifyPrivacyPolicy, nubifyTermsAndConditions]) {
+        expect(we.hasMatch(textOf(doc)), isFalse, reason: doc.title);
+      }
     });
 
     Future<void> open(WidgetTester tester, NubifyLegalType type) async {
@@ -171,24 +207,27 @@ void main() {
     testWidgets('the Privacy Policy shows its summary and contents', (WidgetTester tester) async {
       await open(tester, NubifyLegalType.privacy);
       expect(find.text('At a glance'), findsOneWidget);
-      expect(find.text('We never sell or rent your personal information.'), findsOneWidget);
+      expect(find.text('Nubify never sells or rents your personal information.'), findsOneWidget);
       expect(find.text('Contents'), findsOneWidget);
       // In Contents and as its section's title.
-      expect(find.text('Who we share information with'), findsNWidgets(2));
+      expect(find.text('How Nubify protects your information'), findsNWidgets(2));
       expect(find.textContaining('Official document not yet published'), findsNothing);
+      // No date on the page any more.
+      expect(find.textContaining('Last updated'), findsNothing);
+      expect(find.textContaining('2026'), findsNothing);
     });
 
     testWidgets('a contents title jumps to its section', (WidgetTester tester) async {
       await open(tester, NubifyLegalType.terms);
-      final Finder section = find.text('Section 19');
+      final Finder section = find.text('Section 18');
       bool onScreen() {
         final double y = tester.getTopLeft(section).dy;
         return y >= 0 && y < 900;
       }
 
       expect(onScreen(), isFalse);
-      // Bring "Governing law" in Contents into the middle, then tap it.
-      final Finder entry = find.text('Governing law').first;
+      // Bring "Contact Nubify" in Contents into the middle, then tap it.
+      final Finder entry = find.text('Contact Nubify').first;
       await tester.dragUntilVisible(entry, find.byType(CustomScrollView), const Offset(0, -120));
       await tester.pumpAndSettle();
       final double y = tester.getCenter(entry).dy;

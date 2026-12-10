@@ -93,7 +93,7 @@ class PostComposerScreen extends StatefulWidget {
     this.initialText = '',
     this.preview,
     this.previewPostId = '',
-    this.maxLength = 10000,
+    this.maxLength = 5000,
     this.allowEmpty = false,
   });
 
@@ -126,7 +126,7 @@ class PostComposerScreen extends StatefulWidget {
     String initialText = '',
     PostComposerPreview? preview,
     String previewPostId = '',
-    int maxLength = 10000,
+    int maxLength = 5000,
     bool allowEmpty = false,
   }) {
     return Navigator.of(context).push<String>(

@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
 import 'pool/pool_rules.dart';
+import 'turn/ayo_game.dart';
 import 'turn/chess_game.dart';
+import 'turn/dominoes_game.dart';
+import 'turn/dots_game.dart';
 import 'turn/draughts_game.dart';
 import 'turn/ludo_game.dart';
 import 'turn/turn_game.dart';
@@ -128,13 +131,13 @@ class GameCatalog {
 
   static const GameInfo whot = GameInfo(
     id: 'whot',
-    name: 'Whot!',
+    name: 'Naija Whot 🇳🇬',
     tagline: 'The Naija card game.',
     minPlayers: 2,
     maxPlayers: 5,
     color: Color(0xFF8C2433),
     icon: Icons.style_outlined,
-    keywords: <String>['whot', 'cards', 'card', 'naija'],
+    keywords: <String>['whot', 'naija whot', 'cards', 'card', 'naija', 'nigeria'],
     rules: <String>[
       'Everyone gets 5 cards. Play a card that matches the shape or the number on top, or go to market.',
       '1 Hold On: play again. 8 Suspension: the next player misses a turn.',
@@ -187,7 +190,78 @@ class GameCatalog {
     ],
   );
 
-  static const List<GameInfo> all = <GameInfo>[pool, ludo, whot, chess, draughts, xo];
+  static const GameInfo dominoes = GameInfo(
+    id: 'dominoes',
+    name: 'Dominoes',
+    tagline: 'Match the ends and empty your hand first.',
+    minPlayers: 2,
+    maxPlayers: 4,
+    color: Color(0xFF1F6F78),
+    icon: Icons.splitscreen_rounded,
+    keywords: <String>['dominoes', 'domino', 'tiles', 'boneyard', 'دومينو'],
+    rules: <String>[
+      'A double-six set: everyone gets 7 tiles and the rest is the boneyard.',
+      'The player with the highest double starts.',
+      'Play a tile that matches one open end of the line. When it fits both ends, you choose the end.',
+      'No tile fits? Draw from the boneyard until one does. When the boneyard is empty, you pass.',
+      'Play your last tile to win. If nobody can play, the fewest dots in hand wins.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
+    ],
+  );
+
+  static const GameInfo ayo = GameInfo(
+    id: 'ayo',
+    name: 'Ayo',
+    tagline: 'The Yoruba seed game: sow, capture, win.',
+    minPlayers: 2,
+    maxPlayers: 2,
+    color: Color(0xFF8A5A2B),
+    icon: Icons.blur_circular_rounded,
+    keywords: <String>['ayo', 'ayo olopon', 'oware', 'mancala', 'seeds', 'naija', 'yoruba', 'منقلة'],
+    rules: <String>[
+      'Two rows of six pits with four seeds in each. Your row is the one nearest you.',
+      'Pick a pit on your side: its seeds are sown one by one into the next pits, anticlockwise.',
+      "If your last seed makes 2 or 3 in your opponent's pit, you take them, and also the pits just before it on their side that hold 2 or 3.",
+      'A move that would take every seed on their side takes nothing.',
+      'When your opponent has no seeds, you must give them some if you can.',
+      '25 seeds wins; 24 each is a draw. If nobody can move, each player takes the seeds on their own side.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
+    ],
+  );
+
+  static const GameInfo dots = GameInfo(
+    id: 'dots',
+    name: 'Dots and Boxes',
+    tagline: 'Join the dots, close the boxes.',
+    minPlayers: 2,
+    maxPlayers: 4,
+    color: Color(0xFF2E6FD8),
+    icon: Icons.apps_rounded,
+    keywords: <String>['dots', 'boxes', 'dots and boxes', 'lines', 'squares', 'pen and paper'],
+    rules: <String>[
+      'Take turns joining two neighbouring dots with a line.',
+      'Draw the fourth side of a box and it is yours, and you draw again.',
+      'Two players play on 16 boxes; three or four players on 25.',
+      'When every line is drawn, the player with the most boxes wins.',
+      'Run out of time and your turn passes to the next player.',
+      'Miss turns for 5 minutes and you are out of the game (you lose).',
+    ],
+  );
+
+  // Ludo first, Naija Whot second, Pool third, then the rest.
+  static const List<GameInfo> all = <GameInfo>[
+    ludo,
+    whot,
+    pool,
+    dominoes,
+    ayo,
+    dots,
+    chess,
+    draughts,
+    xo,
+  ];
 
   static GameInfo of(String id) =>
       all.firstWhere((GameInfo g) => g.id == id, orElse: () => pool);
@@ -199,6 +273,9 @@ class GameCatalog {
     'whot' => const WhotGame(),
     'draughts' => const DraughtsGame(),
     'chess' => const ChessGame(),
+    'dominoes' => const DominoesGame(),
+    'ayo' => const AyoGame(),
+    'dots' => const DotsGame(),
     _ => null,
   };
 

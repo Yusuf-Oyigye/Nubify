@@ -18,6 +18,7 @@ import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/profile/person_picture.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../widgets/common/nubify_reactions.dart';
+import '../../utils/feed/mentions.dart';
 
 //===================================================
 // COMMENTS SCREEN
@@ -84,6 +85,11 @@ class _CommentsScreenState extends State<CommentsScreen> {
   String? _replyingToReplyId;
 
   String? _replyingToUsername;
+
+  // Full name and uid of the person being answered.
+  String? _replyingToName;
+
+  String? _replyingToUid;
   bool _isSending = false;
 
   //===================================================
@@ -204,6 +210,10 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
     final String? replyUsername = _replyingToUsername;
 
+    final String? replyName = _replyingToName;
+
+    final String? replyUid = _replyingToUid;
+
     //===================================================
     // RELEASE THE SEND ARROW IMMEDIATELY
     //
@@ -226,6 +236,10 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
       _replyingToUsername = null;
 
+      _replyingToName = null;
+
+      _replyingToUid = null;
+
       _selectedCommentImage = null;
 
       _isSending = false;
@@ -246,6 +260,10 @@ class _CommentsScreenState extends State<CommentsScreen> {
         replyParentId: replyParentId,
 
         replyToUsername: replyUsername,
+
+        replyToName: replyName,
+
+        replyToUid: replyUid,
       ),
     );
   }
@@ -260,6 +278,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
     required String? replyCommentId,
     required String? replyParentId,
     required String? replyToUsername,
+    String? replyToName,
+    String? replyToUid,
   }) async {
     try {
       if (replyCommentId != null) {
@@ -272,13 +292,20 @@ class _CommentsScreenState extends State<CommentsScreen> {
 
           replyToUsername: replyToUsername ?? '',
 
+          replyToName: replyToName ?? '',
+
+          replyToUid: replyToUid ?? '',
+
           text: text,
 
           imagePath: imagePath,
         );
 
         if (mounted) {
-          final String target = (replyToUsername ?? '').trim();
+          final String name = (replyToName ?? '').trim();
+          final String target = name.isNotEmpty
+              ? name
+              : (replyToUsername ?? '').trim();
 
           _showMessage(
             target.isEmpty
@@ -337,6 +364,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
   void _startReply({
     required String commentId,
     required String username,
+    required String fullName,
+    required String uid,
     String? parentReplyId,
   }) {
     final String safeUsername = username.trim().isNotEmpty
@@ -349,9 +378,20 @@ class _CommentsScreenState extends State<CommentsScreen> {
       _replyingToReplyId = parentReplyId;
 
       _replyingToUsername = safeUsername;
+
+      _replyingToName = fullName.trim().isNotEmpty
+          ? fullName.trim()
+          : safeUsername;
+
+      _replyingToUid = uid.trim();
     });
 
-    _commentController.text = '@$safeUsername ';
+    // Like Instagram: the reply starts empty; "Replying to
+    // @Full Name" above the box already says who it is for.
+    final String typed = _commentController.text.trim();
+    if (typed.startsWith('@') && !typed.contains(' ')) {
+      _commentController.clear();
+    }
 
     _commentController.selection = TextSelection.fromPosition(
       TextPosition(offset: _commentController.text.length),
@@ -371,6 +411,10 @@ class _CommentsScreenState extends State<CommentsScreen> {
       _replyingToReplyId = null;
 
       _replyingToUsername = null;
+
+      _replyingToName = null;
+
+      _replyingToUid = null;
 
       _selectedCommentImage = null;
     });
@@ -1059,6 +1103,8 @@ class _CommentsScreenState extends State<CommentsScreen> {
                             _startReply(
                               commentId: commentId,
                               username: username,
+                              fullName: displayName,
+                              uid: uid,
                             );
                           },
                           // Sky blue, like See more and @names.
@@ -1124,13 +1170,22 @@ class _CommentsScreenState extends State<CommentsScreen> {
                   : '',
               replyCount: replyCount,
               commentService: _commentService,
-              onReply: (String parentReplyId, String username) {
+              onReply: (
+                String parentReplyId,
+                String username,
+                String fullName,
+                String replyUid,
+              ) {
                 _startReply(
                   commentId: commentId,
 
                   parentReplyId: parentReplyId,
 
                   username: username,
+
+                  fullName: fullName,
+
+                  uid: replyUid,
                 );
               },
             ),
@@ -1361,7 +1416,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      context.tr('Replying to @{replyingToUsername}', {'replyingToUsername': _replyingToUsername ?? ''}),
+                      context.tr('Replying to @{replyingToUsername}', {
+                        'replyingToUsername': _replyingToName ?? _replyingToUsername ?? '',
+                      }),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 13,
@@ -1686,7 +1743,13 @@ class _RepliesSection extends StatefulWidget {
 
   final String highlightReplyId;
 
-  final Function(String parentReplyId, String username) onReply;
+  final void Function(
+    String parentReplyId,
+    String username,
+    String fullName,
+    String uid,
+  )
+  onReply;
 
   const _RepliesSection({
     required this.postId,
@@ -1708,7 +1771,6 @@ class _ThreadedReplyItem {
   const _ThreadedReplyItem({
     required this.document,
     required this.depth,
-    required this.childCount,
     required this.ancestorHasFollowingSibling,
     required this.isLastSibling,
     required this.showsChildren,
@@ -1718,8 +1780,6 @@ class _ThreadedReplyItem {
 
   final int depth;
 
-  final int childCount;
-
   // One value for every older nesting level. A true value
   // means that ancestor has another sibling below this row,
   // so its vertical connector must continue through the row.
@@ -1728,6 +1788,72 @@ class _ThreadedReplyItem {
   final bool isLastSibling;
 
   final bool showsChildren;
+}
+
+/// The row under a comment or reply that opens its answers
+/// a few at a time ("View 2 more replies") or closes them.
+class _ReplyMoreItem {
+  const _ReplyMoreItem({
+    required this.parentKey,
+    required this.depth,
+    required this.ancestorHasFollowingSibling,
+    required this.hidden,
+    required this.total,
+    required this.childIds,
+  });
+
+  /// The reply answered ('' = the comment).
+  final String parentKey;
+
+  /// Same depth as the answers it opens.
+  final int depth;
+
+  final List<bool> ancestorHasFollowingSibling;
+
+  /// Answers still folded away.
+  final int hidden;
+
+  final int total;
+
+  final List<String> childIds;
+}
+
+/// "Replying to @Full Name": the saved name, else the full
+/// name of the person with that username.
+class _ReplyingToLine extends StatelessWidget {
+  const _ReplyingToLine({required this.username, required this.name});
+
+  final String username;
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    if (name.isNotEmpty) {
+      return _line(context, NubifyNames.display(name));
+    }
+    return FutureBuilder<void>(
+      future: Mentions.loadName(username),
+      builder: (BuildContext context, AsyncSnapshot<void> snapshot) {
+        final String full = Mentions.cachedName(username) ?? '';
+        return _line(
+          context,
+          full.isNotEmpty ? NubifyNames.display(full) : username,
+        );
+      },
+    );
+  }
+
+  Widget _line(BuildContext context, String who) {
+    return Text(
+      context.tr('Replying to @{replyToUsername}', {'replyToUsername': who}),
+      style: const TextStyle(
+        color: Color(0xFF29B6F6),
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
 }
 
 //===================================================
@@ -1859,11 +1985,19 @@ class _RepliesSectionState extends State<_RepliesSection> {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  int _visibleReplies = 3;
+  // Replies open a few at a time ("View 2 more replies"),
+  // like Instagram. How many of the first replies to each
+  // parent are open ('' = the comment itself).
+  final Map<String, int> _shown = <String, int>{};
 
-  // Replies to replies show at once (so each reply sits
-  // under the one it answers); these were closed by hand.
-  final Set<String> _collapsedReplyIds = <String>{};
+  // Replies that always show: the one a notification points
+  // at and your own new replies (with the replies above them).
+  final Set<String> _pinned = <String>{};
+
+  // Replies seen in the last update (null before the first).
+  Set<String>? _known;
+
+  static const int _batch = 3;
   final GlobalKey _highlightedReplyKey = GlobalKey();
   bool _replyRevealScheduled = false;
 
@@ -2298,9 +2432,107 @@ class _RepliesSectionState extends State<_RepliesSection> {
 
   //===================================================
   // BUILD THREADED REPLY ORDER
+  //
+  // Each reply sits under the one it answers. Under every
+  // comment or reply with answers, a row says "View 2 more
+  // replies" (opens up to 3 more) or "Hide replies".
   //===================================================
 
-  List<_ThreadedReplyItem> _buildThreadedReplies(
+  List<Object> _buildThreadedReplies(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> replies,
+  ) {
+    final Map<String, List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+    children = _childrenOf(replies);
+
+    final List<Object> output = <Object>[];
+
+    final Set<String> visitedReplyIds = <String>{};
+
+    late final void Function(String, int, List<bool>) addChildren;
+
+    void addNode(
+      QueryDocumentSnapshot<Map<String, dynamic>> document,
+      int depth,
+      List<bool> ancestorHasFollowingSibling,
+      bool isLastSibling,
+    ) {
+      // Protect the UI from malformed old data that points
+      // back to an ancestor and would otherwise recurse forever.
+      if (!visitedReplyIds.add(document.id)) {
+        return;
+      }
+
+      final bool hasChildren = (children[document.id] ?? const <Object>[]).isNotEmpty;
+
+      output.add(
+        _ThreadedReplyItem(
+          document: document,
+
+          depth: depth,
+
+          ancestorHasFollowingSibling: List<bool>.unmodifiable(
+            ancestorHasFollowingSibling,
+          ),
+
+          isLastSibling: isLastSibling,
+
+          // Its answers, or the row that opens them, follow.
+          showsChildren: hasChildren,
+        ),
+      );
+
+      if (hasChildren) {
+        addChildren(document.id, depth + 1, <bool>[
+          ...ancestorHasFollowingSibling,
+          !isLastSibling,
+        ]);
+      }
+    }
+
+    addChildren = (String parentKey, int depth, List<bool> ancestors) {
+      final List<QueryDocumentSnapshot<Map<String, dynamic>>> kids =
+          children[parentKey] ??
+          <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+
+      if (kids.isEmpty) {
+        return;
+      }
+
+      final int open = _shown[parentKey] ?? 0;
+
+      final List<QueryDocumentSnapshot<Map<String, dynamic>>> visible =
+          <QueryDocumentSnapshot<Map<String, dynamic>>>[
+            for (int i = 0; i < kids.length; i++)
+              if (i < open || _pinned.contains(kids[i].id)) kids[i],
+          ];
+
+      final int hidden = kids.length - visible.length;
+
+      for (int i = 0; i < visible.length; i++) {
+        // The "View more" / "Hide replies" row always comes last.
+        addNode(visible[i], depth, ancestors, false);
+      }
+
+      output.add(
+        _ReplyMoreItem(
+          parentKey: parentKey,
+          depth: depth,
+          ancestorHasFollowingSibling: List<bool>.unmodifiable(ancestors),
+          hidden: hidden,
+          total: kids.length,
+          childIds: kids.map((document) => document.id).toList(),
+        ),
+      );
+    };
+
+    addChildren('', 0, const <bool>[]);
+
+    return output;
+  }
+
+  /// Replies grouped by the reply (or '' for the comment)
+  /// they answer, oldest first.
+  Map<String, List<QueryDocumentSnapshot<Map<String, dynamic>>>> _childrenOf(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> replies,
   ) {
     final Set<String> ids = replies.map((document) => document.id).toSet();
@@ -2327,78 +2559,63 @@ class _RepliesSectionState extends State<_RepliesSection> {
           .add(document);
     }
 
-    final List<QueryDocumentSnapshot<Map<String, dynamic>>> roots =
-        children[''] ?? <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    return children;
+  }
 
-    final int rootLimit = _visibleReplies > roots.length
-        ? roots.length
-        : _visibleReplies;
+  /// Show [replyId] and every reply above it.
+  void _pinWithParents(
+    String replyId,
+    Map<String, QueryDocumentSnapshot<Map<String, dynamic>>> byId,
+  ) {
+    String currentId = replyId;
+    final Set<String> visited = <String>{};
+    while (currentId.isNotEmpty &&
+        byId.containsKey(currentId) &&
+        visited.add(currentId)) {
+      _pinned.add(currentId);
+      currentId = (byId[currentId]?.data()['parentReplyId'] ?? '')
+          .toString()
+          .trim();
+    }
+  }
 
-    final List<_ThreadedReplyItem> output = <_ThreadedReplyItem>[];
-
-    final Set<String> visitedReplyIds = <String>{};
-
-    void addNode(
-      QueryDocumentSnapshot<Map<String, dynamic>> document,
-      int depth,
-      List<bool> ancestorHasFollowingSibling,
-      bool isLastSibling,
-    ) {
-      // Protect the UI from malformed old data that points
-      // back to an ancestor and would otherwise recurse forever.
-      if (!visitedReplyIds.add(document.id)) {
-        return;
+  /// Your own new replies open at once, like Instagram.
+  void _pinNewReplies(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> replies,
+    Map<String, QueryDocumentSnapshot<Map<String, dynamic>>> byId,
+  ) {
+    final String me = _auth.currentUser?.uid ?? '';
+    final Set<String>? known = _known;
+    for (final QueryDocumentSnapshot<Map<String, dynamic>> document in replies) {
+      final Map<String, dynamic> data = document.data();
+      if (me.isEmpty || (data['uid'] ?? '').toString() != me) {
+        continue;
       }
-
-      final List<QueryDocumentSnapshot<Map<String, dynamic>>> nodeChildren =
-          children[document.id] ??
-          <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-
-      final bool showsChildren =
-          nodeChildren.isNotEmpty && !_collapsedReplyIds.contains(document.id);
-
-      output.add(
-        _ThreadedReplyItem(
-          document: document,
-
-          depth: depth,
-
-          childCount: nodeChildren.length,
-
-          ancestorHasFollowingSibling: List<bool>.unmodifiable(
-            ancestorHasFollowingSibling,
-          ),
-
-          isLastSibling: isLastSibling,
-
-          showsChildren: showsChildren,
-        ),
-      );
-
-      if (!showsChildren) {
-        return;
-      }
-
-      final List<bool> childAncestors = <bool>[
-        ...ancestorHasFollowingSibling,
-        !isLastSibling,
-      ];
-
-      for (int childIndex = 0; childIndex < nodeChildren.length; childIndex++) {
-        addNode(
-          nodeChildren[childIndex],
-          depth + 1,
-          childAncestors,
-          childIndex == nodeChildren.length - 1,
-        );
+      final Object? createdAt = data['createdAt'];
+      final bool justSent =
+          document.metadata.hasPendingWrites ||
+          createdAt == null ||
+          (createdAt is Timestamp &&
+              DateTime.now().difference(createdAt.toDate()) <
+                  const Duration(minutes: 2));
+      final bool isNew = known != null && !known.contains(document.id);
+      if (isNew || (known == null && justSent)) {
+        _pinWithParents(document.id, byId);
       }
     }
+    _known = replies.map((document) => document.id).toSet();
+  }
 
-    for (int index = 0; index < rootLimit; index++) {
-      addNode(roots[index], 0, const <bool>[], index == rootLimit - 1);
-    }
-
-    return output;
+  void _toggleReplies(_ReplyMoreItem item) {
+    setState(() {
+      if (item.hidden > 0) {
+        final int open = _shown[item.parentKey] ?? 0;
+        _shown[item.parentKey] = (open + _batch).clamp(0, item.total);
+      } else {
+        _shown[item.parentKey] = 0;
+        _pinned.removeAll(item.childIds);
+      }
+    });
   }
 
   //===================================================
@@ -2430,54 +2647,25 @@ class _RepliesSectionState extends State<_RepliesSection> {
               return const SizedBox.shrink();
             }
 
+            final Map<String, QueryDocumentSnapshot<Map<String, dynamic>>>
+            byId = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{
+              for (final document in replies) document.id: document,
+            };
+
+            // Make the notified reply visible even when it is
+            // folded away under "View more replies".
             final String targetReplyId = widget.highlightReplyId.trim();
-            if (targetReplyId.isNotEmpty &&
-                replies.any((document) => document.id == targetReplyId)) {
-              // Make the notified reply visible even when it is beyond the
-              // initial three replies or nested below collapsed parents.
-              _visibleReplies = replies.length;
-              final Map<String, QueryDocumentSnapshot<Map<String, dynamic>>>
-              byId = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{
-                for (final document in replies) document.id: document,
-              };
-              String currentId = targetReplyId;
-              final Set<String> visited = <String>{};
-              while (currentId.isNotEmpty && visited.add(currentId)) {
-                final String parentId =
-                    (byId[currentId]?.data()['parentReplyId'] ?? '')
-                        .toString()
-                        .trim();
-                if (parentId.isEmpty || !byId.containsKey(parentId)) {
-                  break;
-                }
-                _collapsedReplyIds.remove(parentId);
-                currentId = parentId;
-              }
+            if (targetReplyId.isNotEmpty && byId.containsKey(targetReplyId)) {
+              _pinWithParents(targetReplyId, byId);
             }
+
+            _pinNewReplies(replies, byId);
 
             //===================================================
             // BUILD DIRECT-PARENT TREE
             //===================================================
 
-            final List<_ThreadedReplyItem> threadedReplies =
-                _buildThreadedReplies(replies);
-
-            final Set<String> replyIds = replies
-                .map(
-                  (QueryDocumentSnapshot<Map<String, dynamic>> document) =>
-                      document.id,
-                )
-                .toSet();
-
-            final int directReplyCount = replies.where((
-              QueryDocumentSnapshot<Map<String, dynamic>> document,
-            ) {
-              final String parent = (document.data()['parentReplyId'] ?? '')
-                  .toString()
-                  .trim();
-
-              return parent.isEmpty || !replyIds.contains(parent);
-            }).length;
+            final List<Object> rows = _buildThreadedReplies(replies);
 
             return Padding(
               padding: const EdgeInsets.only(left: 18),
@@ -2487,43 +2675,71 @@ class _RepliesSectionState extends State<_RepliesSection> {
               child: CustomPaint(
                 painter: _ReplyGapPainter(color: _threadColor(context)),
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: 4),
                   child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-
-                children: <Widget>[
-                  for (final _ThreadedReplyItem item in threadedReplies)
-                    _buildReply(item),
-
-                  if (directReplyCount > _visibleReplies)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 38, top: 5),
-
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _visibleReplies += 3;
-                          });
-                        },
-
-                        child: Text(context.tr('View more replies'),
-
-                          style: TextStyle(
-                            color: Colors.grey.shade700,
-
-                            fontWeight: FontWeight.bold,
-
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      for (final Object row in rows)
+                        if (row is _ThreadedReplyItem)
+                          _buildReply(row)
+                        else if (row is _ReplyMoreItem)
+                          _buildMoreRow(row),
+                    ],
+                  ),
                 ),
               ),
             );
           },
+    );
+  }
+
+  //===================================================
+  // "VIEW 2 MORE REPLIES" / "HIDE REPLIES"
+  //===================================================
+
+  Widget _buildMoreRow(_ReplyMoreItem item) {
+    final String label = item.hidden > 0
+        ? context.tr(
+            item.hidden == 1
+                ? 'View {count} more reply'
+                : 'View {count} more replies',
+            {'count': item.hidden},
+          )
+        : context.tr('Hide replies');
+
+    return CustomPaint(
+      painter: _ReplyThreadPainter(
+        depth: item.depth,
+        ancestorHasFollowingSibling: item.ancestorHasFollowingSibling,
+        isLastSibling: true,
+        showsChildren: false,
+        color: _threadColor(context),
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          left:
+              _ReplyThreadPainter.rootContentIndent +
+              item.depth * _ReplyThreadPainter.indent +
+              6,
+        ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _toggleReplies(item),
+          child: Container(
+            height: _ReplyThreadPainter.avatarRadius * 2,
+            padding: const EdgeInsets.only(right: 12),
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF29B6F6),
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -2535,8 +2751,6 @@ class _RepliesSectionState extends State<_RepliesSection> {
     final QueryDocumentSnapshot<Map<String, dynamic>> document = item.document;
 
     final int depth = item.depth;
-
-    final int childCount = item.childCount;
 
     final Map<String, dynamic> data = document.data();
 
@@ -2555,6 +2769,12 @@ class _RepliesSectionState extends State<_RepliesSection> {
     final String replyToUsername = (data['replyToUsername'] ?? '')
         .toString()
         .trim();
+
+    final String replyToName = (data['replyToName'] ?? '').toString().trim();
+
+    // Older replies start with "@username" of the person
+    // answered; "Replying to" already says who it is.
+    final String shownText = Mentions.withoutLeading(text, replyToUsername);
 
     final String imageUrl = (data['imageUrl'] ?? data['mediaUrl'] ?? '')
         .toString()
@@ -2701,29 +2921,22 @@ class _RepliesSectionState extends State<_RepliesSection> {
 
                         const SizedBox(height: 2),
 
-                        if (replyToUsername.isNotEmpty)
+                        if (replyToUsername.isNotEmpty || replyToName.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 2),
 
-                            child: Text(
-                              context.tr('Replying to @{replyToUsername}', {'replyToUsername': replyToUsername}),
-
-                              style: const TextStyle(
-                                color: Color(0xFF29B6F6),
-
-                                fontSize: 11,
-
-                                fontWeight: FontWeight.w600,
-                              ),
+                            child: _ReplyingToLine(
+                              username: replyToUsername,
+                              name: replyToName,
                             ),
                           ),
 
                         //===================================================
                         // REPLY TEXT
                         // ===================================================
-                        if (text.trim().isNotEmpty)
+                        if (shownText.trim().isNotEmpty)
                           TranslatableText(
-                            text: text,
+                            text: shownText,
                             compact: true,
                             builder: (String shown) => UniversalLinkText(
                               text: shown,
@@ -2741,7 +2954,7 @@ class _RepliesSectionState extends State<_RepliesSection> {
                         if (imageUrl.isNotEmpty)
                           Padding(
                             padding: EdgeInsets.only(
-                              top: text.trim().isNotEmpty ? 7 : 2,
+                              top: shownText.trim().isNotEmpty ? 7 : 2,
                             ),
 
                             child: _CommentNetworkImage(
@@ -2794,7 +3007,7 @@ class _RepliesSectionState extends State<_RepliesSection> {
                             //===================================================
                             GestureDetector(
                               onTap: () {
-                                widget.onReply(replyId, username);
+                                widget.onReply(replyId, username, displayName, uid);
                               },
 
                               // Sky blue, like See more and @names.
@@ -2834,44 +3047,6 @@ class _RepliesSectionState extends State<_RepliesSection> {
                           ],
                         ),
 
-                        //===================================================
-                        // CHILD REPLY COUNT
-                        //===================================================
-                        if (childCount > 0)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  if (_collapsedReplyIds.contains(replyId)) {
-                                    _collapsedReplyIds.remove(replyId);
-                                  } else {
-                                    _collapsedReplyIds.add(replyId);
-                                  }
-                                });
-                              },
-
-                              child: Text(
-                                !_collapsedReplyIds.contains(replyId)
-                                    ? context.tr('Hide replies')
-                                    : context.tr(
-                                        childCount == 1
-                                            ? 'View {count} reply'
-                                            : 'View {count} replies',
-                                        {'count': childCount},
-                                      ),
-
-                                style: const TextStyle(
-                                  color: Color(0xFF29B6F6),
-
-                                  fontWeight: FontWeight.w700,
-
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),

@@ -1125,8 +1125,9 @@ match /calls/{callId} {
           data.get('sold', true) == false;
     }
 
-    // studentEmail: the Nahda student mail given at signup
-    // (optional for older accounts), lowercase …@nub.edu.eg.
+    // studentEmail: only accounts made between 4 and 10
+    // December 2026 still have one. It can stay or be
+    // removed, but never be added or changed.
     function marketplaceValidPrivateUser(data, uid) {
       return data.keys().hasOnly([
             'uid',
@@ -1151,33 +1152,15 @@ match /calls/{callId} {
             data.phoneE164.matches('^[+]20(10|11|12|15)[0-9]{8}$')
           ) &&
           data.allowMarketplaceCalls is bool &&
-          (
-            !('studentEmail' in data) ||
-            (
-              data.studentEmail is string &&
-              data.studentEmail.size() <= 120 &&
-              data.studentEmail.matches('^[a-z0-9._%+-]+@nub[.]edu[.]eg$')
-            )
-          ) &&
           data.createdAt is timestamp &&
           data.updatedAt is timestamp;
-    }
-
-    // A student mail must be locked to this account
-    // (studentEmails/{mail}), so it is used only once.
-    function nubifyStudentEmailLocked(data, uid) {
-      return data.get('studentEmail', '') == '' ||
-          (
-            existsAfter(/databases/$(database)/documents/studentEmails/$(data.studentEmail)) &&
-            getAfter(/databases/$(database)/documents/studentEmails/$(data.studentEmail)).data.uid == uid
-          );
     }
 
     function marketplaceValidPrivateUserCreate(data, uid) {
       return isOwner(uid) &&
           uidUnchanged(data) &&
           marketplaceValidPrivateUser(data, uid) &&
-          nubifyStudentEmailLocked(data, uid) &&
+          !('studentEmail' in data) &&
           data.createdAt == request.time &&
           data.updatedAt == request.time;
     }
@@ -1186,13 +1169,9 @@ match /calls/{callId} {
       return isOwner(uid) &&
           uidNotModified() &&
           marketplaceValidPrivateUser(data, uid) &&
-          // The student mail is set once, then stays.
           (
-            data.get('studentEmail', '') == resource.data.get('studentEmail', '') ||
-            (
-              resource.data.get('studentEmail', '') == '' &&
-              nubifyStudentEmailLocked(data, uid)
-            )
+            !('studentEmail' in data) ||
+            data.studentEmail == resource.data.get('studentEmail', '')
           ) &&
           data.createdAt == resource.data.createdAt &&
           data.updatedAt == request.time;
@@ -2249,18 +2228,6 @@ match /calls/{callId} {
     //===================================================
 
     //===================================================
-    // STUDENT MAILS
-    //
-    // studentEmails/{mail}: one Nubify account per Nahda
-    // student mail. Claimed at signup in the same write as
-    // the private details naming it; only its owner can
-    // read it (a missing one can be read, so the app can
-    // tell "free" from "taken"); released only once the
-    // private details no longer name it (account deleted
-    // or signup undone).
-    //===================================================
-
-    //===================================================
     // ADMINISTRATION
     //
     // adminRoles          what holders of a role see
@@ -2493,31 +2460,6 @@ match /calls/{callId} {
       allow read: if hasAdminPermission('dashboard.analytics') ||
           hasAdminPermission('dashboard.overview');
       allow delete: if false;
-    }
-
-    match /studentEmails/{mail} {
-
-      allow get: if isSignedIn() &&
-          (resource == null || resource.data.uid == request.auth.uid);
-
-      allow list: if false;
-
-      allow create: if isSignedIn() &&
-          mail.size() <= 120 &&
-          mail.matches('^[a-z0-9._%+-]+@nub[.]edu[.]eg$') &&
-          request.resource.data.keys().hasOnly(['uid', 'createdAt']) &&
-          request.resource.data.uid == request.auth.uid &&
-          request.resource.data.createdAt == request.time &&
-          getAfter(/databases/$(database)/documents/userPrivate/$(request.auth.uid)).data.get('studentEmail', '') == mail;
-
-      allow update: if false;
-
-      allow delete: if isSignedIn() &&
-          resource.data.uid == request.auth.uid &&
-          (
-            !existsAfter(/databases/$(database)/documents/userPrivate/$(request.auth.uid)) ||
-            getAfter(/databases/$(database)/documents/userPrivate/$(request.auth.uid)).data.get('studentEmail', '') != mail
-          );
     }
 
     match /usernames/{name} {
@@ -2810,7 +2752,8 @@ match /calls/{callId} {
           request.resource.data.players == [request.auth.uid] &&
           request.resource.data.status == 'waiting' &&
           request.resource.data.game in
-              ['pool', 'ludo', 'whot', 'chess', 'draughts', 'xo'] &&
+              ['pool', 'ludo', 'whot', 'chess', 'draughts', 'xo',
+               'dominoes', 'ayo', 'dots'] &&
           request.resource.data.visibility in ['public', 'private'] &&
           request.resource.data.seats is int &&
           request.resource.data.seats >= 2 &&

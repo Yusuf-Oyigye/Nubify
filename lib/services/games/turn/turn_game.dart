@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 //===================================================
-// TURN GAMES (X & O, Ludo, Draughts, Chess, Whot!)
+// TURN GAMES (X & O, Ludo, Draughts, Chess, Naija Whot,
+// Dominoes, Ayo, Dots and Boxes)
 //
 // The whole game lives in one map saved on the table
 // (gameTables/{id}.state), so every player and watcher
@@ -67,7 +68,7 @@ abstract class TurnGame {
   }
 
   /// May [uid] end their turn now, without playing? Only after
-  /// an extra turn they earned (Ludo, Whot!).
+  /// an extra turn they earned (Ludo, Naija Whot).
   bool canPass(Map<String, dynamic> state, String uid) => false;
 
   /// [uid] ends their extra turn; the next player goes.

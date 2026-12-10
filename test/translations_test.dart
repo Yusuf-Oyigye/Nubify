@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nubify/l10n/nubify_text.dart';
 import 'package:nubify/l10n/translations/activity.dart';
+import 'package:nubify/l10n/translations/games_more.dart';
 import 'package:nubify/l10n/translations/admin.dart';
 import 'package:nubify/l10n/translations/chat.dart';
 import 'package:nubify/l10n/translations/egyptian_arabic.dart';
@@ -36,6 +37,7 @@ void main() {
         'stories': storiesTranslations,
         'trends': trendsTranslations,
         'activity': activityTranslations,
+        'games_more': gamesMoreTranslations,
       };
 
   final RegExp placeholder = RegExp(r'\{[a-zA-Z0-9]+\}');

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'boards/ayo_board.dart';
 import 'boards/chess_board.dart';
+import 'boards/dominoes_table.dart';
+import 'boards/dots_board.dart';
 import 'boards/draughts_board.dart';
 import 'boards/ludo_board.dart';
 import 'boards/whot_table.dart';
@@ -13,7 +16,8 @@ import 'boards/xo_board.dart';
 // from the game's own board and pieces (Pool shows its
 // rack): a Ludo board with a dice, a fan of Whot! cards,
 // a king and knight on a chess board, crowned draughts and
-// a winning X & O grid.
+// a winning X & O grid, a carved Ayo board, two dominoes
+// and a Dots and Boxes grid.
 //===================================================
 
 class GameArt extends StatelessWidget {
@@ -33,8 +37,51 @@ class GameArt extends StatelessWidget {
         'chess' => _chess(),
         'draughts' => _draughts(),
         'xo' => _xo(),
+        'ayo' => _ayo(),
+        'dominoes' => _dominoes(),
+        'dots' => _dots(),
         _ => const SizedBox.shrink(),
       },
+    );
+  }
+
+  Widget _ayo() {
+    return Center(
+      child: Transform.rotate(
+        angle: -0.12,
+        child: _shadowed(AyoBoardArt(width: size * 0.95), radius: 12),
+      ),
+    );
+  }
+
+  Widget _dominoes() {
+    return Stack(
+      alignment: Alignment.center,
+      children: <Widget>[
+        Transform.translate(
+          offset: Offset(-size * 0.14, 0),
+          child: Transform.rotate(
+            angle: -0.32,
+            child: DominoTile(tile: '36', vertical: true, short: size * 0.3),
+          ),
+        ),
+        Transform.translate(
+          offset: Offset(size * 0.16, size * 0.04),
+          child: Transform.rotate(
+            angle: 0.26,
+            child: DominoTile(tile: '55', vertical: true, short: size * 0.3),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _dots() {
+    return Center(
+      child: Transform.rotate(
+        angle: 0.1,
+        child: _shadowed(DotsBoardArt(size: size * 0.8), radius: 14),
+      ),
     );
   }
 

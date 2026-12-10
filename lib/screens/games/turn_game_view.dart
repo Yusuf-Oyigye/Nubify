@@ -7,13 +7,19 @@ import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
 import '../../services/games/game_catalog.dart';
 import '../../services/games/game_service.dart';
+import '../../services/games/turn/ayo_game.dart';
 import '../../services/games/turn/chess_game.dart';
+import '../../services/games/turn/dominoes_game.dart';
+import '../../services/games/turn/dots_game.dart';
 import '../../services/games/turn/draughts_game.dart';
 import '../../services/games/turn/ludo_game.dart';
 import '../../services/games/turn/turn_game.dart';
 import '../../services/games/turn/whot_game.dart';
 import '../../services/games/turn/xo_game.dart';
+import '../../widgets/games/boards/ayo_board.dart';
 import '../../widgets/games/boards/chess_board.dart';
+import '../../widgets/games/boards/dominoes_table.dart';
+import '../../widgets/games/boards/dots_board.dart';
 import '../../widgets/games/boards/draughts_board.dart';
 import '../../widgets/games/boards/ludo_board.dart';
 import '../../widgets/games/boards/whot_table.dart';
@@ -24,7 +30,8 @@ import 'game_table_screen.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
-// A TURN GAME IN PLAY (X & O, Ludo, Whot!, Draughts, Chess)
+// A TURN GAME IN PLAY (X & O, Ludo, Naija Whot, Draughts, Chess,
+// Dominoes, Ayo, Dots and Boxes)
 //
 // Players along the top (a ring counts down the turn),
 // a line saying what to do, the board, and the result
@@ -384,6 +391,22 @@ class _TurnGameViewState extends State<TurnGameView> {
           context.tr('{count} cards', {'count': WhotGame.handOf(s, uid).length}),
           style: small,
         );
+      case 'dominoes':
+        return Text(
+          context.tr('{count} tiles', {'count': DominoesGame.handOf(s, uid).length}),
+          style: small,
+        );
+      case 'ayo':
+        return Text(
+          context.tr('{count} seeds', {'count': AyoGame.storeOf(s, uid)}),
+          style: small,
+        );
+      case 'dots':
+        final int seat = DotsGame.seatOf(s, uid);
+        return dot(
+          dotsColors[(seat < 0 ? 0 : seat) % dotsColors.length],
+          context.tr('{count} boxes', {'count': DotsGame.boxesOf(s, uid)}),
+        );
     }
     return const SizedBox.shrink();
   }
@@ -493,6 +516,44 @@ class _TurnGameViewState extends State<TurnGameView> {
             return context.tr('{name} went to market.', {'name': byName});
         }
         return context.tr('{name} is playing…', {'name': turnName});
+      case 'dominoes':
+        if (myTurn) {
+          if (DominoesGame.hasPlay(s, _me)) {
+            return by == _me && last['kind'] == 'draw'
+                ? context.tr('You drew {count}. Play the tile that fits.', {'count': last['count']})
+                : context.tr('Your turn: play a tile that fits.');
+          }
+          return DominoesGame.boneyardOf(s).isNotEmpty
+              ? context.tr('No tile fits: draw from the boneyard.')
+              : context.tr('No tile fits: pass.');
+        }
+        switch (last['kind']) {
+          case 'draw':
+            return context.tr('{name} drew {count}.', {'name': byName, 'count': last['count']});
+          case 'drawPass':
+            return context.tr('{name} drew {count} and passed.', {'name': byName, 'count': last['count']});
+        }
+        return context.tr('{name} is playing…', {'name': turnName});
+      case 'ayo':
+        if (myTurn) {
+          return AyoGame.mustFeed(s, _me)
+              ? context.tr('Your opponent has no seeds: give them some.')
+              : context.tr('Your turn: pick a pit on your side.');
+        }
+        if (last['kind'] == 'capture') {
+          return context.tr('{name} took {count} seeds!', {'name': byName, 'count': last['count']});
+        }
+        return context.tr('{name} is thinking…', {'name': turnName});
+      case 'dots':
+        if (myTurn) {
+          return by == _me && last['kind'] == 'box'
+              ? context.tr('You closed a box! Draw another line.')
+              : context.tr('Your turn: join two dots.');
+        }
+        if (last['kind'] == 'box') {
+          return context.tr('{name} closed a box and goes again.', {'name': byName});
+        }
+        return context.tr('{name} is thinking…', {'name': turnName});
       default:
         return myTurn
             ? context.tr('Your move.')
@@ -526,6 +587,12 @@ class _TurnGameViewState extends State<TurnGameView> {
         return LudoBoardView(state: s, myUid: _me, canMove: myTurn, onMove: _move);
       case 'whot':
         return WhotTableView(state: s, myUid: _me, canMove: myTurn, onMove: _move);
+      case 'dominoes':
+        return DominoesTableView(state: s, myUid: _me, canMove: myTurn, onMove: _move);
+      case 'ayo':
+        return AyoBoardView(state: s, myUid: _me, canMove: myTurn, onMove: _move);
+      case 'dots':
+        return DotsBoardView(state: s, canMove: myTurn, onMove: _move);
     }
     return const SizedBox.shrink();
   }
@@ -578,6 +645,12 @@ class _TurnGameViewState extends State<TurnGameView> {
     'empty' => context.tr('Played every card'),
     'tender' => context.tr('Lowest hand when the market ran out'),
     'blocked' => context.tr('The other side has no moves left'),
+    'domino' => context.tr('Played every tile'),
+    'lockedLine' => context.tr('Nobody could play: fewest dots in hand'),
+    'seeds' => context.tr('Took 25 seeds or more'),
+    'stuck' => context.tr('No moves left: each player took the seeds on their side'),
+    'quiet' => context.tr('100 moves without a capture'),
+    'boxes' => context.tr('Most boxes'),
     _ => '',
   };
 

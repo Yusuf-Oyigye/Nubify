@@ -10,7 +10,9 @@
 //   Turn games TurnState.markOut + each game's remove/scores
 //===================================================
 
-const TURN_GAMES = ["xo", "ludo", "whot", "chess", "draughts"];
+const TURN_GAMES = [
+  "xo", "ludo", "whot", "chess", "draughts", "dominoes", "ayo", "dots",
+];
 
 /** Seconds for one move (same as the app). */
 const TURN_SECONDS = {
@@ -20,6 +22,9 @@ const TURN_SECONDS = {
   whot: 45,
   draughts: 60,
   chess: 90,
+  dominoes: 30,
+  ayo: 30,
+  dots: 30,
 };
 
 const LUDO_HOME = 56;
@@ -116,6 +121,15 @@ function removeFromTurnGame(game, state, uid) {
     }
   }
 
+  if (game === "dominoes") {
+    // Their tiles go to the bottom of the boneyard.
+    const hands = s.hands || {};
+    s.boneyard = [...list(hands[uid]), ...list(s.boneyard)];
+    hands[uid] = [];
+    s.hands = hands;
+    s.passes = 0;
+  }
+
   if (!out.includes(uid)) out.push(uid);
   s.out = out;
   const left = order.filter((p) => !out.includes(p));
@@ -162,6 +176,27 @@ function turnScores(game, state) {
           if (other !== winner) left += list((state.hands || {})[other]).length;
         }
         result[uid] = uid === winner ? left : 0;
+        break;
+      }
+      case "dominoes": {
+        // The winner scores the dots left in the other hands.
+        let dots = 0;
+        for (const other of order) {
+          if (other === winner) continue;
+          for (const tile of list((state.hands || {})[other])) {
+            dots += Number(tile[0] || 0) + Number(tile[1] || 0);
+          }
+        }
+        result[uid] = winner && uid === winner ? dots : 0;
+        break;
+      }
+      case "ayo":
+        result[uid] = Number((state.store || {})[uid] || 0);
+        break;
+      case "dots": {
+        const seat = String(order.indexOf(uid));
+        result[uid] = String(state.boxes || "").split("")
+            .filter((box) => box === seat).length;
         break;
       }
       default:
