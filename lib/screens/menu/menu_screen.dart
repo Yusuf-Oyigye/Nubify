@@ -24,6 +24,7 @@ import '../map/nub_map_screen.dart';
 import '../trends/nub_trend_screen.dart';
 import '../../widgets/profile/person_picture.dart';
 import '../../services/common/app_presence.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // NUBIFY — PREMIUM MENU SCREEN
@@ -678,7 +679,6 @@ class _MenuScreenState extends State<MenuScreen> {
             .toString()
             .trim();
 
-        final verified = data?['isVerified'] == true;
 
         return _PressScale(
           onTap: () {
@@ -758,15 +758,11 @@ class _MenuScreenState extends State<MenuScreen> {
                             ),
                           ),
 
-                          if (verified) ...[
-                            const SizedBox(width: 6),
-
-                            const Icon(
-                              Icons.verified_rounded,
-                              color: nubifySky,
-                              size: 19,
-                            ),
-                          ],
+                          UserVerifiedBadge(
+                            uid: account.uid,
+                            size: 18,
+                            padding: const EdgeInsets.only(left: 6),
+                          ),
                         ],
                       ),
 

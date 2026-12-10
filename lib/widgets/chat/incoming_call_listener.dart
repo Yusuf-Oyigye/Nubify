@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../screens/chat/calls/audio_call_screen.dart';
 import '../../l10n/nubify_text.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //===============================
 // INCOMING CALL LISTENER
@@ -241,8 +242,11 @@ class _IncomingCallListenerState
                 12,
               ),
 
-              Text(
-                callerName,
+              NameWithBadge(
+                uid: callerId,
+                text: callerName,
+                center: true,
+                badgeSize: 17,
                 style:
                 const TextStyle(
                   fontWeight:

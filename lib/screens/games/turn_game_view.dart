@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
 import '../../services/games/game_catalog.dart';
+import '../../services/games/game_cheers.dart';
 import '../../services/games/game_service.dart';
 import '../../services/games/turn/ayo_game.dart';
 import '../../services/games/turn/chess_game.dart';
@@ -24,6 +25,7 @@ import '../../widgets/games/boards/draughts_board.dart';
 import '../../widgets/games/boards/ludo_board.dart';
 import '../../widgets/games/boards/whot_table.dart';
 import '../../widgets/games/boards/xo_board.dart';
+import '../../widgets/games/game_turn_bar.dart';
 import '../../widgets/games/games_style.dart';
 import '../../widgets/games/player_game_profile.dart';
 import 'game_table_screen.dart';
@@ -190,11 +192,32 @@ class _TurnGameViewState extends State<TurnGameView> {
               ),
             Expanded(child: _board(table, s, myTurn)),
             if (table.game == 'ludo') _ludoBar(table, s, myTurn),
+            if (table.isPlaying) _turnBar(table, s, player),
             const SizedBox(height: 10),
           ],
         ),
         if (table.isFinished) _result(table, s),
       ],
+    );
+  }
+
+  //===================================================
+  // WHOSE TURN: picture with the countdown, "It's your
+  // turn", and a cheer when you lead or trail.
+  //===================================================
+
+  Widget _turnBar(GameTable table, Map<String, dynamic> s, bool player) {
+    final String turn = TurnState.turn(s);
+    final String cheer = player
+        ? cheerFor(gameStanding(table.game, s, _me), TurnState.moveNo(s))
+        : '';
+    return GameTurnBar(
+      name: table.nameOf(turn),
+      photoUrl: table.photos[turn] ?? '',
+      mine: turn == _me,
+      deadline: table.turnDeadline,
+      total: GameService.turnTimeFor(table.game),
+      cheer: cheer.isEmpty ? '' : context.tr(cheer),
     );
   }
 
@@ -660,9 +683,12 @@ class _TurnGameViewState extends State<TurnGameView> {
     final String title = winner.isEmpty
         ? context.tr("It's a draw")
         : won
-        ? context.tr('You won!')
+        ? context.tr(winningWords(table.game))
         : context.tr('{name} wins', {'name': table.nameOf(winner)});
     final String reason = _reason(s);
+    final String kind = !won && table.isPlayer(_me)
+        ? context.tr(afterGameWords(draw: winner.isEmpty))
+        : '';
 
     return Positioned(
       left: 0,
@@ -703,6 +729,18 @@ class _TurnGameViewState extends State<TurnGameView> {
                 reason,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: GamesColors.muted, fontSize: 14),
+              ),
+            ],
+            if (kind.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              Text(
+                kind,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: GamesColors.goldSoft,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
             const SizedBox(height: 18),

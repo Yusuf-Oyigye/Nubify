@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/nubify_text.dart';
 import '../../models/stories/story.dart';
 import '../../widgets/links/universal_link_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // POST PREVIEW
@@ -25,6 +26,7 @@ class PostPreviewScreen extends StatefulWidget {
   const PostPreviewScreen({
     super.key,
     required this.name,
+    this.uid = '',
     required this.username,
     required this.photoUrl,
     required this.caption,
@@ -38,6 +40,9 @@ class PostPreviewScreen extends StatefulWidget {
   });
 
   final String name;
+
+  /// Yours (for the verification badge beside your name).
+  final String uid;
   final String username;
   final String photoUrl;
   final String caption;
@@ -189,10 +194,9 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(
-                        widget.name.isEmpty ? '@${widget.username}' : widget.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      NameWithBadge(
+                        uid: widget.uid,
+                        text: widget.name.isEmpty ? '@${widget.username}' : widget.name,
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
                       ),
                       Text(
@@ -358,10 +362,9 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
                 backgroundImage: person.photoUrl.isEmpty ? null : NetworkImage(person.photoUrl),
                 child: person.photoUrl.isEmpty ? const Icon(Icons.person) : null,
               ),
-              title: Text(
-                person.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              title: NameWithBadge(
+                uid: person.uid,
+                text: person.displayName,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text('@${person.username}', maxLines: 1, overflow: TextOverflow.ellipsis),

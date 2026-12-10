@@ -8,6 +8,7 @@ import '../../services/games/game_service.dart';
 import '../../services/games/pool/pool_rules.dart';
 import '../../widgets/games/games_style.dart';
 import '../stories/story_people_picker_screen.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // NEW POOL TABLE
@@ -348,7 +349,7 @@ class _CreateTableFormState extends State<CreateTableForm> {
               for (final StoryPerson p in _invitees)
                 InputChip(
                   avatar: GamesAvatar(name: p.displayName, photoUrl: p.photoUrl, size: 24),
-                  label: Text(p.displayName),
+                  label: NameWithBadge(uid: p.uid, text: p.displayName, badgeSize: 13),
                   labelStyle: const TextStyle(color: GamesColors.ivory),
                   backgroundColor: GamesColors.surfaceHigh,
                   side: const BorderSide(color: GamesColors.line),

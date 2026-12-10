@@ -1069,8 +1069,21 @@ class StoryService {
   // video, voice note, layout or text), so it plays exactly
   // like the original, marked with whose story it was. A
   // reshare of a reshare still points to the first owner.
-  Future<String> reshareStory(NubifyStory source) async {
+  //
+  // From the "Share to Story" screen you can add your own
+  // caption (it replaces the original's), a sticker and
+  // tagged people.
+  Future<String> reshareStory(
+    NubifyStory source, {
+    String caption = '',
+    String sticker = '',
+    double stickerX = 0.80,
+    double stickerY = 0.14,
+    double stickerSize = 54.0,
+    List<StoryPerson> taggedPeople = const <StoryPerson>[],
+  }) async {
     final bool fromReshare = source.sourceOwnerId.trim().isNotEmpty;
+    final bool ownSticker = sticker.trim().isNotEmpty;
 
     final String storyId = await createStory(
       type: source.type,
@@ -1081,7 +1094,7 @@ class StoryService {
 
       text: source.text,
 
-      caption: source.caption,
+      caption: caption.trim().isNotEmpty ? caption.trim() : source.caption,
 
       thumbnailUrl: source.thumbnailUrl,
 
@@ -1095,13 +1108,15 @@ class StoryService {
 
       linkScale: source.linkScale,
 
-      sticker: source.sticker,
+      sticker: ownSticker ? sticker : source.sticker,
 
-      stickerX: source.stickerX,
+      stickerX: ownSticker ? stickerX : source.stickerX,
 
-      stickerY: source.stickerY,
+      stickerY: ownSticker ? stickerY : source.stickerY,
 
-      stickerSize: source.stickerSize,
+      stickerSize: ownSticker ? stickerSize : source.stickerSize,
+
+      taggedPeople: taggedPeople,
 
       backgroundColor: source.backgroundColor,
 

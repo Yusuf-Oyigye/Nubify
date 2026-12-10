@@ -212,13 +212,13 @@ class GameCatalog {
 
   static const GameInfo ayo = GameInfo(
     id: 'ayo',
-    name: 'Ayo',
+    name: 'Ayo (Ayò Ọlọ́pọ́n) 🇳🇬',
     tagline: 'The Yoruba seed game: sow, capture, win.',
     minPlayers: 2,
     maxPlayers: 2,
     color: Color(0xFF8A5A2B),
     icon: Icons.blur_circular_rounded,
-    keywords: <String>['ayo', 'ayo olopon', 'oware', 'mancala', 'seeds', 'naija', 'yoruba', 'منقلة'],
+    keywords: <String>['ayo', 'ayo olopon', 'ayò ọlọ́pọ́n', 'oware', 'mancala', 'seeds', 'naija', 'yoruba', 'منقلة'],
     rules: <String>[
       'Two rows of six pits with four seeds in each. Your row is the one nearest you.',
       'Pick a pit on your side: its seeds are sown one by one into the next pits, anticlockwise.',

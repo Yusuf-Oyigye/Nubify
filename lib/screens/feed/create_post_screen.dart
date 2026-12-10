@@ -762,6 +762,7 @@ class _CreatePostScreenState
     final String? postId = await PostPreviewScreen.open(
       context,
       PostPreviewScreen(
+        uid: _auth.currentUser?.uid ?? '',
         name: (me['fullName'] ?? '').toString(),
         username: (me['username'] ?? '').toString(),
         photoUrl: (me['photoUrl'] ?? '').toString(),

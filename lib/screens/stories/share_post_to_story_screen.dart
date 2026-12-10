@@ -11,12 +11,20 @@ import '../../widgets/feed/post_media_carousel.dart';
 import '../../widgets/stories/shared_post_story_card.dart';
 import 'story_people_picker_screen.dart';
 import '../../widgets/stories/draggable_story_tags.dart';
+import '../../widgets/stories/story_still.dart';
+import '../../widgets/profile/person_picture.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import '../../services/stories/story_sticker_service.dart';
 import '../../l10n/nubify_text.dart';
 
 //===================================================
 // SHARE POST TO STORY SCREEN
+//
+// Also used to share someone's story to yours: the same
+// preview, caption, sticker and tags before "Add to
+// Story" (the story keeps its own look, so there is no
+// background to choose).
 //===================================================
 
 class SharePostToStoryScreen
@@ -30,11 +38,15 @@ class SharePostToStoryScreen
 
   final Post? initialPost;
 
+  /// Someone's story to share to yours (instead of a post).
+  final NubifyStory? story;
+
   const SharePostToStoryScreen({
     super.key,
-    required this.postId,
+    this.postId = '',
     this.isNubuzz = false,
     this.initialPost,
+    this.story,
   });
 
   @override
@@ -727,6 +739,36 @@ class _SharePostToStoryScreenState
               .trim(),
         );
 
+    final NubifyStory? sharedStory = widget.story;
+    if (sharedStory != null) {
+      try {
+        await _storyService.reshareStory(
+          sharedStory,
+          caption: _captionController.text.trim(),
+          sticker: _sticker,
+          stickerX: _stickerX,
+          stickerY: _stickerY,
+          stickerSize: _stickerSize,
+          taggedPeople: _taggedPeople,
+        );
+        if (mounted) {
+          Navigator.pop(context, true);
+        }
+      } catch (error) {
+        debugPrint('Story reshare error: $error');
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _isPosting = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('Unable to reshare Story.'))),
+        );
+      }
+      return;
+    }
+
     try {
       //=============================
       // OPTIMISTIC STORY CREATION
@@ -1027,7 +1069,9 @@ class _SharePostToStoryScreenState
                                 120,
                               ),
                               child:
-                              _buildSharedPostPreview(),
+                              widget.story != null
+                                  ? _buildSharedStoryPreview(widget.story!)
+                                  : _buildSharedPostPreview(),
                             ),
                           ),
                         ),
@@ -1319,6 +1363,7 @@ class _SharePostToStoryScreenState
                     .spaceEvenly,
                 children:
                 <Widget>[
+                  if (widget.story == null)
                   _toolButton(
                     icon:
                     Icons
@@ -1360,6 +1405,73 @@ class _SharePostToStoryScreenState
   //===================================================
   // SHARED POST PREVIEW
   //===================================================
+
+  //===================================================
+  // SHARED STORY PREVIEW
+  //
+  // The story as it will play, with whose story it is.
+  //===================================================
+
+  Widget _buildSharedStoryPreview(NubifyStory story) {
+    final bool fromReshare = story.sourceOwnerId.trim().isNotEmpty;
+    final String ownerUid = fromReshare ? story.sourceOwnerId : story.uid;
+    final String ownerName = fromReshare
+        ? (story.sourceUsername.trim().isEmpty
+              ? story.displayName
+              : '@${story.sourceUsername.trim()}')
+        : story.displayName;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              PersonCircle(
+                uid: ownerUid,
+                photoUrl: fromReshare ? '' : story.photoUrl,
+                radius: 13,
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.repeat_rounded, color: Color(0xFF29B6F6), size: 15),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  context.tr('Shared from {name}', <String, Object>{'name': ownerName}),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              UserVerifiedBadge(uid: ownerUid, size: 14),
+            ],
+          ),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 300),
+          child: AspectRatio(
+            aspectRatio: 9 / 16,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: StoryStill(story: story),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildSharedPostPreview() {
     return StreamBuilder<

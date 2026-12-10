@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/nubi/nubi_service.dart';
 import '../../l10n/nubify_text.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 const nubiBlue = Color(0xFF29B6F6);
 
@@ -1697,14 +1698,14 @@ class _NubiLeaderboardScreenState
                   children: [
                     _RankPodium(
                       students: podium
-                          .map((doc) => doc.data())
+                          .map((doc) => <String, dynamic>{...doc.data(), 'uid': doc.id})
                           .toList(),
                     ),
                     const SizedBox(height: 14),
                     for (int i = 0; i < rest.length; i++)
                       _RankCard(
                         rank: i + 4,
-                        student: rest[i].data(),
+                        student: <String, dynamic>{...rest[i].data(), 'uid': rest[i].id},
                         isMe: rest[i].id == me,
                       ),
                     if (podium.any((doc) => doc.id == me))
@@ -1839,10 +1840,10 @@ class _RankPodium extends StatelessWidget {
           if (rank == 1) const Text('👑', style: TextStyle(fontSize: 26)),
           Text(tier.medal, style: TextStyle(fontSize: rank == 1 ? 40 : 32)),
           const SizedBox(height: 4),
-          Text(
-            _studentName(student),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          NameWithBadge(
+            uid: (student['uid'] ?? '').toString(),
+            text: _studentName(student),
+            center: true,
             textAlign: TextAlign.center,
             style: const TextStyle(fontWeight: FontWeight.w800),
           ),
@@ -1983,10 +1984,9 @@ class _RankCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  isMe ? '$name (You)' : name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                NameWithBadge(
+                  uid: (student['uid'] ?? '').toString(),
+                  text: isMe ? '$name (You)' : name,
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 2),

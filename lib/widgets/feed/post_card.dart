@@ -3583,10 +3583,10 @@ class _PostCardState extends State<PostCard> {
                                     onTap: () {
                                       _openProfile(referenced.uid);
                                     },
-                                    child: Text(
-                                      displayName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                    child: NameWithBadge(
+                                      uid: referenced.uid,
+                                      text: displayName,
+                                      badgeSize: 15,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14.5,

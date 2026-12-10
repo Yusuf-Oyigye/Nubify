@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nubify/services/games/game_catalog.dart';
+import 'package:nubify/services/games/game_cheers.dart';
 import 'package:nubify/services/games/turn/ayo_game.dart';
 import 'package:nubify/services/games/turn/dominoes_game.dart';
 import 'package:nubify/services/games/turn/dots_game.dart';
@@ -8,6 +9,8 @@ import 'package:nubify/services/games/turn/turn_game.dart';
 import 'package:nubify/widgets/games/boards/ayo_board.dart';
 import 'package:nubify/widgets/games/boards/dominoes_table.dart';
 import 'package:nubify/widgets/games/boards/dots_board.dart';
+import 'package:nubify/widgets/games/game_guide.dart';
+import 'package:nubify/widgets/games/game_turn_bar.dart';
 
 const String me = 'me';
 const String you = 'you';
@@ -32,6 +35,7 @@ void main() {
       <String>['ludo', 'whot', 'pool', 'dominoes', 'ayo', 'dots', 'chess', 'draughts', 'xo'],
     );
     expect(GameCatalog.whot.name, 'Naija Whot 🇳🇬');
+    expect(GameCatalog.ayo.name, 'Ayo (Ayò Ọlọ́pọ́n) 🇳🇬');
     for (final String id in <String>['dominoes', 'ayo', 'dots']) {
       expect(GameCatalog.engine(id), isNotNull, reason: id);
       expect(GameCatalog.of(id).rules, isNotEmpty, reason: id);
@@ -291,6 +295,68 @@ void main() {
       await pump(tester, DominoesTableView(state: s, myUid: me, canMove: true, onMove: moves.add));
       await tester.tap(find.text('Draw'));
       expect(moves.single, <String, dynamic>{'action': 'draw'});
+    });
+  });
+
+  group('Turn bar, cheers and the guide', () {
+    testWidgets('your picture counts down, with "It\'s your turn"', (WidgetTester tester) async {
+      await pump(
+        tester,
+        GameTurnBar(
+          name: 'Ada',
+          photoUrl: '',
+          mine: true,
+          deadline: DateTime.now().add(const Duration(seconds: 9, milliseconds: 500)),
+          total: const Duration(seconds: 30),
+          cheer: "You're in the lead! Keep it up 🔥",
+        ),
+      );
+      expect(find.text("It's your turn"), findsOneWidget);
+      expect(find.text('10'), findsOneWidget);
+      expect(find.text("You're in the lead! Keep it up 🔥"), findsOneWidget);
+
+      await pump(
+        tester,
+        GameTurnBar(
+          name: 'Ada',
+          photoUrl: '',
+          mine: false,
+          deadline: DateTime.now().add(const Duration(seconds: 3)),
+          total: const Duration(seconds: 30),
+        ),
+      );
+      expect(find.text("Ada's turn"), findsOneWidget);
+    });
+
+    test('a cheer when you lead or trail; winning words per game', () {
+      final Map<String, dynamic> s = withState(const AyoGame().start(<String>[me, you], 1), <String, dynamic>{
+        'store': <String, int>{me: 8, you: 2},
+        'moveNo': 6,
+      });
+      expect(gameStanding('ayo', s, me), 1);
+      expect(gameStanding('ayo', s, you), -1);
+      expect(cheerFor(1, 0), "You're in the lead! Keep it up 🔥");
+      expect(cheerFor(-1, 0), "Don't give up, you can still win! 💪");
+      expect(cheerFor(0, 0), '');
+      // Too early to say.
+      expect(gameStanding('ayo', withState(s, <String, dynamic>{'moveNo': 0}), me), isNull);
+      expect(winningWords('dominoes'), 'Domino! You won! 🎉');
+      expect(winningWords('whot'), 'Check up! You won! 🎉');
+      for (final GameInfo game in GameCatalog.all) {
+        expect(GameGuides.of(game.id), isNotEmpty, reason: game.id);
+        expect(winningWords(game.id), contains('You won!'), reason: game.id);
+      }
+    });
+
+    testWidgets('the guide goes tip by tip; Skip closes it', (WidgetTester tester) async {
+      int done = 0;
+      await pump(tester, GameGuideOverlay(game: 'dominoes', onDone: () => done++));
+      expect(find.text(GameGuides.of('dominoes').first.text), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(GameGuides.of('dominoes')[1].text), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey<String>('game-guide-skip')));
+      expect(done, 1);
     });
   });
 }

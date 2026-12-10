@@ -53,7 +53,7 @@ const List<GameBoard> gameBoards = <GameBoard>[
   GameBoard('pool-eightBall', '8-Ball Pool', ball: 8),
   GameBoard('pool-points', 'Points Pool', ball: 9),
   GameBoard('dominoes-classic', 'Dominoes', icon: Icons.splitscreen_rounded),
-  GameBoard('ayo-classic', 'Ayo', icon: Icons.blur_circular_rounded),
+  GameBoard('ayo-classic', 'Ayo (Ayò Ọlọ́pọ́n) 🇳🇬', icon: Icons.blur_circular_rounded),
   GameBoard('dots-classic', 'Dots and Boxes', icon: Icons.apps_rounded),
   GameBoard('chess-classic', 'Chess', glyph: '♞'),
   GameBoard('draughts-classic', 'Draughts', icon: Icons.grid_on_rounded),

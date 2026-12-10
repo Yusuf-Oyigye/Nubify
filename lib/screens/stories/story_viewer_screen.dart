@@ -15,6 +15,7 @@ import '../../widgets/feed/post_media_carousel.dart';
 import '../../widgets/stories/shared_post_story_card.dart';
 import '../feed/comment_screen.dart';
 import '../chat/chat_forward_screen.dart';
+import 'share_post_to_story_screen.dart';
 import '../../widgets/stories/draggable_story_tags.dart';
 import '../../widgets/stories/story_link_preview_overlay.dart';
 import '../../widgets/stories/story_drawing_canvas.dart';
@@ -1046,6 +1047,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
     _pauseForOverlay();
 
+    // Share to my Story opens its own screen once the sheet
+    // has closed (the story stays paused meanwhile).
+    NubifyStory? reshare;
+
     await showModalBottomSheet<void>(
       context: context,
 
@@ -1092,9 +1097,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   ),
 
                   onTap: () {
-                    Navigator.pop(sheetContext);
+                    reshare = story;
 
-                    _reshareStory(story);
+                    Navigator.pop(sheetContext);
                   },
                 ),
 
@@ -1145,30 +1150,38 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       },
     );
 
+    final NubifyStory? toShare = reshare;
+    if (toShare != null) {
+      await _reshareStory(toShare);
+    }
+
     _resumeAfterOverlay();
   }
   //===================================================
   // RESHARE
+  //
+  // Opens "Share to Story" first, like sharing a post: the
+  // story as it will look, a caption, a sticker and tags,
+  // then Add to Story.
   //===================================================
 
   Future<void> _reshareStory(NubifyStory story) async {
-    try {
-      await _storyService.reshareStory(story);
+    final bool? shared = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => SharePostToStoryScreen(story: story),
+      ),
+    );
 
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _reshareCount++;
-      });
-
-      _showMessage(context.tr('Story added to your Story.'));
-    } catch (error) {
-      debugPrint('Reshare Story error: $error');
-
-      _showMessage(context.tr('Unable to reshare Story.'));
+    if (!mounted || shared != true) {
+      return;
     }
+
+    setState(() {
+      _reshareCount++;
+    });
+
+    _showMessage(context.tr('Story added to your Story.'));
   }
 
   //===================================================
@@ -2015,7 +2028,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                           story.copyWith(uid: story.sourceOwnerId),
                         );
                       },
-                      child: _SharedFromLine(username: story.sourceUsername),
+                      child: _SharedFromLine(
+                        username: story.sourceUsername,
+                        uid: story.sourceOwnerId,
+                      ),
                     ),
                 ],
               ),
@@ -4394,9 +4410,11 @@ class _StoryPollViewState extends State<_StoryPollView> {
 //===================================================
 
 class _SharedFromLine extends StatefulWidget {
-  const _SharedFromLine({required this.username});
+  const _SharedFromLine({required this.username, this.uid = ''});
 
   final String username;
+
+  final String uid;
 
   @override
   State<_SharedFromLine> createState() => _SharedFromLineState();
@@ -4455,6 +4473,8 @@ class _SharedFromLineState extends State<_SharedFromLine> {
               ),
             ),
           ),
+          if (widget.uid.trim().isNotEmpty)
+            UserVerifiedBadge(uid: widget.uid, size: 12),
         ],
       ),
     );

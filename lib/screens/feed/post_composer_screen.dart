@@ -9,6 +9,7 @@ import '../../models/feed/post.dart';
 import '../../utils/common/nubify_time.dart';
 import '../../utils/profile/username_rules.dart';
 import '../../utils/profile/name_transliteration.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // POST COMPOSER
@@ -41,6 +42,7 @@ class PostComposerMedia {
 class PostComposerPreview {
   const PostComposerPreview({
     required this.name,
+    this.uid = '',
     this.username = '',
     this.photoUrl = '',
     this.text = '',
@@ -50,6 +52,7 @@ class PostComposerPreview {
   });
 
   final String name;
+  final String uid;
   final String username;
   final String photoUrl;
   final String text;
@@ -66,6 +69,7 @@ class PostComposerPreview {
       name: plainRepost
           ? pick(post.originalFullName, post.originalUsername)
           : pick(post.fullName, post.username),
+      uid: plainRepost ? post.originalUid : post.uid,
       username: plainRepost ? post.originalUsername : post.username,
       photoUrl: plainRepost ? post.originalPhotoUrl : post.photoUrl,
       text: plainRepost
@@ -457,10 +461,9 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                   Row(
                     children: <Widget>[
                       Flexible(
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        child: NameWithBadge(
+                          uid: user?.uid ?? '',
+                          text: name,
                           style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
                         ),
                       ),
@@ -591,10 +594,10 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
                     _avatar(post.photoUrl, 12),
                     const SizedBox(width: 8),
                     Flexible(
-                      child: Text(
-                        post.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: NameWithBadge(
+                        uid: post.uid,
+                        text: post.name,
+                        badgeSize: 14,
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                       ),
                     ),

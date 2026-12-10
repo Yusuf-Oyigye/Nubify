@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
 import '../../models/stories/story.dart';
+import '../admin/nubify_verification_badge.dart';
 
 //===================================================
 // DRAGGABLE STORY TAGS
@@ -288,8 +289,11 @@ class StoryTagChip extends StatelessWidget {
           color: background == null ? Colors.white24 : Colors.white38,
         ),
       ),
-      child: Text(
-        person.displayName,
+      child: NameWithBadge(
+        uid: person.uid,
+        text: person.displayName,
+        badgeSize: 12,
+        bounded: false,
         style: TextStyle(
           color: lightBackground ? const Color(0xFF111827) : Colors.white,
           fontWeight: FontWeight.w700,

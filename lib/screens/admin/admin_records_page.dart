@@ -15,6 +15,7 @@ import '../stories/story_viewer_screen.dart';
 import 'admin_moderation_pages.dart' show AdminRemovedContentScreen, AdminReportScreen;
 import 'admin_team_pages.dart' show AdminMemberScreen;
 import 'admin_users_pages.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 
 //===================================================
 // THE RECORDS BEHIND A NUMBER, AND CHARTS IN FULL
@@ -387,8 +388,10 @@ class _ProfileName extends StatelessWidget {
       builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
         final Map<String, dynamic> d = snap.data?.data() ?? <String, dynamic>{};
         final String name = (d['fullName'] ?? '').toString().trim();
-        return Text(
-          name.isNotEmpty ? name : '@${d['username'] ?? '…'}',
+        return NameWithBadge(
+          uid: uid,
+          text: name.isNotEmpty ? name : '@${d['username'] ?? '…'}',
+          storedBadge: (d['verifiedBadge'] ?? '').toString(),
           style: const TextStyle(fontWeight: FontWeight.w700),
         );
       },

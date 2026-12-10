@@ -9,9 +9,12 @@ import '../../l10n/nubify_text.dart';
 import '../../models/games/game_table.dart';
 import '../../models/stories/story.dart';
 import '../../services/games/game_catalog.dart';
+import '../../services/games/game_cheers.dart';
 import '../../services/games/game_service.dart';
 import '../../services/games/pool/pool_engine.dart';
 import '../../services/games/pool/pool_rules.dart';
+import '../../widgets/games/game_guide.dart';
+import '../../widgets/games/game_turn_bar.dart';
 import '../../widgets/games/games_style.dart';
 import '../../widgets/games/player_game_profile.dart';
 import '../../widgets/games/pool_table_view.dart';
@@ -499,18 +502,31 @@ class _GameTableScreenState extends State<GameTableScreen>
                     children: <Widget>[
                       _header(table),
                       Expanded(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
-                          child: table.isCancelled
-                              ? _message(
-                                  Icons.event_busy_rounded,
-                                  context.tr('This table was cancelled.'),
-                                )
-                              : table.isWaiting
-                              ? _lobby(table)
-                              : table.game == GameIds.pool
-                              ? _game(table)
-                              : TurnGameView(table: table),
+                        child: Stack(
+                          children: <Widget>[
+                            Positioned.fill(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                child: table.isCancelled
+                                    ? _message(
+                                        Icons.event_busy_rounded,
+                                        context.tr('This table was cancelled.'),
+                                      )
+                                    : table.isWaiting
+                                    ? _lobby(table)
+                                    : table.game == GameIds.pool
+                                    ? _game(table)
+                                    : TurnGameView(table: table),
+                              ),
+                            ),
+                            if (_showsGuide(table))
+                              Positioned.fill(
+                                child: GameGuideOverlay(
+                                  game: table.game,
+                                  onDone: () => _closeGuide(table.game),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -519,6 +535,43 @@ class _GameTableScreenState extends State<GameTableScreen>
         ),
       ),
     );
+  }
+
+  //===================================================
+  // HOW-TO-PLAY GUIDE
+  //
+  // Shown once per game, the first time you play it; the
+  // "?" button shows it again.
+  //===================================================
+
+  String? _guideCheckedFor;
+
+  bool _guideUnseen = false;
+
+  bool _guideOpen = false;
+
+  bool _showsGuide(GameTable table) {
+    if (_guideCheckedFor != table.game) {
+      final String game = table.game;
+      _guideCheckedFor = game;
+      GameGuides.seen(game).then((bool seen) {
+        if (mounted && !seen && _guideCheckedFor == game) {
+          setState(() => _guideUnseen = true);
+        }
+      });
+    }
+    if (GameGuides.of(table.game).isEmpty) {
+      return false;
+    }
+    return _guideOpen || (_guideUnseen && table.isPlaying && table.isPlayer(_me));
+  }
+
+  void _closeGuide(String game) {
+    setState(() {
+      _guideOpen = false;
+      _guideUnseen = false;
+    });
+    GameGuides.markSeen(game);
   }
 
   Widget _header(GameTable table) {
@@ -573,6 +626,7 @@ class _GameTableScreenState extends State<GameTableScreen>
               ],
             ),
           ),
+          GameGuideButton(onPressed: () => setState(() => _guideOpen = true)),
           if (member && table.isOpen && table.isPlayer(_me))
             IconButton(
               tooltip: table.isPlaying
@@ -1001,10 +1055,13 @@ class _GameTableScreenState extends State<GameTableScreen>
             _playersStrip(table, state),
             _eventBanner(table, state),
             Expanded(child: _tableArea(state, myTurn, ballInHand)),
+            if (!table.isFinished && !_animating) _poolTurnBar(table, state, player),
             if (!table.isFinished)
               myTurn
                   ? _controls(state)
-                  : _waitingBar(table, state, player),
+                  : _animating
+                  ? _waitingBar(table, state, player)
+                  : const SizedBox(height: 6),
             if (player && !table.isFinished) _emoteBar(table),
           ],
         ),
@@ -1388,6 +1445,24 @@ class _GameTableScreenState extends State<GameTableScreen>
     );
   }
 
+  /// Whose shot: picture with the countdown, "It's your
+  /// turn", and a cheer when you lead or trail.
+  Widget _poolTurnBar(GameTable table, PoolGameState state, bool player) {
+    final String turn = state.turn;
+    final String cheer = player
+        ? cheerFor(poolStanding(state, _me), state.shots)
+        : '';
+    return GameTurnBar(
+      name: table.nameOf(turn),
+      photoUrl: table.photos[turn] ?? '',
+      mine: turn == _me,
+      deadline: table.turnDeadline,
+      total: GameService.turnTime,
+      cheer: cheer.isEmpty ? '' : context.tr(cheer),
+      note: turn == _me ? '' : context.tr('{name} is aiming…', {'name': table.nameOf(turn)}),
+    );
+  }
+
   Widget _waitingBar(GameTable table, PoolGameState state, bool player) {
     final DateTime? deadline = table.turnDeadline;
     final int seconds = deadline == null
@@ -1532,8 +1607,9 @@ class _GameTableScreenState extends State<GameTableScreen>
                     const SizedBox(height: 12),
                     Text(
                       winner == _me
-                          ? context.tr('You win!')
+                          ? context.tr(winningWords(GameIds.pool))
                           : context.tr('{name} wins!', {'name': table.nameOf(winner)}),
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: GamesColors.ivory,
                         fontSize: 24,
@@ -1549,6 +1625,18 @@ class _GameTableScreenState extends State<GameTableScreen>
                         fontWeight: FontWeight.w900,
                       ),
                     ),
+                  if (player && winner != _me) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Text(
+                      context.tr(afterGameWords(draw: winner == null)),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: GamesColors.goldSoft,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Text(
                     context.tr('+1 win for the winner on the leaderboard'),

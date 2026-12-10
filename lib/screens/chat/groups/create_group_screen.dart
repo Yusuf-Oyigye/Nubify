@@ -10,6 +10,7 @@ import '../../../services/chat/chat_media_service.dart';
 import '../../../services/chat/group_chat_service.dart';
 import 'group_chat_screen.dart';
 import '../../../l10n/nubify_text.dart';
+import '../../../widgets/admin/nubify_verification_badge.dart';
 
 //===============================
 // CREATE GROUP SCREEN
@@ -577,12 +578,11 @@ class _CreateGroupScreenState
                     5,
                   ),
 
-                  Text(
-                    displayName,
-                    maxLines:
-                    1,
-                    overflow:
-                    TextOverflow.ellipsis,
+                  NameWithBadge(
+                    uid: document.id,
+                    text: displayName,
+                    center: true,
+                    badgeSize: 10,
                     textAlign:
                     TextAlign.center,
                     style:
@@ -673,8 +673,9 @@ class _CreateGroupScreenState
             : null,
       ),
       title:
-      Text(
-        displayName,
+      NameWithBadge(
+        uid: document.id,
+        text: displayName,
         style:
         const TextStyle(
           color:

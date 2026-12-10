@@ -1377,6 +1377,7 @@ class _NubuzzCardState extends State<NubuzzCard>
       allowEmpty: true,
       preview: PostComposerPreview(
         name: widget.video.fullName,
+        uid: widget.video.uid,
         username: widget.video.username,
         photoUrl: widget.video.photoUrl,
         media: const <PostComposerMedia>[PostComposerMedia(url: '', isVideo: true)],
