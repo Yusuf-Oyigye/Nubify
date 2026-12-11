@@ -21,6 +21,7 @@ import '../../widgets/games/pool_table_view.dart';
 import '../stories/story_people_picker_screen.dart';
 import 'turn_game_view.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
+import '../../services/notifications/push_notifications.dart';
 
 //===================================================
 // A GAME TABLE: waiting room → pool → result
@@ -91,6 +92,8 @@ class _GameTableScreenState extends State<GameTableScreen>
   @override
   void initState() {
     super.initState();
+    // No "your turn" pop-ups for the game on screen.
+    PushNotifications.openGameTableId = widget.tableId;
     _subscription = _service.watchTable(widget.tableId).listen(
       _onTable,
       onError: (Object error) {
@@ -135,6 +138,9 @@ class _GameTableScreenState extends State<GameTableScreen>
 
   @override
   void dispose() {
+    if (PushNotifications.openGameTableId == widget.tableId) {
+      PushNotifications.openGameTableId = null;
+    }
     _subscription?.cancel();
     _ticker.dispose();
     _pulse.dispose();

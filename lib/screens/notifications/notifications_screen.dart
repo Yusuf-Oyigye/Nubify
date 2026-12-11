@@ -17,6 +17,8 @@ import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/profile/person_picture.dart';
 import 'announcement_screen.dart';
 import '../../widgets/common/app_guide.dart';
+import '../menu/verification_badges_screen.dart';
+import '../egyptian_arabic/egyptian_arabic_screen.dart';
 
 //===================================================
 // NOTIFICATIONS SCREEN
@@ -264,9 +266,41 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return;
     }
 
-    // Moderation and verification messages: the text says
+    // Moderation, staff and report messages: the text says
     // it all (nothing to open).
-    if (type == 'adminWarning' || type == 'adminRemoval' || type == 'verificationUpdate' || type == 'adminRole') {
+    if (type == 'adminWarning' ||
+        type == 'adminRemoval' ||
+        type == 'verificationUpdate' ||
+        type == 'adminRole' ||
+        type == 'reportActioned' ||
+        type == 'reportDismissed') {
+      return;
+    }
+
+    // A badge: what the badges mean.
+    if (type == 'badgeBlue' || type == 'badgeGreen') {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const VerificationBadgesScreen()),
+      );
+      return;
+    }
+
+    // Egyptian Arabic words ready for today.
+    if (type == 'arabicReminder') {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const EgyptianArabicScreen()),
+      );
+      return;
+    }
+
+    // Groups: added, or the join request was accepted.
+    if (type == 'groupAdded' || type == 'groupJoinAccepted') {
+      final String groupId = (data['groupId'] ?? '').toString().trim();
+      if (groupId.isNotEmpty) {
+        await Navigator.pushNamed<void>(context, '/group', arguments: groupId);
+      }
       return;
     }
 
@@ -382,7 +416,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return;
     }
 
-    if (type == 'comment' || type == 'reply') {
+    if (type == 'comment' ||
+        type == 'reply' ||
+        type == 'replyReply' ||
+        type == 'mention' ||
+        type == 'commentLike' ||
+        type == 'replyLike') {
       await _openPost(
         postId,
         highlightCommentId: commentId,
@@ -726,16 +765,32 @@ class _NotificationTile extends StatelessWidget {
   // the verb changes for a woman.
   //===================================================
 
-  static String _sentence(BuildContext context, String message, bool female) {
+  static String _sentence(
+    BuildContext context,
+    String message,
+    bool female, [
+    Map<String, Object> params = const <String, Object>{},
+  ]) {
     if (female) {
       final String key = '$message (female)';
-      final String she = context.tr(key);
+      final String she = context.tr(key, params);
       if (she != key) {
         return she;
       }
     }
 
-    return context.tr(message);
+    return context.tr(message, params);
+  }
+
+  /// Words filled into the message ({group}, {count}, {role}).
+  static Map<String, Object> _params(Map<String, dynamic> data) {
+    final Object? raw = data['params'];
+    if (raw is! Map) {
+      return const <String, Object>{};
+    }
+    return <String, Object>{
+      for (final MapEntry<Object?, Object?> e in raw.entries) e.key.toString(): (e.value ?? '').toString(),
+    };
   }
 
   @override
@@ -779,7 +834,13 @@ class _NotificationTile extends StatelessWidget {
                 .toString()
                 .trim();
 
-            final String displayName = fullName.isNotEmpty
+            // Messages from Nubify itself (badges, staff,
+            // reports, reminders).
+            final bool fromNubify = senderId == 'system';
+
+            final String displayName = fromNubify
+                ? 'Nubify'
+                : fullName.isNotEmpty
                 ? NubifyNames.display(fullName)
                 : username.isNotEmpty
                 ? username
@@ -828,7 +889,7 @@ class _NotificationTile extends StatelessWidget {
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
 
-                          onTap: senderId.isEmpty
+                          onTap: senderId.isEmpty || fromNubify
                               ? null
                               : () {
                                   onOpenProfile(senderId);
@@ -838,7 +899,13 @@ class _NotificationTile extends StatelessWidget {
                             clipBehavior: Clip.none,
 
                             children: <Widget>[
-                              senderId.isEmpty
+                              fromNubify
+                                  ? const CircleAvatar(
+                                      radius: 25,
+                                      backgroundColor: Color(0xFF0B2540),
+                                      backgroundImage: AssetImage('assets/images/nubify_logo.webp'),
+                                    )
+                                  : senderId.isEmpty
                                   ? CircleAvatar(
                                       radius: 25,
                                       backgroundColor: _blue.withValues(alpha: 0.16),
@@ -909,7 +976,10 @@ class _NotificationTile extends StatelessWidget {
                                     if (message.isNotEmpty)
                                       TextSpan(
                                         text:
-                                            ' ${_sentence(context, message, female)}',
+                                            // Nubify's longer messages start on a
+                                            // new line under the name.
+                                            '${fromNubify && message[0] != message[0].toLowerCase() ? '\n' : ' '}'
+                                            '${_sentence(context, message, female, _params(data))}',
                                         style: TextStyle(
                                           color: Theme.of(context)
                                               .colorScheme
@@ -1022,6 +1092,38 @@ class _NotificationTile extends StatelessWidget {
 
       case 'gameInvite':
         return Icons.sports_esports_rounded;
+
+      case 'replyReply':
+        return Icons.reply_all_rounded;
+
+      case 'mention':
+        return Icons.alternate_email_rounded;
+
+      case 'commentLike':
+      case 'replyLike':
+        return Icons.favorite_rounded;
+
+      case 'groupAdded':
+      case 'groupJoinAccepted':
+        return Icons.groups_rounded;
+
+      case 'badgeBlue':
+      case 'badgeGreen':
+      case 'verificationUpdate':
+        return Icons.verified_rounded;
+
+      case 'postPinned':
+        return Icons.push_pin_rounded;
+
+      case 'adminRole':
+        return Icons.admin_panel_settings_rounded;
+
+      case 'reportActioned':
+      case 'reportDismissed':
+        return Icons.fact_check_rounded;
+
+      case 'arabicReminder':
+        return Icons.translate_rounded;
       default:
         return Icons.notifications_rounded;
     }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../screens/chat/conversation_screen.dart';
 import '../../screens/notifications/notifications_screen.dart';
 import '../../services/notifications/push_notifications.dart';
+import '../../screens/games/game_table_screen.dart';
 
 //===================================================
 // PHONE NOTIFICATION GATE
@@ -92,6 +93,17 @@ class _NubifyPushGateState extends State<NubifyPushGate> {
           return;
         }
         await navigator.pushNamed('/group', arguments: value('groupId'));
+
+      // "It's your turn": open the game.
+      case 'gameTurn':
+        if (value('gameTableId').isEmpty) {
+          return;
+        }
+        await navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => GameTableScreen(tableId: value('gameTableId')),
+          ),
+        );
 
       case 'notification':
         await navigator.push(

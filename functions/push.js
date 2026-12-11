@@ -22,7 +22,7 @@
 // Phones that no longer exist are forgotten.
 //===================================================
 
-const {onDocumentCreated} = require("firebase-functions/v2/firestore");
+const {onDocumentCreated, onDocumentUpdated} = require("firebase-functions/v2/firestore");
 const {logger} = require("firebase-functions");
 const {
   getFirestore,
@@ -33,8 +33,10 @@ const {getMessaging} = require("firebase-admin/messaging");
 const {
   LANGUAGES,
   ACTIONS,
+  SYSTEM,
   words,
   clip,
+  fill,
   messageText,
 } = require("./push_words");
 
@@ -163,6 +165,57 @@ async function sendToPeople(uids, text, data) {
 }
 
 //===================================================
+// "IT'S YOUR TURN" IN A GAME
+//
+// When the turn passes to someone, their phone pops up
+// (the app hides it while that game is on screen). Not
+// saved in Notifications: it is only a nudge.
+//===================================================
+
+exports.nubifyGameTurnPush = onDocumentUpdated(
+    {
+      document: "gameTables/{tableId}",
+      region: REGION,
+      timeoutSeconds: 60,
+      memory: "256MiB",
+    },
+    async (event) => {
+      const before = (event.data && event.data.before.data()) || {};
+      const after = (event.data && event.data.after.data()) || {};
+      // Only during a game (not when it starts or ends).
+      if (before.status !== "playing" || after.status !== "playing") return;
+      const state = after.state || {};
+      if (state.over === true || state.finished === true) return;
+      const was = String((before.state || {}).turn || "");
+      const now = String(state.turn || "");
+      if (!now || now === was) return;
+      const players = Array.isArray(after.players) ? after.players.map(String) : [];
+      if (!players.includes(now)) return;
+
+      const mover = String((after.lastShot || {}).by || was || "");
+      const who = mover ? await profile(mover) : null;
+      const names = after.names || {};
+      const name = String(names[mover] || (who ? who.name : "") || "Nubify");
+
+      try {
+        await sendToPeople(
+            [now],
+            (language) => ({
+              title: "",
+              body: words(ACTIONS.gameTurn, language, {
+                name,
+                female: who ? who.female : false,
+              }),
+            }),
+            {kind: "gameTurn", gameTableId: event.params.tableId},
+        );
+      } catch (error) {
+        logger.error("Game turn push failed", {message: error.message});
+      }
+    },
+);
+
+//===================================================
 // 1. NOTIFICATIONS (likes, comments, follows ...)
 //===================================================
 
@@ -187,6 +240,11 @@ exports.nubifyPushNotification = onDocumentCreated(
 
       const sender = await profile(senderId);
       const action = ACTIONS[type];
+      // From Nubify itself (badges, staff, pins, reports,
+      // reminders): in the person's language when we can.
+      const system = senderId === "system";
+      const own = system ? SYSTEM[type] : null;
+      const params = notification.params || {};
 
       try {
         await sendToPeople(
@@ -194,10 +252,12 @@ exports.nubifyPushNotification = onDocumentCreated(
             (language) => ({
               // Huddles, MindRush and Marketplace write their
               // own sentence.
-              title: action ? "" : (sender ? sender.name : "Nubify"),
-              body: action && sender ?
+              title: system ? "Nubify" : (action ? "" : (sender ? sender.name : "Nubify")),
+              body: own ?
+                words(own, language, {text: String(params.count || params.role || "")}) :
+                action && sender ?
                 words(action, language, sender) :
-                clip(notification.message),
+                clip(fill(notification.message, params)),
             }),
             {
               kind: "notification",

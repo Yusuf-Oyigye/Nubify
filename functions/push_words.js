@@ -18,6 +18,65 @@ const LANGUAGES = ["en", "ar", "fr", "ha", "yo", "hi"];
 //===================================================
 
 const ACTIONS = {
+  replyReply: {
+    en: "{name} replied to your reply",
+    ar: ["{name} ردّ على ردّك", "{name} ردّت على ردّك"],
+    fr: "{name} a répondu à votre réponse",
+    ha: ["{name} ya amsa amsarku", "{name} ta amsa amsarku"],
+    yo: "{name} fèsì sí èsì rẹ",
+    hi: "{name} ने आपके जवाब का जवाब दिया",
+  },
+  mention: {
+    en: "{name} mentioned you in a comment",
+    ar: ["{name} أشار إليك في تعليق", "{name} أشارت إليك في تعليق"],
+    fr: "{name} vous a mentionné(e) dans un commentaire",
+    ha: ["{name} ya ambace ku a wani sharhi", "{name} ta ambace ku a wani sharhi"],
+    yo: "{name} dárúkọ rẹ nínú ọ̀rọ̀ kan",
+    hi: "{name} ने एक टिप्पणी में आपका ज़िक्र किया",
+  },
+  commentLike: {
+    en: "{name} liked your comment",
+    ar: ["{name} أُعجب بتعليقك", "{name} أُعجبت بتعليقك"],
+    fr: "{name} a aimé votre commentaire",
+    ha: ["{name} ya so sharhinku", "{name} ta so sharhinku"],
+    yo: "{name} fẹ́ràn ọ̀rọ̀ rẹ",
+    hi: "{name} ने आपकी टिप्पणी पसंद की",
+  },
+  replyLike: {
+    en: "{name} liked your reply",
+    ar: ["{name} أُعجب بردّك", "{name} أُعجبت بردّك"],
+    fr: "{name} a aimé votre réponse",
+    ha: ["{name} ya so amsarku", "{name} ta so amsarku"],
+    yo: "{name} fẹ́ràn èsì rẹ",
+    hi: "{name} ने आपका जवाब पसंद किया",
+  },
+  groupAdded: {
+    en: "{name} added you to a group",
+    ar: ["{name} أضافك إلى مجموعة", "{name} أضافتك إلى مجموعة"],
+    fr: "{name} vous a ajouté(e) à un groupe",
+    ha: ["{name} ya saka ku a wata ƙungiya", "{name} ta saka ku a wata ƙungiya"],
+    yo: "{name} fi ọ́ kún ẹgbẹ́ kan",
+    hi: "{name} ने आपको एक ग्रुप में जोड़ा",
+  },
+  groupJoinAccepted: {
+    en: "{name} accepted your request to join the group",
+    ar: ["{name} قبل طلب انضمامك إلى المجموعة", "{name} قبلت طلب انضمامك إلى المجموعة"],
+    fr: "{name} a accepté votre demande pour rejoindre le groupe",
+    ha: [
+      "{name} ya amince da buƙatarku ta shiga ƙungiyar",
+      "{name} ta amince da buƙatarku ta shiga ƙungiyar",
+    ],
+    yo: "{name} gba ìbéèrè rẹ láti darapọ̀ mọ́ ẹgbẹ́ náà",
+    hi: "{name} ने ग्रुप में शामिल होने का आपका अनुरोध स्वीकार किया",
+  },
+  gameTurn: {
+    en: "{name} played. It's your turn!",
+    ar: ["{name} لعب. إنه دورك!", "{name} لعبت. إنه دورك!"],
+    fr: "{name} a joué. C'est votre tour !",
+    ha: ["{name} ya buga. Lokacinka ne!", "{name} ta buga. Lokacinka ne!"],
+    yo: "{name} ti ṣeré. Ìgbà rẹ ni!",
+    hi: "{name} ने चाल चली। अब आपकी बारी!",
+  },
   like: {
     en: "{name} liked your post",
     ar: ["{name} أُعجب بمنشورك", "{name} أُعجبت بمنشورك"],
@@ -218,6 +277,78 @@ const MESSAGES = {
   },
 };
 
+//===================================================
+// FROM NUBIFY ITSELF
+//
+// Badges, staff roles, pins, reports and reminders.
+// {text} = the number of words or the role.
+//===================================================
+
+const SYSTEM = {
+  badgeBlue: {
+    en: "Nubify gave you the Blue verification badge.",
+    ar: "منحك Nubify شارة التوثيق الزرقاء.",
+    fr: "Nubify vous a donné le badge de vérification bleu.",
+    ha: "Nubify ya ba ku alamar tabbatarwa mai shuɗi.",
+    yo: "Nubify fún ọ ní àmì ìjẹ́rìísí búlúù.",
+    hi: "Nubify ने आपको नीला वेरिफ़िकेशन बैज दिया।",
+  },
+  badgeGreen: {
+    en: "Nubify gave you the Green verification badge.",
+    ar: "منحك Nubify شارة التوثيق الخضراء.",
+    fr: "Nubify vous a donné le badge de vérification vert.",
+    ha: "Nubify ya ba ku alamar tabbatarwa mai kore.",
+    yo: "Nubify fún ọ ní àmì ìjẹ́rìísí ewé.",
+    hi: "Nubify ने आपको हरा वेरिफ़िकेशन बैज दिया।",
+  },
+  adminRole: {
+    en: "You are now on the Nubify team as {text}.",
+    ar: "أنت الآن في فريق Nubify بصفة {text}.",
+    fr: "Vous faites maintenant partie de l'équipe Nubify : {text}.",
+    ha: "Yanzu kana cikin tawagar Nubify a matsayin {text}.",
+    yo: "O ti wà nínú ẹgbẹ́ Nubify báyìí gẹ́gẹ́ bí {text}.",
+    hi: "अब आप Nubify टीम में {text} के रूप में हैं।",
+  },
+  postPinned: {
+    en: "Nubify pinned your post for everyone to see.",
+    ar: "ثبّت Nubify منشورك ليراه الجميع.",
+    fr: "Nubify a épinglé votre publication pour que tout le monde la voie.",
+    ha: "Nubify ya maƙala rubutunka don kowa ya gani.",
+    yo: "Nubify ti so ìfiránṣẹ́ rẹ mọ́ òkè kí gbogbo ènìyàn lè rí i.",
+    hi: "Nubify ने आपकी पोस्ट सबके लिए पिन की।",
+  },
+  reportActioned: {
+    en: "Thank you for your report. A Nubify moderator reviewed it and took action.",
+    ar: "شكرًا على بلاغك. راجعه مشرف من Nubify واتخذ إجراءً.",
+    fr: "Merci pour votre signalement. Un modérateur Nubify l'a examiné et a agi.",
+    ha: "Na gode da rahotonka. Wani mai kula na Nubify ya duba shi kuma ya ɗauki mataki.",
+    yo: "O ṣé fún ìjábọ̀ rẹ. Alábòójútó Nubify kan ti wò ó, ó sì ti gbé ìgbésẹ̀.",
+    hi: "आपकी रिपोर्ट के लिए धन्यवाद। Nubify के एक मॉडरेटर ने इसे देखा और कार्रवाई की।",
+  },
+  reportDismissed: {
+    en: "Thank you for your report. A Nubify moderator reviewed it and found it does not break the community rules.",
+    ar: "شكرًا على بلاغك. راجعه مشرف من Nubify ووجد أنه لا يخالف قواعد المجتمع.",
+    fr: "Merci pour votre signalement. Un modérateur Nubify l'a examiné et a estimé qu'il ne viole pas les règles de la communauté.",
+    ha: "Na gode da rahotonka. Wani mai kula na Nubify ya duba shi kuma ya ga bai saɓa wa dokokin al’umma ba.",
+    yo: "O ṣé fún ìjábọ̀ rẹ. Alábòójútó Nubify kan ti wò ó, ó sì rí i pé kò rú òfin àwùjọ.",
+    hi: "आपकी रिपोर्ट के लिए धन्यवाद। Nubify के एक मॉडरेटर ने इसे देखा और पाया कि यह सामुदायिक नियम नहीं तोड़ता।",
+  },
+  arabicReminder: {
+    en: "{text} Egyptian Arabic words are ready for today.",
+    ar: "{text} كلمة من العامية المصرية جاهزة لليوم.",
+    fr: "{text} mots d'arabe égyptien sont prêts pour aujourd'hui.",
+    ha: "Kalmomin Larabcin Masar {text} sun shirya don yau.",
+    yo: "Ọ̀rọ̀ Lárúbáwá Íjíbítì {text} ti ṣetán fún òní.",
+    hi: "आज के लिए मिस्री अरबी के {text} शब्द तैयार हैं।",
+  },
+};
+
+/** [message] with its {words} filled in from [params]. */
+function fill(message, params = {}) {
+  return String(message || "").replace(/\{(\w+)\}/g, (match, key) =>
+    params[key] !== undefined && params[key] !== null ? String(params[key]) : match);
+}
+
 /** The words for [language], filled in. */
 function words(entry, language, {name = "", text = "", female = false} = {}) {
   let line = entry[language] || entry.en;
@@ -252,4 +383,4 @@ function messageText(message, language, sender) {
   });
 }
 
-module.exports = {LANGUAGES, ACTIONS, MESSAGES, words, clip, messageText};
+module.exports = {LANGUAGES, ACTIONS, SYSTEM, MESSAGES, words, clip, fill, messageText};

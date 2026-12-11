@@ -395,7 +395,7 @@ async function setBlueBadge(db, actor, data) {
   if (uid === SUPER_ADMIN_UID || uid === actor.uid) deny();
   if (!can(actor, give ? "badges.blue_assign" : "badges.blue_revoke")) deny();
 
-  return db.runTransaction(async (tx) => {
+  const given = await db.runTransaction(async (tx) => {
     const ref = db.collection("users").doc(uid);
     const snap = await tx.get(ref);
     if (!snap.exists) refuse("This account no longer exists.");
@@ -418,6 +418,10 @@ async function setBlueBadge(db, actor, data) {
     tx.update(ref, {verifiedBadge: give ? "blue" : null, adminActionId: auditRef.id});
     return {auditId: auditRef.id};
   });
+  if (give) {
+    await notify(db, uid, "badgeBlue", "gave you the Blue verification badge.");
+  }
+  return given;
 }
 
 // Appoint, re-appoint, change permissions or status.
@@ -435,7 +439,7 @@ async function saveAppointment(db, actor, data) {
   // null = leave the confidential notes as they are.
   const notes = data.notes === undefined || data.notes === null ? null : text(data.notes, 4000);
 
-  return db.runTransaction(async (tx) => {
+  const saved = await db.runTransaction(async (tx) => {
     const userRef = db.collection("users").doc(uid);
     const appointmentRef = db.collection("adminAppointments").doc(uid);
     const notesRef = db.collection("adminAppointmentsPrivate").doc(uid);
@@ -516,8 +520,23 @@ async function saveAppointment(db, actor, data) {
         });
       }
     }
-    return {auditId: auditRef.id};
+    return {
+      auditId: auditRef.id,
+      roleTitle: role.title,
+      // Tell them when they join, change role or come back.
+      tellRole: status === "active" &&
+        (!previous || previous.roleId !== roleId || previous.status !== "active"),
+      newlyGreen: wantGreen && currentBadge !== "green",
+    };
   });
+  if (saved.tellRole) {
+    await notify(db, uid, "adminRole", "You are now on the Nubify team as {role}.",
+        {params: {role: saved.roleTitle}});
+  }
+  if (saved.newlyGreen) {
+    await notify(db, uid, "badgeGreen", "gave you the Green verification badge.");
+  }
+  return {auditId: saved.auditId};
 }
 
 // Create or edit a role; its confidential part separately.
@@ -677,7 +696,7 @@ async function pinPost(db, actor, data) {
   const postId = pinPostId(data.postId);
   const days = pinDays(data.days);
 
-  return db.runTransaction(async (tx) => {
+  const pinned = await db.runTransaction(async (tx) => {
     const now = Date.now();
     const postRef = db.collection("posts").doc(postId);
     const pinRef = db.collection("globalPins").doc(postId);
@@ -714,8 +733,13 @@ async function pinPost(db, actor, data) {
       before: null,
       after: {pinnedUntil: new Date(expiresAt).toISOString(), days},
     }));
-    return {auditId: auditRef.id};
+    return {auditId: auditRef.id, ownerUid: text(post.uid, 128)};
   });
+  if (pinned.ownerUid && pinned.ownerUid !== actor.uid) {
+    await notify(db, pinned.ownerUid, "postPinned", "pinned your post for everyone to see.",
+        {postId});
+  }
+  return {auditId: pinned.auditId};
 }
 
 async function updatePin(db, actor, data) {
@@ -1298,12 +1322,24 @@ async function moderateReport(db, actor, data) {
       before,
       after,
     }));
-    return {auditId: auditRef.id, ownerUid, type: target.type};
+    return {
+      auditId: auditRef.id,
+      ownerUid,
+      type: target.type,
+      reporterUid: text(report.reportedBy || report.reporterId || report.reporterUid || report.uid, 128),
+    };
   });
 
   if (action === "warn") {
     await notify(db, result.ownerUid, "adminWarning",
       `A Nubify moderator sent you a warning about your ${result.type === "story" ? "story" : "post"}: ${note}`);
+  }
+  const reporter = result.reporterUid;
+  if (reporter && reporter !== result.ownerUid && ["remove", "warn", "dismiss"].includes(action)) {
+    await notify(db, reporter, action === "dismiss" ? "reportDismissed" : "reportActioned",
+      action === "dismiss" ?
+        "Thank you for your report. A Nubify moderator reviewed it and found it does not break the community rules." :
+        "Thank you for your report. A Nubify moderator reviewed it and took action.");
   }
   if (action === "remove") {
     await notify(db, result.ownerUid, "adminRemoval",

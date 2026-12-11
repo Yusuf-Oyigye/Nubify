@@ -53,6 +53,10 @@ class NotificationService {
     String? commentId,
     String? replyId,
     String? storyId,
+    // A group the notification is about (opens it).
+    String? groupId,
+    // Words filled into the message ({group}).
+    Map<String, String>? params,
     // Listed in Notifications without ringing the phone
     // (when a chat message already did).
     bool silent = false,
@@ -131,11 +135,104 @@ class NotificationService {
         false,
 
         if (silent) 'silent': true,
-
+        if (groupId != null && groupId.trim().isNotEmpty) 'groupId': groupId.trim(),
+        if (params != null && params.isNotEmpty) 'params': params,
         'createdAt':
         FieldValue
             .serverTimestamp(),
       },
+    );
+  }
+
+  //===================================================
+  // A REPLY TO YOUR REPLY
+  //===================================================
+
+  Future<void> notifyReplyToReply({
+    required String receiverId,
+    required String postId,
+    required String commentId,
+    required String replyId,
+  }) {
+    return createNotification(
+      receiverId: receiverId,
+      type: 'replyReply',
+      message: 'replied to your reply',
+      postId: postId,
+      commentId: commentId,
+      replyId: replyId,
+    );
+  }
+
+  //===================================================
+  // @MENTION IN A COMMENT OR REPLY
+  //===================================================
+
+  Future<void> notifyMention({
+    required String receiverId,
+    required String postId,
+    required String commentId,
+    String? replyId,
+  }) {
+    return createNotification(
+      receiverId: receiverId,
+      type: 'mention',
+      message: replyId == null ? 'mentioned you in a comment' : 'mentioned you in a reply',
+      postId: postId,
+      commentId: commentId,
+      replyId: replyId,
+    );
+  }
+
+  //===================================================
+  // LIKE ON YOUR COMMENT OR REPLY
+  //===================================================
+
+  Future<void> notifyCommentLike({
+    required String receiverId,
+    required String postId,
+    required String commentId,
+    String? replyId,
+  }) {
+    return createNotification(
+      receiverId: receiverId,
+      type: replyId == null ? 'commentLike' : 'replyLike',
+      message: replyId == null ? 'liked your comment' : 'liked your reply',
+      postId: postId,
+      commentId: commentId,
+      replyId: replyId,
+    );
+  }
+
+  //===================================================
+  // GROUPS
+  //===================================================
+
+  Future<void> notifyGroupAdded({
+    required String receiverId,
+    required String groupId,
+    required String groupName,
+  }) {
+    return createNotification(
+      receiverId: receiverId,
+      type: 'groupAdded',
+      message: 'added you to the group {group}',
+      groupId: groupId,
+      params: <String, String>{'group': groupName},
+    );
+  }
+
+  Future<void> notifyGroupJoinAccepted({
+    required String receiverId,
+    required String groupId,
+    required String groupName,
+  }) {
+    return createNotification(
+      receiverId: receiverId,
+      type: 'groupJoinAccepted',
+      message: 'accepted your request to join {group}',
+      groupId: groupId,
+      params: <String, String>{'group': groupName},
     );
   }
 

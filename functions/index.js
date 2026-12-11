@@ -1588,6 +1588,9 @@ Object.assign(exports, require("./usernames"));
 //PHONE NOTIFICATIONS (pop-ups for notifications, chats, groups)
 Object.assign(exports, require("./push"));
 
+// The daily Egyptian Arabic reminder.
+Object.assign(exports, require("./reminders"));
+
 //GAMES (leaderboards when a game finishes)
 Object.assign(exports, require("./games"));
 

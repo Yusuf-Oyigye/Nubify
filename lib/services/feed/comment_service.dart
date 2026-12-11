@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/feed/nubify_reaction.dart';
 import '../notifications/notification_service.dart';
+import '../../utils/feed/mentions.dart';
 
 class CommentService {
   //===================================================
@@ -502,6 +503,16 @@ class CommentService {
         user.uid,
       ),
     );
+
+    // Everyone @mentioned in the comment.
+    unawaited(
+      _notifyMentions(
+        text: cleanText,
+        postId: postId,
+        commentId: commentRef.id,
+        senderUid: user.uid,
+      ),
+    );
   }
 
   //===================================================
@@ -934,6 +945,10 @@ class CommentService {
 
     unawaited(
       _notifyCommentOwnerAboutReply(
+        parentReplyId:
+        parentReplyId.trim(),
+        text:
+        cleanText,
         postId:
         postId,
         commentId:
@@ -1070,6 +1085,8 @@ class CommentService {
           .collection('comments')
           .doc(commentId),
       reaction: reaction,
+      postId: postId,
+      commentId: commentId,
     );
   }
 
@@ -1088,12 +1105,18 @@ class CommentService {
           .collection('replies')
           .doc(replyId),
       reaction: reaction,
+      postId: postId,
+      commentId: commentId,
+      replyId: replyId,
     );
   }
 
   Future<void> _setReaction({
     required DocumentReference<Map<String, dynamic>> target,
     required NubifyReaction? reaction,
+    required String postId,
+    required String commentId,
+    String? replyId,
   }) async {
     final String uid = _uid;
 
@@ -1128,6 +1151,25 @@ class CommentService {
     }
 
     await batch.commit();
+
+    // A new like: its owner hears about it.
+    if (reaction != null && !liked) {
+      unawaited(() async {
+        try {
+          final String owner = ((await target.get()).data()?['uid'] ?? '').toString().trim();
+          if (owner.isNotEmpty && owner != uid) {
+            await _notificationService.notifyCommentLike(
+              receiverId: owner,
+              postId: postId,
+              commentId: commentId,
+              replyId: replyId,
+            );
+          }
+        } catch (error) {
+          debugPrint('Comment like notification error: $error');
+        }
+      }());
+    }
   }
 
   //===================================================
@@ -1842,7 +1884,40 @@ class CommentService {
     required String commentId,
     required String replyId,
     required String senderUid,
+    String parentReplyId = '',
+    String text = '',
   }) async {
+    // Whoever wrote the reply that was answered hears
+    // "replied to your reply"; the comment's owner hears
+    // "replied to your comment" (once, not twice).
+    final Set<String> told = <String>{senderUid};
+    if (parentReplyId.isNotEmpty) {
+      try {
+        final DocumentSnapshot<Map<String, dynamic>> parent = await _firestore
+            .collection('posts')
+            .doc(postId)
+            .collection('comments')
+            .doc(commentId)
+            .collection('replies')
+            .doc(parentReplyId)
+            .get()
+            .timeout(const Duration(seconds: 6));
+        final String parentUid = (parent.data()?['uid'] ?? '').toString().trim();
+        if (parentUid.isNotEmpty && !told.contains(parentUid)) {
+          told.add(parentUid);
+          await _notificationService
+              .notifyReplyToReply(
+                receiverId: parentUid,
+                postId: postId,
+                commentId: commentId,
+                replyId: replyId,
+              )
+              .timeout(const Duration(seconds: 6));
+        }
+      } catch (error) {
+        debugPrint('Reply-to-reply notification error: $error');
+      }
+    }
     try {
       final DocumentSnapshot<
           Map<String, dynamic>> snapshot =
@@ -1865,9 +1940,19 @@ class CommentService {
           .trim();
 
       if (ownerUid.isEmpty ||
-          ownerUid == senderUid) {
+          told.contains(ownerUid)) {
+        await _notifyMentions(
+          text: text,
+          postId: postId,
+          commentId: commentId,
+          replyId: replyId,
+          senderUid: senderUid,
+          skip: told,
+        );
         return;
       }
+
+      told.add(ownerUid);
 
       await _notificationService
           .notifyReply(
@@ -1890,6 +1975,56 @@ class CommentService {
       debugPrint(
         'Reply notification error: $error',
       );
+    }
+
+    await _notifyMentions(
+      text: text,
+      postId: postId,
+      commentId: commentId,
+      replyId: replyId,
+      senderUid: senderUid,
+      skip: told,
+    );
+  }
+
+  //===================================================
+  // @MENTIONS IN A COMMENT OR REPLY
+  //
+  // Each person mentioned hears about it once (people
+  // already told about the reply are skipped).
+  //===================================================
+
+  Future<void> _notifyMentions({
+    required String text,
+    required String postId,
+    required String commentId,
+    required String senderUid,
+    String? replyId,
+    Set<String> skip = const <String>{},
+  }) async {
+    final List<String> names = Mentions.usernamesIn(text);
+    if (names.isEmpty) {
+      return;
+    }
+    final Set<String> done = <String>{senderUid, ...skip};
+    for (final String name in names.take(10)) {
+      try {
+        final String? uid = await Mentions.uidFor(name);
+        if (uid == null || done.contains(uid)) {
+          continue;
+        }
+        done.add(uid);
+        await _notificationService
+            .notifyMention(
+              receiverId: uid,
+              postId: postId,
+              commentId: commentId,
+              replyId: replyId,
+            )
+            .timeout(const Duration(seconds: 6));
+      } catch (error) {
+        debugPrint('Mention notification error: $error');
+      }
     }
   }
 

@@ -4,9 +4,11 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../models/chat/chat_group.dart';
 import '../../models/chat/chat_message.dart';
+import '../notifications/notification_service.dart';
 
 //===============================
 // GROUP CHAT SERVICE
@@ -131,7 +133,21 @@ class GroupChatService {
       'updatedAt': now,
     });
 
+    _tellAdded(groupReference.id, cleanName, members.where((String m) => m != uid));
+
     return groupReference.id;
+  }
+
+  /// "Ada added you to the group Physics 101" for each new
+  /// member (best effort).
+  void _tellAdded(String groupId, String groupName, Iterable<String> memberIds) {
+    for (final String member in memberIds.toSet()) {
+      unawaited(
+        NotificationService()
+            .notifyGroupAdded(receiverId: member, groupId: groupId, groupName: groupName)
+            .catchError((Object error) => debugPrint('Group added notification: $error')),
+      );
+    }
   }
 
   //===============================
@@ -1178,6 +1194,8 @@ class GroupChatService {
     }
 
     await _groupReference(groupId).update(updates);
+
+    _tellAdded(groupId, group.name, cleanIds);
   }
 
   //===============================
@@ -1495,6 +1513,12 @@ class GroupChatService {
     batch.delete(requestReference);
 
     await batch.commit();
+
+    unawaited(
+      NotificationService()
+          .notifyGroupJoinAccepted(receiverId: userId, groupId: groupId, groupName: group.name)
+          .catchError((Object error) => debugPrint('Join accepted notification: $error')),
+    );
   }
 
   //===================================================

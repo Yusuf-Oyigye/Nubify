@@ -55,6 +55,10 @@ class PushNotifications {
   /// do not pop up.
   static String? openChatId;
 
+  /// The game table on screen: its "your turn" pop-ups
+  /// are not shown (you can already see the board).
+  static String? openGameTableId;
+
   final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
 
@@ -273,6 +277,11 @@ class PushNotifications {
 
     final String chatId = (message.data['chatId'] ?? '').toString();
     if (chatId.isNotEmpty && chatId == openChatId) {
+      return;
+    }
+
+    final String gameTableId = (message.data['gameTableId'] ?? '').toString();
+    if (gameTableId.isNotEmpty && gameTableId == openGameTableId) {
       return;
     }
 

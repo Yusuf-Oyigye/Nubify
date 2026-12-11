@@ -8,6 +8,7 @@ const assert = require("node:assert");
 const {
   LANGUAGES,
   ACTIONS,
+  SYSTEM,
   MESSAGES,
   words,
   clip,
@@ -18,7 +19,7 @@ const ali = {name: "Ali", female: false};
 const amina = {name: "Amina", female: true};
 
 test("every notification and message has all six languages", () => {
-  for (const table of [ACTIONS, MESSAGES]) {
+  for (const table of [ACTIONS, SYSTEM, MESSAGES]) {
     for (const [key, entry] of Object.entries(table)) {
       for (const language of LANGUAGES) {
         assert.ok(entry[language], `${key} has no ${language}`);
