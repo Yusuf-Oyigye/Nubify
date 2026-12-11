@@ -12,9 +12,11 @@ import 'admin_moderation_pages.dart' show AdminTrendPanel, adminLastDays;
 // NUBI AI: usage analytics and settings
 //
 // NUBI writes one nubiUsage record per AI request (feature,
-// tokens, faculty, Cairo day). Settings live in
-// platformConfig/nubiAi and are read by NUBI on the server.
-// API keys are never here: they stay a server secret.
+// model, real tokens from Groq, estimated cost, faculty,
+// Cairo day) and keeps monthly totals in nubiSpend/{month}.
+// Settings live in platformConfig/nubiAi and are read by
+// NUBI on the server. API keys are never here: they stay a
+// server secret.
 //===================================================
 
 class AdminAiPage extends StatelessWidget {
@@ -85,6 +87,7 @@ class AdminAiPage extends StatelessWidget {
               return points.where((AdminChartPoint p) => p.value > 0).toList();
             },
           ),
+          _SpendPanel(access: access),
           if (access.can('ai.individual')) const _StudentUsage(),
         ],
         if (access.can('ai.configure')) const _AiSettings(),
@@ -175,6 +178,165 @@ class _StudentUsageState extends State<_StudentUsage> {
   }
 }
 
+/// This month's NUBI AI spending (nubiSpend/{month}), kept
+/// up to date by NUBI on the server after every request.
+class _SpendPanel extends StatelessWidget {
+  const _SpendPanel({required this.access});
+
+  final AdminAccess access;
+
+  static String _usd(num? value) {
+    final double v = (value ?? 0).toDouble();
+    return v < 1 ? '\$${v.toStringAsFixed(4)}' : '\$${v.toStringAsFixed(2)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String today = CairoTime.dayKey(DateTime.now());
+    final String month = today.substring(0, 7);
+    final DocumentReference<Map<String, dynamic>> spendRef =
+        FirebaseFirestore.instance.collection('nubiSpend').doc(month);
+    final DocumentReference<Map<String, dynamic>> configRef =
+        FirebaseFirestore.instance.collection('platformConfig').doc('nubiAi');
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: configRef.snapshots(),
+      builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> configSnap) {
+        final double budget = ((configSnap.data?.data() ?? <String, dynamic>{})['monthlyBudgetUsd'] as num?)?.toDouble() ?? 0;
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: spendRef.snapshots(),
+          builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
+            if (snap.hasError) {
+              return const AdminPanel(title: 'Spending this month', child: Text('Could not load spending.'));
+            }
+            if (!snap.hasData) {
+              return const AdminPanel(title: 'Spending this month', child: AdminSkeleton(height: 60));
+            }
+            final Map<String, dynamic> d = snap.data!.data() ?? <String, dynamic>{};
+            final double cost = (d['costUsd'] as num?)?.toDouble() ?? 0;
+            final Map<String, dynamic> days = (d['days'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+            final Map<String, dynamic> todayData = (days[today] as Map<String, dynamic>?) ?? <String, dynamic>{};
+            List<MapEntry<String, dynamic>> sorted(String key) {
+              final Map<String, dynamic> m = (d[key] as Map<String, dynamic>?) ?? <String, dynamic>{};
+              return m.entries.toList()
+                ..sort((MapEntry<String, dynamic> a, MapEntry<String, dynamic> b) =>
+                    ((b.value as Map)['costUsd'] as num? ?? 0).compareTo((a.value as Map)['costUsd'] as num? ?? 0));
+            }
+
+            Widget row(String label, String value, {Color? color}) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(child: Text(label)),
+                      Text(value, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
+                    ],
+                  ),
+                );
+
+            final double share = budget > 0 ? cost / budget : 0;
+            return AdminPanel(
+              title: 'Spending this month',
+              subtitle: 'Estimated from the token counts Groq reports and the prices in the settings. '
+                  'Your Groq bill is the final number.',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  row('Cost so far ($month)', _usd(cost), color: AdminColors.violet),
+                  if (budget > 0) ...<Widget>[
+                    row('Monthly budget', '${_usd(budget)} · ${(share * 100).toStringAsFixed(0)}% used',
+                        color: share >= 1 ? AdminColors.red : share >= 0.8 ? AdminColors.amber : AdminColors.green),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: LinearProgressIndicator(
+                        value: share.clamp(0, 1).toDouble(),
+                        color: share >= 1 ? AdminColors.red : share >= 0.8 ? AdminColors.amber : AdminColors.green,
+                      ),
+                    ),
+                  ],
+                  row('Today', '${_usd(todayData['costUsd'] as num?)} · ${adminNumber(todayData['requests'] as num?)} requests'),
+                  row('Requests', adminNumber(d['requests'] as num?)),
+                  row('Input tokens', adminNumber(d['inputTokens'] as num?)),
+                  row('Output tokens (incl. thinking)', adminNumber(d['outputTokens'] as num?)),
+                  row('Thinking tokens', adminNumber(d['reasoningTokens'] as num?)),
+                  row('Fallback model used', adminNumber(d['fallbackRequests'] as num?)),
+                  row('Failed requests', adminNumber(d['errors'] as num?)),
+                  if (((d['unpricedRequests'] as num?) ?? 0) > 0)
+                    row('Requests with no price set', adminNumber(d['unpricedRequests'] as num?), color: AdminColors.amber),
+                  const Divider(height: 22),
+                  const Text('By feature', style: TextStyle(fontWeight: FontWeight.w800)),
+                  for (final MapEntry<String, dynamic> f in sorted('features'))
+                    row(f.key, '${_usd((f.value as Map)['costUsd'] as num?)} · ${adminNumber((f.value as Map)['requests'] as num?)}'),
+                  const Divider(height: 22),
+                  const Text('By model', style: TextStyle(fontWeight: FontWeight.w800)),
+                  for (final MapEntry<String, dynamic> m in sorted('models'))
+                    row(m.key, '${_usd((m.value as Map)['costUsd'] as num?)} · ${adminNumber((m.value as Map)['requests'] as num?)}'),
+                  if (access.can('ai.individual')) ...<Widget>[
+                    const Divider(height: 22),
+                    const Text('Students who used the most', style: TextStyle(fontWeight: FontWeight.w800)),
+                    _TopStudents(month: month),
+                  ],
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _TopStudents extends StatelessWidget {
+  const _TopStudents({required this.month});
+
+  final String month;
+
+  Future<List<({String name, num cost, num requests})>> _load() async {
+    final QuerySnapshot<Map<String, dynamic>> top = await FirebaseFirestore.instance
+        .collection('nubiSpend')
+        .doc(month)
+        .collection('students')
+        .orderBy('costUsd', descending: true)
+        .limit(10)
+        .get();
+    return Future.wait(top.docs.map((QueryDocumentSnapshot<Map<String, dynamic>> doc) async {
+      final DocumentSnapshot<Map<String, dynamic>> user =
+          await FirebaseFirestore.instance.collection('users').doc(doc.id).get();
+      return (
+        name: (user.data()?['fullName'] ?? doc.id).toString(),
+        cost: (doc.data()['costUsd'] as num?) ?? 0,
+        requests: (doc.data()['requests'] as num?) ?? 0,
+      );
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<({String name, num cost, num requests})>>(
+      future: _load(),
+      builder: (BuildContext context, AsyncSnapshot<List<({String name, num cost, num requests})>> snap) {
+        if (snap.hasError) return const Text('Could not load.');
+        if (!snap.hasData) return const AdminSkeleton(height: 30);
+        if (snap.data!.isEmpty) return const Text('No requests yet this month.');
+        return Column(
+          children: <Widget>[
+            for (final ({String name, num cost, num requests}) s in snap.data!)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(child: Text(s.name, overflow: TextOverflow.ellipsis)),
+                    Text('${_SpendPanel._usd(s.cost)} · ${adminNumber(s.requests)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _AiSettings extends StatefulWidget {
   const _AiSettings();
 
@@ -187,16 +349,38 @@ class _AiSettingsState extends State<_AiSettings> {
     'tutor': 'Tutor (questions and answers)',
     'quiz': 'Quizzes and checkpoints',
     'flashcards': 'Flashcards',
-    'import': 'Reading uploaded files',
+    'import': 'Lesson outlines for uploaded files',
+    'ocr': 'Reading scans and photos (OCR)',
+    'vision': 'Describe picture (picture model)',
     'mindrush': 'MindRush games',
+  };
+
+  static const Map<String, String> _policies = <String, String>{
+    'warn': 'Only alert me',
+    'limit': 'Lower each student\'s daily limit',
+    'essential': 'Keep questions, pause new sets and pictures',
+  };
+
+  static const Map<String, String> _checks = <String, String>{
+    'weak': 'Only questions the rules find weak (recommended)',
+    'always': 'Every question (more AI requests)',
+    'never': 'Never (rules only)',
   };
 
   final TextEditingController _model = TextEditingController();
   final TextEditingController _fallback = TextEditingController();
+  final TextEditingController _vision = TextEditingController();
   final TextEditingController _perStudent = TextEditingController();
   final TextEditingController _global = TextEditingController();
   final TextEditingController _maxTokens = TextEditingController();
+  final TextEditingController _budget = TextEditingController();
+  final TextEditingController _budgetDaily = TextEditingController();
+  final TextEditingController _ocrPages = TextEditingController();
+  final TextEditingController _prices = TextEditingController();
   final Map<String, bool> _on = <String, bool>{for (final String f in _features.keys) f: true};
+  String _policy = 'warn';
+  String _check = 'weak';
+  bool _fallbackForWeak = true;
   bool _loaded = false;
   bool _saving = false;
 
@@ -207,11 +391,23 @@ class _AiSettingsState extends State<_AiSettings> {
       final Map<String, dynamic> d = doc.data() ?? <String, dynamic>{};
       if (!mounted) return;
       setState(() {
-        _model.text = (d['model'] ?? 'gemini-3.5-flash-lite').toString();
+        final String model = (d['model'] ?? '').toString();
+        _model.text = model.isEmpty || model.startsWith('gemini') ? 'openai/gpt-oss-20b' : model;
         _fallback.text = (d['fallbackModel'] ?? '').toString();
+        _vision.text = d.containsKey('visionModel') ? (d['visionModel'] ?? '').toString() : 'qwen/qwen3.6-27b';
         _perStudent.text = '${d['perStudentDailyLimit'] ?? 30}';
         _global.text = '${d['globalDailyLimit'] ?? 2000}';
-        _maxTokens.text = '${d['maxOutputTokens'] ?? 8192}';
+        _maxTokens.text = '${d['maxOutputTokens'] ?? 2500}';
+        _budget.text = '${d['monthlyBudgetUsd'] ?? 0}';
+        _budgetDaily.text = '${d['budgetDailyLimit'] ?? 5}';
+        _ocrPages.text = '${d['maxOcrPages'] ?? 60}';
+        _prices.text = ((d['prices'] as List?) ?? <dynamic>[])
+            .whereType<Map>()
+            .map((Map p) => '${p['model']} = ${p['input']}, ${p['output']}')
+            .join('\n');
+        _policy = _policies.containsKey(d['budgetPolicy']) ? d['budgetPolicy'] as String : 'warn';
+        _check = _checks.containsKey(d['verifyMcqs']) ? d['verifyMcqs'] as String : 'weak';
+        _fallbackForWeak = d['fallbackOnLowSupport'] != false;
         final Map<String, dynamic> features = (d['features'] as Map<String, dynamic>?) ?? <String, dynamic>{};
         for (final String f in _features.keys) {
           _on[f] = features[f] != false;
@@ -225,10 +421,28 @@ class _AiSettingsState extends State<_AiSettings> {
 
   @override
   void dispose() {
-    for (final TextEditingController c in <TextEditingController>[_model, _fallback, _perStudent, _global, _maxTokens]) {
+    for (final TextEditingController c in <TextEditingController>[
+      _model, _fallback, _vision, _perStudent, _global, _maxTokens, _budget, _budgetDaily, _ocrPages, _prices,
+    ]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  // "model = input, output" per line (US dollars per 1M tokens).
+  List<Map<String, dynamic>> _readPrices() {
+    final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
+    for (final String line in _prices.text.split('\n')) {
+      final List<String> sides = line.split('=');
+      if (sides.length != 2) continue;
+      final List<String> numbers = sides[1].split(',');
+      if (numbers.length != 2) continue;
+      final double? input = double.tryParse(numbers[0].trim());
+      final double? output = double.tryParse(numbers[1].trim());
+      if (input == null || output == null) continue;
+      out.add(<String, dynamic>{'model': sides[0].trim(), 'input': input, 'output': output});
+    }
+    return out;
   }
 
   Future<void> _save() async {
@@ -236,11 +450,20 @@ class _AiSettingsState extends State<_AiSettings> {
     try {
       await AdminService().run('saveAiConfig', <String, dynamic>{
         'config': <String, dynamic>{
+          'provider': 'groq',
           'model': _model.text.trim(),
           'fallbackModel': _fallback.text.trim(),
+          'visionModel': _vision.text.trim(),
+          'fallbackOnLowSupport': _fallbackForWeak,
+          'verifyMcqs': _check,
           'perStudentDailyLimit': int.tryParse(_perStudent.text.trim()) ?? 30,
           'globalDailyLimit': int.tryParse(_global.text.trim()) ?? 2000,
-          'maxOutputTokens': int.tryParse(_maxTokens.text.trim()) ?? 8192,
+          'maxOutputTokens': int.tryParse(_maxTokens.text.trim()) ?? 2500,
+          'monthlyBudgetUsd': double.tryParse(_budget.text.trim()) ?? 0,
+          'budgetPolicy': _policy,
+          'budgetDailyLimit': int.tryParse(_budgetDaily.text.trim()) ?? 5,
+          'maxOcrPages': int.tryParse(_ocrPages.text.trim()) ?? 60,
+          'prices': _readPrices(),
           'features': _on,
         },
       });
@@ -252,12 +475,36 @@ class _AiSettingsState extends State<_AiSettings> {
     }
   }
 
-  Widget _field(TextEditingController c, String label, {bool number = false}) => Padding(
+  Widget _field(TextEditingController c, String label, {bool number = false, String? hint, int lines = 1}) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextField(
       controller: c,
-      keyboardType: number ? TextInputType.number : TextInputType.text,
-      decoration: InputDecoration(labelText: context.tr(label), border: const OutlineInputBorder(), isDense: true),
+      minLines: lines,
+      maxLines: lines,
+      keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+      decoration: InputDecoration(
+        labelText: context.tr(label),
+        helperText: hint,
+        helperMaxLines: 3,
+        border: const OutlineInputBorder(),
+        isDense: true,
+      ),
+    ),
+  );
+
+  Widget _choice(String label, String value, Map<String, String> options, ValueChanged<String> onChanged) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+      items: <DropdownMenuItem<String>>[
+        for (final MapEntry<String, String> o in options.entries)
+          DropdownMenuItem<String>(value: o.key, child: Text(o.value, overflow: TextOverflow.ellipsis)),
+      ],
+      onChanged: (String? v) {
+        if (v != null) setState(() => onChanged(v));
+      },
     ),
   );
 
@@ -265,17 +512,38 @@ class _AiSettingsState extends State<_AiSettings> {
   Widget build(BuildContext context) {
     return AdminPanel(
       title: 'NUBI AI settings',
-      subtitle: 'Read by NUBI on the server within a minute. The API key is not here and never leaves the server.',
+      subtitle: 'Read by NUBI on the server within a minute. The Groq key is not here and never leaves the server.',
       child: !_loaded
           ? const AdminSkeletonList(rows: 3, avatar: false)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                _field(_model, 'AI model'),
-                _field(_fallback, 'Fallback model (used if the main one fails)'),
+                _field(_model, 'AI model', hint: 'Groq model name, e.g. openai/gpt-oss-20b'),
+                _field(_fallback, 'Fallback model (used if the main one fails)',
+                    hint: 'Optional, e.g. openai/gpt-oss-120b. Also used for answers that could not be matched to the lecture.'),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  value: _fallbackForWeak,
+                  onChanged: (bool v) => setState(() => _fallbackForWeak = v),
+                  title: const Text('Use the fallback model for answers that do not match the lecture'),
+                ),
+                _field(_vision, 'Picture model (empty = off)', hint: 'Reads photos only when a student taps Describe picture, e.g. qwen/qwen3.6-27b'),
+                _choice('Extra AI check of MCQ answer keys', _check, _checks, (String v) => _check = v),
                 _field(_perStudent, 'Requests per student per day', number: true),
                 _field(_global, 'Requests for everyone per day', number: true),
                 _field(_maxTokens, 'Most output tokens per answer', number: true),
+                _field(_ocrPages, 'Most scanned pages read per file (OCR)', number: true),
+                const Divider(height: 26),
+                _field(_budget, 'Monthly budget in US dollars (0 = no budget)', number: true,
+                    hint: 'Alerts at 50%, 80% and 100% go to the Super Admin.'),
+                _choice('When the budget is used up', _policy, _policies, (String v) => _policy = v),
+                if (_policy == 'limit')
+                  _field(_budgetDaily, 'Daily limit per student after the budget', number: true),
+                _field(_prices, 'Prices (US\$ per 1 million tokens)', lines: 3,
+                    hint: 'One model per line: model = input, output. Example: openai/gpt-oss-120b = 0.15, 0.60. '
+                        'GPT-OSS 20B is \$0.075 in and \$0.30 out unless you change it here. Check console.groq.com.'),
+                const Divider(height: 26),
                 for (final MapEntry<String, String> f in _features.entries)
                   SwitchListTile(
                     dense: true,

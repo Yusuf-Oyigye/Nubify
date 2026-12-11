@@ -186,6 +186,24 @@ match /nubiGlobalQuotas/{quotaId} {
   allow read, write: if false;
 }
 
+// TEXT READ FROM UPLOADED LECTURES AND PHOTOS
+// (pages, chunks, keyword index). Server only: shared by
+// file fingerprint, so it must never be readable from the
+// app. Students reach it only through NUBi on the server,
+// and only for files they uploaded themselves.
+match /nubiDocText/{fingerprint} {
+  allow read, write: if false;
+
+  match /chunks/{chunkId} {
+    allow read, write: if false;
+  }
+}
+
+// SAVED ANSWERS FOR REPEATED QUESTIONS (server only)
+match /users/{uid}/nubiAnswerCache/{entryId} {
+  allow read, write: if false;
+}
+
 //===================================================
 // NUBIFY EGYPTIAN ARABIC — SHARED DECKS
 // Every signed-in student can read and study. Only the
@@ -2419,6 +2437,18 @@ match /calls/{callId} {
     match /nubiUsage/{entryId} {
       allow read: if hasAdminPermission('ai.analytics');
       allow write: if false;
+    }
+
+    // NUBI AI monthly spending totals (written by NUBI on the
+    // server). One student's totals need ai.individual.
+    match /nubiSpend/{month} {
+      allow read: if hasAdminPermission('ai.analytics');
+      allow write: if false;
+
+      match /students/{studentId} {
+        allow read: if hasAdminPermission('ai.individual');
+        allow write: if false;
+      }
     }
 
     match /adminAudit/{entryId} {

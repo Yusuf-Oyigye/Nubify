@@ -1,5 +1,6 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -15,20 +16,106 @@ void nubiOpen(BuildContext context, Widget page) {
   );
 }
 
+/// The short message inside an error (the server's own
+/// words for NUBi errors), translated when known.
+String nubiErrorText(BuildContext context, Object error) {
+  String text;
+  if (error is FirebaseFunctionsException) {
+    text = error.message ?? error.code;
+  } else if (error is StateError) {
+    text = error.message;
+  } else if (error is FirebaseException) {
+    text = error.message ?? error.code;
+  } else {
+    text = error.toString();
+  }
+  return context.tr(text);
+}
+
 void nubiMessage(BuildContext context, Object message) {
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(message.toString())),
+    SnackBar(
+      content: Text(
+        message is String ? message : nubiErrorText(context, message),
+      ),
+    ),
   );
 }
 
 Widget nubiPage(
     String title,
-    Widget body,
-    ) {
+    Widget body, {
+      List<Widget>? actions,
+    }) {
   return Scaffold(
-    appBar: AppBar(title: Text(title)),
+    appBar: AppBar(title: Text(title), actions: actions),
     body: SafeArea(child: body),
   );
+}
+
+/// "p. 4" for PDFs and slides, "part 2" for Word and text
+/// files (they have no fixed pages).
+String nubiPageLabel(BuildContext context, Object? page, {bool parts = false}) {
+  return parts
+      ? context.tr('part {page}', {'page': page ?? ''})
+      : context.tr('p. {page}', {'page': page ?? ''});
+}
+
+/// Asks how many MCQs or flashcards to make: 3, 5 or 10.
+Future<int?> nubiPickSetSize(BuildContext context, {required bool cards}) {
+  return showDialog<int>(
+    context: context,
+    builder: (dialogContext) => SimpleDialog(
+      title: Text(context.tr(cards ? 'How many flashcards?' : 'How many MCQs?')),
+      children: [
+        for (final int count in NubiService.setSizes)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, count),
+            child: Text(context.tr(
+              cards ? '{count} flashcards' : '{count} questions',
+              {'count': count},
+            )),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 6, 24, 4),
+          child: Text(
+            context.tr('Every item is checked against your lecture. If fewer pass the check, you get fewer.'),
+            style: Theme.of(dialogContext).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Confirms, then deletes one saved set from My Deck.
+Future<bool> nubiDeleteSet(BuildContext context, {required String kind, required String id}) async {
+  final bool? yes = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(context.tr(kind == 'quiz' ? 'Delete these MCQs?' : 'Delete these flashcards?')),
+      content: Text(context.tr('This set will be removed from My Deck. Earned XP stays.')),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(context.tr('Cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(context.tr('Delete')),
+        ),
+      ],
+    ),
+  );
+  if (yes != true || !context.mounted) return false;
+  try {
+    await NubiService.deleteSet(kind, id);
+    if (context.mounted) nubiMessage(context, context.tr('Deleted.'));
+    return true;
+  } catch (error) {
+    if (context.mounted) nubiMessage(context, error);
+    return false;
+  }
 }
 
 Widget nubiEmpty(String message) {
@@ -142,12 +229,13 @@ class _AllTabState extends State<_AllTab> {
             }
 
             final items = <({DateTime time, Widget tile})>[
+              // Files still being read, or that could not be
+              // read, show too (with "Try again").
               for (final doc in sourceSnap.data!.docs)
-                if (doc.data()['status'] == 'ready')
-                  (
-                  time: _time(doc.data()['createdAt']),
-                  tile: _SourceCard(doc: doc),
-                  ),
+                (
+                time: _time(doc.data()['createdAt']),
+                tile: _SourceCard(doc: doc),
+                ),
               for (final doc in sessionSnap.data!.docs)
                 (
                 time: _time(doc.data()['lastActivity']),
@@ -207,7 +295,8 @@ class _SourcesTab extends StatelessWidget {
           final data = doc.data();
 
           if (data['status'] != 'ready') {
-            return false;
+            // Not finished reading: belongs with "Continue".
+            return unfinishedOnly;
           }
 
           final total = data['totalSections'] ?? 0;
@@ -261,8 +350,8 @@ class _SourceCard extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.tr('Delete this lecture?')),
-        content: Text(context.tr('Associated AI sessions, generated '
-              'flashcards and quizzes will be deleted. '
+        content: Text(context.tr('The uploaded file, its AI sessions, flashcards '
+              'and quizzes will be deleted. '
               'Earned XP will remain in your history.'),
         ),
         actions: [
@@ -294,26 +383,26 @@ class _SourceCard extends StatelessWidget {
     }
   }
 
+  // Tells the student when fewer items passed the check
+  // than they asked for.
+  static void _fewer(BuildContext context, Map<String, dynamic> data, {required bool cards}) {
+    final int made = (data['count'] as num?)?.toInt() ?? 0;
+    final int asked = (data['requested'] as num?)?.toInt() ?? made;
+    if (made < asked) {
+      nubiMessage(context, context.tr(
+        cards
+            ? 'Only {made} of {asked} flashcards could be checked against your lecture, so you got {made}.'
+            : 'Only {made} of {asked} questions could be checked against your lecture, so you got {made}.',
+        {'made': made, 'asked': asked},
+      ));
+    }
+  }
+
   Future<void> _generateQuiz(
       BuildContext context,
       String sourceId,
       ) async {
-    final count = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(context.tr('How many MCQs?')),
-        children: [5, 7, 10, 12, 15]
-            .map(
-              (count) => SimpleDialogOption(
-            onPressed: () => Navigator.pop(
-              dialogContext, count,
-            ),
-            child: Text('$count questions'),
-          ),
-        )
-            .toList(),
-      ),
-    );
+    final count = await nubiPickSetSize(context, cards: false);
 
     if (count == null || !context.mounted) return;
 
@@ -328,6 +417,7 @@ class _SourceCard extends StatelessWidget {
       );
 
       if (context.mounted) {
+        _fewer(context, data, cards: false);
         nubiOpen(
           context,
           NubiQuizRunScreen(
@@ -346,6 +436,10 @@ class _SourceCard extends StatelessWidget {
       BuildContext context,
       String sourceId,
       ) async {
+    final count = await nubiPickSetSize(context, cards: true);
+
+    if (count == null || !context.mounted) return;
+
     try {
       nubiMessage(
         context,
@@ -353,9 +447,10 @@ class _SourceCard extends StatelessWidget {
       );
 
       final data =
-      await NubiService.createFlashcards(sourceId);
+      await NubiService.createFlashcards(sourceId, count);
 
       if (context.mounted) {
+        _fewer(context, data, cards: true);
         nubiOpen(
           context,
           NubiFlashcardsRunScreen(
@@ -370,9 +465,60 @@ class _SourceCard extends StatelessWidget {
     }
   }
 
+  Future<void> _describe(BuildContext context, String sourceId) async {
+    try {
+      nubiMessage(context, context.tr('NUBi is looking at your photo...'));
+      final data = await NubiService.describePhoto(sourceId);
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.tr('What NUBi sees')),
+          content: SingleChildScrollView(
+            child: Text(
+              '${data['description'] ?? ''}\n\n'
+              '${context.tr('Made by AI from your photo. Check it against your notes.')}',
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(context.tr('OK')),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) nubiMessage(context, error);
+    }
+  }
+
+  Future<void> _retry(BuildContext context, Map<String, dynamic> data) async {
+    try {
+      nubiMessage(context, context.tr('NUBi is reading your file. Big files can take a minute.'));
+      await NubiService.process(
+        doc.id,
+        (data['originalFileName'] ?? 'lecture.pdf').toString(),
+        photo: data['kind'] == 'image',
+      );
+      if (context.mounted) nubiMessage(context, context.tr('Ready to study.'));
+    } catch (error) {
+      if (context.mounted) nubiMessage(context, error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = doc.data();
+    final status = (data['status'] ?? '').toString();
+    final ready = status == 'ready';
+    final failed = status == 'failed';
+    final photo = data['kind'] == 'image';
+    // A photo with almost no text has nothing to make
+    // questions from until NUBi has described it.
+    final canMakeSets = ready &&
+        !(data['fewText'] == true &&
+            (data['visualDescription'] ?? '').toString().isEmpty);
 
     final completed =
         (data['completedSections'] as List?)
@@ -381,47 +527,90 @@ class _SourceCard extends StatelessWidget {
         (data['totalSections'] as num?)?.toInt()
             ?? 0;
 
+    final String subtitle;
+    if (failed) {
+      subtitle = nubiErrorText(
+        context,
+        (data['processingError'] ?? 'This file could not be read. Please try again.').toString(),
+      );
+    } else if (!ready) {
+      subtitle = context.tr('NUBi is reading your file. Big files can take a minute.');
+    } else if (photo) {
+      subtitle = context.tr(data['visualDescription'] != null &&
+              data['visualDescription'].toString().isNotEmpty
+          ? 'Photo · described by NUBi'
+          : 'Photo');
+    } else {
+      subtitle = context.tr('{completed}/{total} sections completed', {'completed': completed, 'total': total});
+    }
+
     return Card(
       child: ListTile(
-        leading: const Icon(
-          Icons.menu_book_rounded,
-          color: nubiBlue,
+        leading: Icon(
+          failed
+              ? Icons.error_outline_rounded
+              : photo
+                  ? Icons.image_outlined
+                  : Icons.menu_book_rounded,
+          color: failed ? Colors.redAccent : nubiBlue,
         ),
         title: Text(
           (data['title'] ?? context.tr('Lecture')).toString(),
         ),
-        subtitle: Text(
-          context.tr('{completed}/{total} sections completed', {'completed': completed, 'total': total}),
-        ),
-        onTap: () => nubiOpen(
-          context,
-          NubiTutorScreen(sourceId: doc.id),
-        ),
-        trailing: PopupMenuButton<String>(
-          onSelected: (action) {
-            if (action == 'quiz') {
-              _generateQuiz(context, doc.id);
-            } else if (action == 'cards') {
-              _generateCards(context, doc.id);
-            } else if (action == 'delete') {
-              _delete(context, doc.id);
-            }
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              value: 'quiz',
-              child: Text(context.tr('Generate MCQs')),
-            ),
-            PopupMenuItem(
-              value: 'cards',
-              child: Text(context.tr('Generate Flashcards')),
-            ),
-            PopupMenuItem(
-              value: 'delete',
-              child: Text(context.tr('Delete Lecture')),
-            ),
-          ],
-        ),
+        subtitle: Text(subtitle),
+        onTap: ready
+            ? () => nubiOpen(
+                  context,
+                  NubiTutorScreen(sourceId: doc.id),
+                )
+            : null,
+        trailing: !ready && !failed
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : PopupMenuButton<String>(
+                onSelected: (action) {
+                  if (action == 'quiz') {
+                    _generateQuiz(context, doc.id);
+                  } else if (action == 'cards') {
+                    _generateCards(context, doc.id);
+                  } else if (action == 'describe') {
+                    _describe(context, doc.id);
+                  } else if (action == 'retry') {
+                    _retry(context, data);
+                  } else if (action == 'delete') {
+                    _delete(context, doc.id);
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (ready && photo)
+                    PopupMenuItem(
+                      value: 'describe',
+                      child: Text(context.tr('Describe picture')),
+                    ),
+                  if (canMakeSets)
+                    PopupMenuItem(
+                      value: 'quiz',
+                      child: Text(context.tr('Generate MCQs')),
+                    ),
+                  if (canMakeSets)
+                    PopupMenuItem(
+                      value: 'cards',
+                      child: Text(context.tr('Generate Flashcards')),
+                    ),
+                  if (failed)
+                    PopupMenuItem(
+                      value: 'retry',
+                      child: Text(context.tr('Try again')),
+                    ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(context.tr('Delete Lecture')),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -552,6 +741,11 @@ class _DecksTab extends StatelessWidget {
               context,
               NubiFlashcardsRunScreen(deckId: doc.id),
             ),
+            trailing: IconButton(
+              tooltip: context.tr('Delete'),
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () => nubiDeleteSet(context, kind: 'deck', id: doc.id),
+            ),
           )).toList(),
         );
       },
@@ -600,11 +794,17 @@ class _QuizzesTab extends StatelessWidget {
                   .toString(),
             ),
             subtitle: Text(
-              '${doc.data()['count'] ?? 0} questions',
+              context.tr('{count} questions', {'count': doc.data()['count'] ?? 0}),
             ),
+            // Opening a saved set never asks the AI again.
             onTap: () => nubiOpen(
               context,
               NubiQuizRunScreen(quizId: doc.id),
+            ),
+            trailing: IconButton(
+              tooltip: context.tr('Delete'),
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () => nubiDeleteSet(context, kind: 'quiz', id: doc.id),
             ),
           )).toList(),
         );
@@ -647,7 +847,9 @@ class _NubiTutorScreenState
   int _sectionIndex = 0;
   bool _busy = false;
 
-  final List<Map<String, String>> _messages = [];
+  // role, text and, for NUBi's answers: verification,
+  // pages, pagesAreParts, cached.
+  final List<Map<String, dynamic>> _messages = [];
 
   @override
   void initState() {
@@ -688,7 +890,8 @@ class _NubiTutorScreenState
         if (mounted) {
           setState(() {
             _messages.addAll(
-              messages.docs.map((doc) => {
+              messages.docs.map((doc) => <String, dynamic>{
+                ...doc.data(),
                 'role': (doc.data()['role'] ?? '').toString(),
                 'text': (doc.data()['text'] ?? '').toString(),
               }),
@@ -706,32 +909,36 @@ class _NubiTutorScreenState
     }
   }
 
-  Future<void> _ask() async {
+  /// `style` comes from the chips under an answer;
+  /// `aboutSection` from the buttons on the section card.
+  Future<void> _ask({String style = '', String? text, bool aboutSection = false}) async {
     if (_busy) return;
 
-    final text = _question.text.trim();
+    final question = (text ?? _question.text).trim();
 
-    if (text.isEmpty) return;
+    if (question.isEmpty) return;
 
     setState(() {
       _busy = true;
       _messages.add({
         'role': 'user',
-        'text': text,
+        'text': question,
       });
-      _question.clear();
+      if (text == null) _question.clear();
     });
 
     try {
       final result = await NubiService.call(
         'nubiAsk',
         {
-          'question': text,
+          'question': question,
           if (widget.sourceId != null)
             'sourceId': widget.sourceId,
           'section': _sectionIndex,
           if (_sessionId != null)
             'sessionId': _sessionId,
+          if (style.isNotEmpty) 'style': style,
+          if (aboutSection) 'aboutSection': true,
         },
       );
 
@@ -742,18 +949,60 @@ class _NubiTutorScreenState
         _messages.add({
           'role': 'assistant',
           'text': result['answer'].toString(),
+          'verification': result['verification'],
+          'pages': result['pages'],
+          'pagesAreParts': result['pagesAreParts'],
+          'cached': result['cached'],
         });
       });
     } catch (error) {
-      if (mounted) nubiMessage(context, error);
+      if (mounted) {
+        setState(() => _messages.removeLast());
+        _question.text = text == null ? question : _question.text;
+        nubiMessage(context, error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _askPreset(String question) {
-    _question.text = question;
-    _ask();
+  void _askPreset(String question, {String style = ''}) {
+    _ask(text: question, style: style, aboutSection: true);
+  }
+
+  Future<void> _compare() async {
+    final controller = TextEditingController();
+    final String? other = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.tr('Compare with what?')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: context.tr('e.g. Type 2 diabetes'),
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(context.tr('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(context.tr('Compare')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    final String concept = (other ?? '').trim();
+    if (concept.isEmpty || !mounted) return;
+    _ask(
+      text: context.tr('Compare it with {concept}', {'concept': concept}),
+      style: 'compare',
+    );
   }
 
   Future<void> _startCheckpoint() async {
@@ -827,6 +1076,83 @@ class _NubiTutorScreenState
     super.dispose();
   }
 
+  // Where an answer comes from: the student's lecture (with
+  // pages), partly, not matched, or general knowledge.
+  Widget _sourceLine(Map<String, dynamic> message) {
+    final String verification = (message['verification'] ?? '').toString();
+    if (verification.isEmpty || widget.sourceId == null) {
+      return const SizedBox.shrink();
+    }
+    final bool parts = message['pagesAreParts'] == true;
+    final List<Object?> pages = (message['pages'] as List?) ?? const [];
+    final String where = pages.isEmpty
+        ? ''
+        : ' · ${pages.take(6).map((p) => nubiPageLabel(context, p, parts: parts)).join(', ')}';
+
+    final ({IconData icon, Color color, String text}) look = switch (verification) {
+      'supported' => (
+          icon: Icons.menu_book_rounded,
+          color: const Color(0xFF10B981),
+          text: '${context.tr('From your lecture')}$where',
+        ),
+      'partial' => (
+          icon: Icons.warning_amber_rounded,
+          color: const Color(0xFFD97706),
+          text: context.tr('Partly matched to your lecture. Check the parts without a page number.'),
+        ),
+      'unsupported' => (
+          icon: Icons.error_outline_rounded,
+          color: Colors.redAccent,
+          text: context.tr('Could not be matched to your lecture. Check it against your notes.'),
+        ),
+      _ => (
+          icon: Icons.public_rounded,
+          color: Colors.blueGrey,
+          text: context.tr('General knowledge, not from your lecture'),
+        ),
+    };
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(look.icon, size: 15, color: look.color),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              look.text,
+              style: TextStyle(fontSize: 11.5, color: look.color, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // "Explain further", "Give an example"... under NUBi's
+  // latest answer.
+  Widget _followUps() {
+    Widget chip(String label, VoidCallback onTap) => ActionChip(
+          label: Text(context.tr(label), style: const TextStyle(fontSize: 12)),
+          visualDensity: VisualDensity.compact,
+          onPressed: _busy ? null : onTap,
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 6),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          chip('Explain further', () => _ask(text: context.tr('Explain further'), style: 'more')),
+          chip('Give an example', () => _ask(text: context.tr('Give an example'), style: 'example')),
+          chip('Explain step by step', () => _ask(text: context.tr('Explain step by step'), style: 'steps')),
+          chip('Simplify this', () => _ask(text: context.tr('Simplify this'), style: 'simpler')),
+          chip('Compare with another concept', _compare),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final sections = (_source?['sections'] as List?)
@@ -839,6 +1165,8 @@ class _NubiTutorScreenState
         _sectionIndex < sections.length
         ? sections[_sectionIndex]
         : null;
+
+    final lastAnswer = _messages.lastIndexWhere((m) => m['role'] == 'assistant');
 
     return nubiPage(
       hasSource
@@ -881,18 +1209,21 @@ class _NubiTutorScreenState
                         TextButton(
                           onPressed: () => _askPreset(
                             context.tr('Explain this section simply.'),
+                            style: 'simpler',
                           ),
                           child: Text(context.tr('Simpler')),
                         ),
                         TextButton(
                           onPressed: () => _askPreset(
                             context.tr('Explain this section in detail.'),
+                            style: 'steps',
                           ),
                           child: Text(context.tr('In Detail')),
                         ),
                         TextButton(
                           onPressed: () => _askPreset(
                             context.tr('Give a helpful example.'),
+                            style: 'example',
                           ),
                           child: Text(context.tr('Example')),
                         ),
@@ -945,6 +1276,7 @@ class _NubiTutorScreenState
                       Text(
                         '${_feedback!['correct'] == true ? context.tr('Correct!') : context.tr('Incorrect.')} '
                             '${_feedback!['explanation'] ?? ''} '
+                            '${_feedback!['page'] != null ? '(${nubiPageLabel(context, _feedback!['page'], parts: _source?['pagesAreParts'] == true)}) ' : ''}'
                             '${context.tr('XP: {xp}', {'xp': _feedback!['earned'] ?? 0})}',
                       ),
                   ],
@@ -978,24 +1310,33 @@ class _NubiTutorScreenState
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: [
-                for (final message in _messages)
+                for (int i = 0; i < _messages.length; i++) ...[
                   Align(
                     alignment:
-                    message['role'] == 'user'
+                    _messages[i]['role'] == 'user'
                         ? Alignment.centerRight
                         : Alignment.centerLeft,
                     child: Card(
-                      color: message['role'] == 'user'
+                      color: _messages[i]['role'] == 'user'
                           ? nubiBlue.withValues(alpha: .12)
                           : null,
                       child: Padding(
                         padding: const EdgeInsets.all(12),
-                        child: Text(
-                          message['text'] ?? '',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SelectableText(
+                              (_messages[i]['text'] ?? '').toString(),
+                            ),
+                            if (_messages[i]['role'] == 'assistant')
+                              _sourceLine(_messages[i]),
+                          ],
                         ),
                       ),
                     ),
                   ),
+                  if (i == lastAnswer && !_busy) _followUps(),
+                ],
               ],
             ),
           ),
@@ -1014,7 +1355,7 @@ class _NubiTutorScreenState
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.send_rounded),
-                  onPressed: _busy ? null : _ask,
+                  onPressed: _busy ? null : () => _ask(),
                 ),
               ),
             ),
@@ -1152,6 +1493,18 @@ class _NubiQuizRunScreenState
 
         return nubiPage(
           context.tr('MCQs'),
+          actions: [
+            IconButton(
+              tooltip: context.tr('Delete'),
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () async {
+                if (await nubiDeleteSet(context, kind: 'quiz', id: widget.quizId) &&
+                    context.mounted) {
+                  Navigator.pop(context);
+                }
+              },
+            ),
+          ],
           ListView(
             padding: const EdgeInsets.all(18),
             children: [
@@ -1209,6 +1562,16 @@ class _NubiQuizRunScreenState
                   (_feedback!['explanation'] ?? '')
                       .toString(),
                 ),
+
+                if (_feedback!['page'] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '📖 ${context.tr('From your lecture')} · '
+                      '${nubiPageLabel(context, _feedback!['page'], parts: data['pagesAreParts'] == true)}',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF10B981), fontWeight: FontWeight.w600),
+                    ),
+                  ),
 
                 Text(
                   context.tr('XP earned: {xp}', {'xp': _feedback!['earned'] ?? 0}),
@@ -1342,9 +1705,22 @@ class _NubiFlashcardsRunScreenState
         final card = Map<String, dynamic>.from(
           cards[_index] as Map,
         );
+        final bool parts = snapshot.data!.data()?['pagesAreParts'] == true;
 
         return nubiPage(
           context.tr('Flashcards'),
+          actions: [
+            IconButton(
+              tooltip: context.tr('Delete'),
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () async {
+                if (await nubiDeleteSet(context, kind: 'deck', id: widget.deckId) &&
+                    context.mounted) {
+                  Navigator.pop(context);
+                }
+              },
+            ),
+          ],
           Column(
             children: [
               Padding(
@@ -1381,16 +1757,28 @@ class _NubiFlashcardsRunScreenState
                         borderRadius:
                         BorderRadius.circular(26),
                       ),
-                      child: Text(
-                        _flipped
-                            ? card['back'].toString()
-                            : card['front'].toString(),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 23,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _flipped
+                                ? card['back'].toString()
+                                : card['front'].toString(),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (_flipped && card['page'] != null) ...[
+                            const SizedBox(height: 14),
+                            Text(
+                              '📖 ${nubiPageLabel(context, card['page'], parts: parts)}',
+                              style: const TextStyle(color: Colors.white70, fontSize: 13),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),

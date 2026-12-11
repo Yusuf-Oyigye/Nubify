@@ -1,7 +1,10 @@
 
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../services/nubi/nubi_service.dart';
 import '../../widgets/nubi/nubi_intro_video.dart';
@@ -26,6 +29,10 @@ class _NUBAiTutorScreenState
   TextEditingController();
 
   bool _loading = false;
+
+  // 'upload' while the file goes to Storage, 'read' while
+  // NUBi reads it on the server.
+  String _step = '';
 
   @override
   void dispose() {
@@ -60,59 +67,106 @@ class _NUBAiTutorScreenState
     );
   }
 
+  // Camera or gallery for a photo of a diagram, slide or
+  // histology picture.
+  Future<ImageSource?> _photoSource() {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(context.tr('Take a photo')),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(context.tr('Choose from gallery')),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _upload(bool image) async {
     if (_loading) return;
 
-    setState(() => _loading = true);
+    String name;
+    Uint8List bytes;
 
     try {
-      final file = await FilePicker.pickFile(
-        type: image ? FileType.image : FileType.any,
+      if (image) {
+        final ImageSource? from = await _photoSource();
+        if (from == null || !mounted) return;
+        // Made smaller on the phone: quicker to upload and
+        // small enough for NUBi to read it.
+        final XFile? picked = await ImagePicker().pickImage(
+          source: from,
+          maxWidth: 2048,
+          maxHeight: 2048,
+          imageQuality: 85,
+        );
+        if (picked == null || !mounted) return;
+        name = picked.name.contains('.') ? picked.name : '${picked.name}.jpg';
+        bytes = await picked.readAsBytes();
+      } else {
+        final file = await FilePicker.pickFile(
+          type: FileType.any,
+        );
+        if (!mounted || file == null) return;
+
+        final lower = file.name.toLowerCase();
+        if (!['.pdf', '.docx', '.pptx', '.txt'].any(lower.endsWith)) {
+          throw StateError(
+            context.tr('Unsupported file format.'),
+          );
+        }
+        name = file.name;
+        bytes = await file.readAsBytes();
+      }
+    } catch (error) {
+      if (mounted) _message(nubiErrorText(context, error));
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _step = '';
+    });
+
+    try {
+      final result = await NubiService.addFile(
+        name: name,
+        bytes: bytes,
+        photo: image,
+        onStep: (step) {
+          if (mounted) setState(() => _step = step);
+        },
       );
 
-      if (!mounted || file == null) return;
+      if (!mounted) return;
 
-      final name = file.name.toLowerCase();
-      final allowed = image
-          ? ['.jpg', '.jpeg', '.png']
-          : ['.pdf', '.docx', '.pptx', '.txt'];
-
-      if (!allowed.any(name.endsWith)) {
-        throw StateError(
-          context.tr('Unsupported file format.'),
-        );
-      }
-
-      if (image) {
-        _message(
-          context.tr('Photo analysis requires the image '
-              'processing backend. No photo uploaded.'),
-        );
+      if (result['existing'] == true) {
+        _duplicateDialog();
         return;
       }
 
-      final result =
-      await NubiService.importFile(file);
-
-      if (!mounted) return;
-
-      final sourceId = result['sourceId'] as String;
-
-      _message(context.tr('Lecture added to My Deck.'));
+      _message(context.tr(image
+          ? 'Photo added to My Deck.'
+          : 'Lecture added to My Deck.'));
 
       _open(
-        NubiTutorScreen(sourceId: sourceId),
+        NubiTutorScreen(sourceId: result['sourceId'] as String),
       );
     } catch (error) {
       if (!mounted) return;
-
-      final message = error.toString();
-
-      if (message.contains('already-exists')) {
-        _duplicateDialog();
-      } else {
-        _message(message);
-      }
+      _message(nubiErrorText(context, error));
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -336,8 +390,19 @@ class _NUBAiTutorScreenState
                     ),
                   ],
                 ),
-                if (_loading)
+                if (_loading) ...[
                   const LinearProgressIndicator(),
+                  if (_step.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        context.tr(_step == 'upload'
+                            ? 'Uploading your file...'
+                            : 'NUBi is reading your file. Big files can take a minute.'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                ],
               ],
             ),
           ),

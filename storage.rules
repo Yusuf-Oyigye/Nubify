@@ -171,6 +171,46 @@ service firebase.storage {
     }
 
     //===================================================
+    // NUBi: ORIGINAL LECTURES AND PHOTOS
+    //
+    // Only the student who uploaded a file can see it. The
+    // folder name is the file's SHA-256 fingerprint, and the
+    // server checks the bytes match it before reading.
+    // Originals are never replaced; they are deleted only by
+    // NUBi on the server when the student deletes the
+    // lecture.
+    //===================================================
+
+    match /students/{uid}/documents/{documentId}/{fileName} {
+
+      allow read: if signedIn() &&
+        request.auth.uid == uid;
+
+      allow create: if signedIn() &&
+        request.auth.uid == uid &&
+        documentId.matches('^[a-f0-9]{64}$') &&
+        fileName.matches('^original[.](pdf|docx|pptx|txt)$') &&
+        request.resource.size <= 20 * 1024 * 1024;
+
+      allow update, delete: if false;
+    }
+
+    match /students/{uid}/images/{imageId}/{fileName} {
+
+      allow read: if signedIn() &&
+        request.auth.uid == uid;
+
+      allow create: if signedIn() &&
+        request.auth.uid == uid &&
+        imageId.matches('^[a-f0-9]{64}$') &&
+        fileName.matches('^original[.](jpg|jpeg|png|webp)$') &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+
+      allow update, delete: if false;
+    }
+
+    //===================================================
     // DENY ALL OTHER STORAGE PATHS
     //===================================================
 

@@ -1571,7 +1571,7 @@ Object.assign(
 //======================================================
 //NUBi BACKEND (and MindRush)
 //
-// Needs the GEMINI_API_KEY secret. Until it is set,
+// Needs the GROQ_API_KEY secret. Until it is set,
 // functions/.env has NUBIFY_WITHOUT_NUBI=1 so deploys
 // leave NUBi out; delete that line after setting the key.
 //=======================================================

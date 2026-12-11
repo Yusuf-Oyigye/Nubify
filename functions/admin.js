@@ -1869,28 +1869,59 @@ async function officialPostRemove(db, actor, data) {
 // the API key stays a server secret.
 // ---------------------------------------------------
 
-const MODEL_NAME = /^[a-z0-9][a-z0-9.-]{2,60}$/;
-const AI_FEATURES = ["tutor", "quiz", "flashcards", "import", "mindrush"];
+// Groq names look like "openai/gpt-oss-20b", so "/" is allowed.
+const MODEL_NAME = /^[a-z0-9][a-z0-9./_-]{2,80}$/;
+const AI_FEATURES = ["tutor", "quiz", "flashcards", "import", "mindrush", "vision", "ocr"];
+const AI_PROVIDERS = ["groq"];
+const BUDGET_POLICIES = ["warn", "limit", "essential"];
+const MCQ_CHECKS = ["weak", "always", "never"];
 
 async function saveAiConfig(db, actor, data) {
   if (!can(actor, "ai.configure")) deny();
   const input = data.config && typeof data.config === "object" ? data.config : {};
-  const model = text(input.model, 60);
-  const fallbackModel = text(input.fallbackModel, 60);
+  const model = text(input.model, 80);
+  const fallbackModel = text(input.fallbackModel, 80);
+  const visionModel = text(input.visionModel, 80);
   if (!MODEL_NAME.test(model)) invalid("Write a valid model name.");
   if (fallbackModel && !MODEL_NAME.test(fallbackModel)) invalid("Write a valid fallback model name.");
+  if (visionModel && !MODEL_NAME.test(visionModel)) invalid("Write a valid picture model name.");
   const number = (v, min, max, fallback) => {
     const n = Math.round(Number(v));
     return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
   };
+  const money = (v, max, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n * 1e6) / 1e6)) : fallback;
+  };
+  const pick = (v, allowed) => allowed.includes(v) ? v : allowed[0];
   const features = {};
   for (const f of AI_FEATURES) features[f] = !(input.features && input.features[f] === false);
+  // Prices per 1 million tokens, typed by the admin from the
+  // provider's price page (never guessed by the server).
+  const prices = (Array.isArray(input.prices) ? input.prices : [])
+    .slice(0, 10)
+    .map((p) => ({
+      model: text(p && p.model, 80),
+      input: money(p && p.input, 1000, null),
+      output: money(p && p.output, 1000, null),
+    }))
+    .filter((p) => MODEL_NAME.test(p.model) && p.input !== null && p.output !== null);
   const config = {
+    provider: pick(input.provider, AI_PROVIDERS),
     model,
     fallbackModel,
+    // Empty means picture reading is off.
+    visionModel,
+    fallbackOnLowSupport: input.fallbackOnLowSupport !== false,
+    verifyMcqs: pick(input.verifyMcqs, MCQ_CHECKS),
     perStudentDailyLimit: number(input.perStudentDailyLimit, 0, 1000, 30),
     globalDailyLimit: number(input.globalDailyLimit, 0, 1000000, 2000),
     maxOutputTokens: number(input.maxOutputTokens, 100, 8192, 2500),
+    monthlyBudgetUsd: money(input.monthlyBudgetUsd, 100000, 0),
+    budgetPolicy: pick(input.budgetPolicy, BUDGET_POLICIES),
+    budgetDailyLimit: number(input.budgetDailyLimit, 0, 1000, 5),
+    maxOcrPages: number(input.maxOcrPages, 0, 150, 60),
+    prices,
     features,
   };
   const ref = db.collection("platformConfig").doc("nubiAi");
