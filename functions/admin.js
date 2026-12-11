@@ -1871,7 +1871,7 @@ async function officialPostRemove(db, actor, data) {
 
 // Groq names look like "openai/gpt-oss-20b", so "/" is allowed.
 const MODEL_NAME = /^[a-z0-9][a-z0-9./_-]{2,80}$/;
-const AI_FEATURES = ["tutor", "quiz", "flashcards", "import", "mindrush", "vision", "ocr"];
+const AI_FEATURES = ["tutor", "quiz", "flashcards", "import", "mindrush", "vision"];
 const AI_PROVIDERS = ["groq"];
 const BUDGET_POLICIES = ["warn", "limit", "essential"];
 const MCQ_CHECKS = ["weak", "always", "never"];
@@ -1915,12 +1915,14 @@ async function saveAiConfig(db, actor, data) {
     fallbackOnLowSupport: input.fallbackOnLowSupport !== false,
     verifyMcqs: pick(input.verifyMcqs, MCQ_CHECKS),
     perStudentDailyLimit: number(input.perStudentDailyLimit, 0, 1000, 30),
+    // New lecture files and photos one student may add per day.
+    dailyFileUploads: number(input.dailyFileUploads, 1, 100, 3),
+    dailyPhotoUploads: number(input.dailyPhotoUploads, 1, 100, 3),
     globalDailyLimit: number(input.globalDailyLimit, 0, 1000000, 2000),
     maxOutputTokens: number(input.maxOutputTokens, 100, 8192, 2500),
     monthlyBudgetUsd: money(input.monthlyBudgetUsd, 100000, 0),
     budgetPolicy: pick(input.budgetPolicy, BUDGET_POLICIES),
     budgetDailyLimit: number(input.budgetDailyLimit, 0, 1000, 5),
-    maxOcrPages: number(input.maxOcrPages, 0, 150, 60),
     prices,
     features,
   };

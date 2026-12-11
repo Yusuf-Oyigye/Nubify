@@ -15,7 +15,7 @@ const MAX_PAGES = 150;
 const MAX_TEXT_CHARS = 400000;
 
 // A page with less text than this is probably a picture
-// or a scan, so it is a candidate for OCR.
+// or a scan (NUBi reads typed text only).
 const SCANNED_PAGE_CHARS = 40;
 
 const CHUNK_TARGET = 900;

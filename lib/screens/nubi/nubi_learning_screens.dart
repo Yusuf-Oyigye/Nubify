@@ -21,6 +21,24 @@ void nubiOpen(BuildContext context, Widget page) {
 String nubiErrorText(BuildContext context, Object error) {
   String text;
   if (error is FirebaseFunctionsException) {
+    // Daily upload limits come with the number, so the
+    // message can be shown in the student's language.
+    final Object? details = error.details;
+    if (details is Map && (details['reason'] == 'dailyFiles' || details['reason'] == 'dailyPhotos')) {
+      final int limit = (details['limit'] as num?)?.toInt() ?? 3;
+      final bool photos = details['reason'] == 'dailyPhotos';
+      if (limit == 1) {
+        return context.tr(photos
+            ? 'You can add 1 photo a day. Please try again tomorrow.'
+            : 'You can add 1 lecture file a day. Please try again tomorrow.');
+      }
+      return context.tr(
+        photos
+            ? 'You can add {count} photos a day. Please try again tomorrow.'
+            : 'You can add {count} lecture files a day. Please try again tomorrow.',
+        {'count': limit},
+      );
+    }
     text = error.message ?? error.code;
   } else if (error is StateError) {
     text = error.message;

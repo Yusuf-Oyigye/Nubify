@@ -73,15 +73,10 @@ function reply(content, usage = {prompt_tokens: 500, completion_tokens: 300, tot
 
 global.fetch = async (url, init) => {
   const body = JSON.parse(init.body);
-  if (url.startsWith("https://vision.googleapis.com/")) {
-    calls.push({url, body, kind: "ocr"});
-    if (url.endsWith("images:annotate")) {
-      return {ok: true, status: 200, json: async () => ({responses: [{fullTextAnnotation: {text: "Thyroid follicle\nColloid\nFollicular cell\nParafollicular C cell"}}]})};
-    }
-    const pages = body.requests[0].pages;
-    return {ok: true, status: 200, json: async () => ({responses: [{responses: pages.map((n) => ({
-      context: {pageNumber: n}, fullTextAnnotation: {text: `Scanned page ${n}: the adrenal medulla releases adrenaline in stress.`},
-    }))}]})};
+  // NUBi talks to Groq only: any other address is a bug.
+  if (!url.startsWith("https://api.groq.com/")) {
+    calls.push({url, body, kind: "other"});
+    throw new Error(`unexpected call to ${url}`);
   }
 
   const schema = body.response_format && body.response_format.json_schema && body.response_format.json_schema.name;
@@ -372,19 +367,23 @@ test("deleting a set removes it and its hidden answers", async () => {
   await assert.rejects(N.nubiDeleteSet.run(as("u2", {kind: "deck", id: deckId})), /not found/);
 });
 
-test("a scanned PDF page is read with OCR, once", async () => {
-  const scanned = makePdf([["Adrenal medulla", "The adrenal medulla is part of the adrenal gland and is studied with the cortex in this lecture."], []]);
-  const id = upload("u1", scanned);
-  const before = calls.filter((c) => c.kind === "ocr").length;
-  await N.nubiProcessSource.run(as("u1", {sourceId: id, filename: "scan.pdf", kind: "document"}));
-  assert.equal(calls.filter((c) => c.kind === "ocr").length - before, 1);
+test("a fully scanned PDF is refused clearly; picture pages in a typed PDF are skipped", async () => {
+  const scan = makePdf([[], []]);
+  const scanId = upload("u1", scan);
+  await assert.rejects(
+    N.nubiProcessSource.run(as("u1", {sourceId: scanId, filename: "scan.pdf", kind: "document"})),
+    /scanned \(pictures of pages\)/,
+  );
+  const mixed = makePdf([["Adrenal medulla", "The adrenal medulla is part of the adrenal gland and is studied with the cortex in this lecture."], []]);
+  const id = upload("u1", mixed);
+  await N.nubiProcessSource.run(as("u1", {sourceId: id, filename: "mixed.pdf", kind: "document"}));
   const source = (await db.doc(`users/u1/learningSources/${id}`).get()).data();
-  assert.equal(source.extractionStatus, "mixed");
-  const usage = db.under("nubiUsage/").map((u) => u.data).filter((u) => u.feature === "ocr");
-  assert.equal(usage[usage.length - 1].units, 1);
+  assert.equal(source.status, "ready");
+  assert.equal(source.extractionStatus, "text");
+  assert.equal(calls.filter((c) => c.kind === "other").length, 0, "no Google Vision or other service");
 });
 
-test("a photo: OCR keeps its labels; description only when asked, then saved", async () => {
+test("a photo is only saved; NUBi looks at it once when asked", async () => {
   const photo = Buffer.from("fake-jpeg-bytes-of-a-thyroid-histology-slide");
   const id = upload("u1", photo, "images", "jpg", "image/jpeg");
   const groqBefore = groqCalls();
@@ -392,9 +391,10 @@ test("a photo: OCR keeps its labels; description only when asked, then saved", a
   assert.equal(groqCalls(), groqBefore, "no AI just for adding a photo");
   const source = (await db.doc(`users/u1/learningSources/${id}`).get()).data();
   assert.equal(source.kind, "image");
-  assert.equal(source.extractionStatus, "ocr");
-  const chunk = db.under(`nubiDocText/${id}/chunks/`)[0].data;
-  assert.match(chunk.text, /Parafollicular C cell/);
+  assert.equal(source.extractionStatus, "none");
+  assert.equal(source.fewText, true);
+  assert.equal(db.under(`nubiDocText/${id}/chunks/`).length, 0);
+  assert.equal(calls.filter((c) => c.kind === "other").length, 0);
 
   const first = await N.nubiDescribeImage.run(as("u1", {sourceId: id}));
   const call = calls[calls.length - 1];
@@ -407,7 +407,11 @@ test("a photo: OCR keeps its labels; description only when asked, then saved", a
   assert.equal(again.cached, true);
   assert.equal(calls[calls.length - 1], call, "the photo is not sent twice");
   const text = (await db.doc(`nubiDocText/${id}`).get()).data();
-  assert.equal(text.chunkCount, 2, "description saved for the tutor");
+  assert.equal(text.chunkCount, 1, "description saved for the tutor");
+  // The tutor now answers from the saved description.
+  script.tutor.push("The colloid fills the thyroid follicle [p.1].");
+  await N.nubiAsk.run(as("u1", {question: "What is the colloid in this thyroid follicle?", sourceId: id}));
+  assert.match(calls[calls.length - 1].prompt, /AI picture description/);
 });
 
 test("usage and spending are recorded from real token counts", async () => {
@@ -438,6 +442,48 @@ test("budget: the Super Admin is told, and the chosen policy applies", async () 
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].receiverId, "kLMNyzE7q9eoatfHuZrXZ7sb7vb2");
   assert.ok((await db.doc(`nubiSpend/${month}`).get()).data().alerted[100]);
+  await db.doc("platformConfig/nubiAi").set({});
+  nextMinute();
+});
+
+test("daily upload limits: new files count, retries and known files do not", async () => {
+  await db.doc("platformConfig/nubiAi").set({dailyFileUploads: 2, dailyPhotoUploads: 1});
+  nextMinute();
+  const files = [1, 2, 3].map((n) => makePdf([[`Lecture ${n}`,
+    `Cortisol is made in the zona fasciculata of the adrenal cortex, note ${n}.`,
+    "Aldosterone is made in the zona glomerulosa and controls sodium balance."]]));
+  // u4 adds two new files: fine.
+  for (const bytes of files.slice(0, 2)) {
+    const id = upload("u4", bytes);
+    await N.nubiProcessSource.run(as("u4", {sourceId: id, filename: "l.pdf", kind: "document"}));
+  }
+  // Opening a file already added does not count.
+  const again = await N.nubiProcessSource.run(as("u4", {sourceId: sha(files[0]), filename: "l.pdf", kind: "document"}));
+  assert.equal(again.existing, true);
+  // The third new file today is refused, and its upload is not kept.
+  const third = upload("u4", files[2]);
+  const path = `students/u4/documents/${third}/original.pdf`;
+  await assert.rejects(
+    N.nubiProcessSource.run(as("u4", {sourceId: third, filename: "l.pdf", kind: "document"})),
+    (e) => /You can add 2 lecture files a day/.test(e.message) &&
+      e.details.reason === "dailyFiles" && e.details.limit === 2,
+  );
+  assert.equal(bucket.files.has(path), false);
+  assert.equal((await db.doc(`users/u4/learningSources/${third}`).get()).exists, false);
+  // Photos have their own limit.
+  const p1 = upload("u4", Buffer.from("photo-one"), "images", "jpg", "image/jpeg");
+  await N.nubiProcessSource.run(as("u4", {sourceId: p1, filename: "a.jpg", kind: "image"}));
+  const p2 = upload("u4", Buffer.from("photo-two"), "images", "jpg", "image/jpeg");
+  await assert.rejects(
+    N.nubiProcessSource.run(as("u4", {sourceId: p2, filename: "b.jpg", kind: "image"})),
+    /You can add 1 photo a day/,
+  );
+  // "Try again" on a file that failed does not count twice.
+  bucket.files.set(`students/u5/documents/${pdfId}/original.pdf`, {bytes: Buffer.from("%PDF-1.4 broken"), contentType: "application/pdf"});
+  await db.doc("platformConfig/nubiAi").set({dailyFileUploads: 1});
+  nextMinute();
+  await assert.rejects(N.nubiProcessSource.run(as("u5", {sourceId: pdfId, filename: "x.pdf", kind: "document"})), /does not match/);
+  await assert.rejects(N.nubiProcessSource.run(as("u5", {sourceId: pdfId, filename: "x.pdf", kind: "document"})), /does not match/);
   await db.doc("platformConfig/nubiAi").set({});
   nextMinute();
 });

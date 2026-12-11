@@ -53,10 +53,6 @@ const DEFAULT_PRICES = Object.freeze({
   "openai/gpt-oss-20b": {input: 0.075, output: 0.30},
 });
 
-// Google Cloud Vision text reading (OCR), per page or
-// picture, after the first 1,000 free each month.
-const DEFAULT_OCR_PAGE_PRICE = 0.0015;
-
 // GPT-OSS thinks before it answers, and its thinking is
 // billed as output. Low effort keeps everyday answers
 // cheap; making quiz questions gets more thought, because
@@ -115,13 +111,19 @@ const XP = Object.freeze({
   streak5: 100,
 });
 
+// One server (1 CPU) answers up to 40 students at the same
+// time, since most of the wait is for Groq; up to 10 servers
+// start when many students study at once. You pay only
+// while they run.
 const callableOptions = {
   region: REGION,
   enforceAppCheck: true,
   secrets: [groqKey],
   memory: "1GiB",
+  cpu: 1,
+  concurrency: 40,
   timeoutSeconds: 180,
-  maxInstances: 4,
+  maxInstances: 10,
 };
 
 function userId(request) {
@@ -881,109 +883,6 @@ async function generateJson(who, prompt, limit = 2500, options = {}) {
   }
 }
 
-//===================================================
-// READING TEXT IN PICTURES AND SCANS (OCR)
-//
-// Google Cloud Vision, in the same Google Cloud project:
-// no extra key, it uses the server's own account. It reads
-// the file straight from Firebase Storage, so the file is
-// never copied anywhere else.
-//===================================================
-
-class OcrUnavailable extends Error {}
-
-async function googleToken() {
-  const credential = admin.app().options.credential ||
-    admin.credential.applicationDefault();
-  const token = await credential.getAccessToken();
-  return token.access_token;
-}
-
-async function visionApi(path, body) {
-  const response = await fetch(`https://vision.googleapis.com/v1/${path}`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${await googleToken()}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(90000),
-  });
-  if (response.status === 403 || response.status === 401) {
-    throw new OcrUnavailable("Cloud Vision API is not enabled or not allowed.");
-  }
-  if (!response.ok) {
-    throw new Error(`OCR failed (${response.status})`);
-  }
-  return response.json();
-}
-
-function ocrError(result) {
-  if (!result || !result.error) return null;
-  return result.error.code === 7
-    ? new OcrUnavailable("Cloud Vision cannot read this file.")
-    : new Error(`OCR failed (${result.error.code})`);
-}
-
-// Text of one picture in Storage ("gs://bucket/path").
-async function ocrImage(gsUri) {
-  const data = await visionApi("images:annotate", {
-    requests: [{
-      image: {source: {gcsImageUri: gsUri}},
-      features: [{type: "DOCUMENT_TEXT_DETECTION"}],
-    }],
-  });
-  const result = (data.responses || [])[0] || {};
-  const error = ocrError(result);
-  if (error) throw error;
-  return String((result.fullTextAnnotation && result.fullTextAnnotation.text) || "");
-}
-
-// Text of chosen PDF pages, five pages per request
-// (the most Vision reads at once), three requests at a time.
-async function ocrPdfPages(gsUri, pageNumbers) {
-  const groups = [];
-  for (let i = 0; i < pageNumbers.length; i += 5) {
-    groups.push(pageNumbers.slice(i, i + 5));
-  }
-  const out = new Map();
-  for (let i = 0; i < groups.length; i += 3) {
-    await Promise.all(groups.slice(i, i + 3).map(async (pages) => {
-      const data = await visionApi("files:annotate", {
-        requests: [{
-          inputConfig: {gcsSource: {uri: gsUri}, mimeType: "application/pdf"},
-          features: [{type: "DOCUMENT_TEXT_DETECTION"}],
-          pages,
-        }],
-      });
-      const file = (data.responses || [])[0] || {};
-      const error = ocrError(file);
-      if (error) throw error;
-      (file.responses || []).forEach((page, k) => {
-        const n = (page.context && page.context.pageNumber) || pages[k];
-        out.set(n, String((page.fullTextAnnotation && page.fullTextAnnotation.text) || ""));
-      });
-    }));
-  }
-  return out;
-}
-
-async function recordOcr(uid, sourceId, units) {
-  const config = await aiConfig();
-  const price = Number.isFinite(Number(config.ocrPagePriceUsd))
-    ? Number(config.ocrPagePriceUsd) : DEFAULT_OCR_PAGE_PRICE;
-  await recordUsage(config, {
-    uid,
-    feature: "ocr",
-    sourceId,
-    provider: "google-vision",
-    model: "document-text-detection",
-    units,
-    costUsd: Number((units * price).toFixed(6)),
-    status: "ok",
-  });
-}
-
 // Server-authoritative XP with idempotent events.
 async function grantXp(uid, eventId, kind, amount) {
   if (!Number.isInteger(amount) ||
@@ -1107,12 +1006,9 @@ module.exports = {
   visionModel,
   generateText,
   generateJson,
-  OcrUnavailable,
-  ocrImage,
-  ocrPdfPages,
-  recordOcr,
   grantXp,
   XP,
   periods,
   cairoDay,
+  dayKey,
 };

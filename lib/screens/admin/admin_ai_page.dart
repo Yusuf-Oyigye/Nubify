@@ -350,7 +350,6 @@ class _AiSettingsState extends State<_AiSettings> {
     'quiz': 'Quizzes and checkpoints',
     'flashcards': 'Flashcards',
     'import': 'Lesson outlines for uploaded files',
-    'ocr': 'Reading scans and photos (OCR)',
     'vision': 'Describe picture (picture model)',
     'mindrush': 'MindRush games',
   };
@@ -370,14 +369,19 @@ class _AiSettingsState extends State<_AiSettings> {
   final TextEditingController _model = TextEditingController();
   final TextEditingController _fallback = TextEditingController();
   final TextEditingController _vision = TextEditingController();
-  final TextEditingController _perStudent = TextEditingController();
   final TextEditingController _global = TextEditingController();
   final TextEditingController _maxTokens = TextEditingController();
   final TextEditingController _budget = TextEditingController();
   final TextEditingController _budgetDaily = TextEditingController();
-  final TextEditingController _ocrPages = TextEditingController();
   final TextEditingController _prices = TextEditingController();
   final Map<String, bool> _on = <String, bool>{for (final String f in _features.keys) f: true};
+  // Daily NUBi requests per student, and new lecture files
+  // and photos per student per day.
+  static const List<int> _requestOptions = <int>[10, 20, 30, 40, 50];
+  static const List<int> _uploadOptions = <int>[1, 2, 3, 5, 10];
+  int _perStudent = 30;
+  int _files = 3;
+  int _photos = 3;
   String _policy = 'warn';
   String _check = 'weak';
   bool _fallbackForWeak = true;
@@ -395,12 +399,13 @@ class _AiSettingsState extends State<_AiSettings> {
         _model.text = model.isEmpty || model.startsWith('gemini') ? 'openai/gpt-oss-20b' : model;
         _fallback.text = (d['fallbackModel'] ?? '').toString();
         _vision.text = d.containsKey('visionModel') ? (d['visionModel'] ?? '').toString() : 'qwen/qwen3.6-27b';
-        _perStudent.text = '${d['perStudentDailyLimit'] ?? 30}';
+        _perStudent = (d['perStudentDailyLimit'] as num?)?.toInt() ?? 30;
+        _files = (d['dailyFileUploads'] as num?)?.toInt() ?? 3;
+        _photos = (d['dailyPhotoUploads'] as num?)?.toInt() ?? 3;
         _global.text = '${d['globalDailyLimit'] ?? 2000}';
         _maxTokens.text = '${d['maxOutputTokens'] ?? 2500}';
         _budget.text = '${d['monthlyBudgetUsd'] ?? 0}';
         _budgetDaily.text = '${d['budgetDailyLimit'] ?? 5}';
-        _ocrPages.text = '${d['maxOcrPages'] ?? 60}';
         _prices.text = ((d['prices'] as List?) ?? <dynamic>[])
             .whereType<Map>()
             .map((Map p) => '${p['model']} = ${p['input']}, ${p['output']}')
@@ -422,7 +427,7 @@ class _AiSettingsState extends State<_AiSettings> {
   @override
   void dispose() {
     for (final TextEditingController c in <TextEditingController>[
-      _model, _fallback, _vision, _perStudent, _global, _maxTokens, _budget, _budgetDaily, _ocrPages, _prices,
+      _model, _fallback, _vision, _global, _maxTokens, _budget, _budgetDaily, _prices,
     ]) {
       c.dispose();
     }
@@ -456,13 +461,14 @@ class _AiSettingsState extends State<_AiSettings> {
           'visionModel': _vision.text.trim(),
           'fallbackOnLowSupport': _fallbackForWeak,
           'verifyMcqs': _check,
-          'perStudentDailyLimit': int.tryParse(_perStudent.text.trim()) ?? 30,
+          'perStudentDailyLimit': _perStudent,
+          'dailyFileUploads': _files,
+          'dailyPhotoUploads': _photos,
           'globalDailyLimit': int.tryParse(_global.text.trim()) ?? 2000,
           'maxOutputTokens': int.tryParse(_maxTokens.text.trim()) ?? 2500,
           'monthlyBudgetUsd': double.tryParse(_budget.text.trim()) ?? 0,
           'budgetPolicy': _policy,
           'budgetDailyLimit': int.tryParse(_budgetDaily.text.trim()) ?? 5,
-          'maxOcrPages': int.tryParse(_ocrPages.text.trim()) ?? 60,
           'prices': _readPrices(),
           'features': _on,
         },
@@ -508,6 +514,26 @@ class _AiSettingsState extends State<_AiSettings> {
     ),
   );
 
+  // A dropdown of numbers. A saved value that is not one of
+  // the choices (set before) is still shown.
+  Widget _numbers(String label, int value, List<int> options, String Function(int) text, ValueChanged<int> onChanged) {
+    final List<int> all = <int>{...options, value}.toList()..sort();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DropdownButtonFormField<int>(
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+        items: <DropdownMenuItem<int>>[
+          for (final int n in all) DropdownMenuItem<int>(value: n, child: Text(text(n))),
+        ],
+        onChanged: (int? v) {
+          if (v != null) setState(() => onChanged(v));
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AdminPanel(
@@ -530,10 +556,14 @@ class _AiSettingsState extends State<_AiSettings> {
                 ),
                 _field(_vision, 'Picture model (empty = off)', hint: 'Reads photos only when a student taps Describe picture, e.g. qwen/qwen3.6-27b'),
                 _choice('Extra AI check of MCQ answer keys', _check, _checks, (String v) => _check = v),
-                _field(_perStudent, 'Requests per student per day', number: true),
+                _numbers('NUBi requests per student per day', _perStudent, _requestOptions,
+                    (int n) => '$n requests a day', (int v) => _perStudent = v),
+                _numbers('New lecture files per student per day', _files, _uploadOptions,
+                    (int n) => n == 1 ? '1 file a day' : '$n files a day', (int v) => _files = v),
+                _numbers('New photos per student per day', _photos, _uploadOptions,
+                    (int n) => n == 1 ? '1 photo a day' : '$n photos a day', (int v) => _photos = v),
                 _field(_global, 'Requests for everyone per day', number: true),
                 _field(_maxTokens, 'Most output tokens per answer', number: true),
-                _field(_ocrPages, 'Most scanned pages read per file (OCR)', number: true),
                 const Divider(height: 26),
                 _field(_budget, 'Monthly budget in US dollars (0 = no budget)', number: true,
                     hint: 'Alerts at 50%, 80% and 100% go to the Super Admin.'),

@@ -6,11 +6,12 @@
 //
 // 1. The app puts the original file in Firebase Storage
 //    (students/{uid}/documents|images/{fingerprint}/...).
-// 2. nubiProcessSource reads it once: page text (OCR for
-//    scans and photos), chunks with page numbers, a keyword
-//    index and a short outline. Text is kept in
-//    nubiDocText/{fingerprint}; the original stays in
-//    Storage.
+// 2. nubiProcessSource reads it once: typed page text,
+//    chunks with page numbers, a keyword index and a short
+//    outline. Text is kept in nubiDocText/{fingerprint};
+//    the original stays in Storage. Photos are only saved;
+//    NUBi looks at one when the student taps "Describe
+//    picture" (Groq picture model).
 // 3. nubiAsk finds the few chunks that answer a question,
 //    sends only those to GPT-OSS 20B, and checks the answer
 //    against them.
@@ -73,6 +74,13 @@ function storagePath(uid, kind, id, ext) {
   return kind === "image"
     ? `students/${uid}/images/${id}/original.${ext}`
     : `students/${uid}/documents/${id}/original.${ext}`;
+}
+
+// New lecture files / photos a student may add per day
+// (admin page; 3 each unless changed).
+function uploadLimit(config, photo) {
+  const value = Number(photo ? config.dailyPhotoUploads : config.dailyFileUploads);
+  return Number.isFinite(value) && value > 0 ? value : 3;
 }
 
 function titleOf(filename) {
@@ -320,7 +328,10 @@ ${T.outlineText(chunks, read.pagesAreParts)}`,
   return {subject: stringValue(data.subject, 120) || title, sections};
 }
 
-async function readDocument(uid, sha, filename, buffer, gsUri) {
+// Only typed text is read. Pages that are pictures (scans,
+// photos of slides) are skipped; a PDF that is all
+// pictures is refused with a clear message.
+async function readDocument(filename, buffer) {
   let read;
   try {
     read = await T.extractPages(filename, buffer);
@@ -331,65 +342,28 @@ async function readDocument(uid, sha, filename, buffer, gsUri) {
     fail(`Files can have up to ${T.MAX_PAGES} pages or slides.`);
   }
 
-  let method = "text";
-  let ocrPages = [];
-  if (T.extensionOf(filename) === "pdf") {
-    const scanned = T.scannedPages(read.pages);
-    const config = await C.aiConfig();
-    const ocrOn = !(config.features && config.features.ocr === false);
-    const maxOcr = Number.isFinite(Number(config.maxOcrPages))
-      ? Number(config.maxOcrPages) : 60;
-    if (scanned.length && ocrOn && maxOcr > 0) {
-      const pick = scanned.slice(0, maxOcr);
-      try {
-        const texts = await C.ocrPdfPages(gsUri, pick);
-        for (const page of read.pages) {
-          if (texts.has(page.n)) page.text = T.cleanPage(texts.get(page.n));
-        }
-        ocrPages = pick;
-        method = pick.length === read.pages.length ? "ocr" : "mixed";
-        await C.recordOcr(uid, sha, pick.length);
-      } catch (error) {
-        console.warn("NUBi OCR skipped", error.message);
-        if (T.totalChars(read.pages) < 200) {
-          fail(error instanceof C.OcrUnavailable
-            ? "This PDF is scanned (pictures of pages), and reading scanned pages is not switched on yet."
-            : "The scanned pages could not be read. Please try again.");
-        }
-      }
-    }
-  }
-
   const chars = T.totalChars(read.pages);
   if (chars < 80) {
-    fail("This file has almost no text NUBi can read.");
+    const allPictures = T.extensionOf(filename) === "pdf" &&
+      T.scannedPages(read.pages).length === read.pages.length;
+    fail(allPictures
+      ? "This PDF is scanned (pictures of pages). NUBi can only read PDFs with typed text."
+      : "This file has almost no text NUBi can read.");
   }
   if (chars > T.MAX_TEXT_CHARS) {
     fail("This file has more text than NUBi can study at once. Please split it into smaller files.");
   }
-  return {...read, method, ocrPages};
+  return {...read, method: "text"};
 }
 
-async function readImage(uid, sha, gsUri) {
-  const config = await C.aiConfig();
-  let text = "";
-  let method = "none";
-  if (!(config.features && config.features.ocr === false)) {
-    try {
-      text = T.cleanPage(await C.ocrImage(gsUri));
-      method = "ocr";
-      await C.recordOcr(uid, sha, 1);
-    } catch (error) {
-      console.warn("NUBi photo OCR skipped", error.message);
-      method = error instanceof C.OcrUnavailable ? "ocrOff" : "ocrFailed";
-    }
-  }
+// A photo is only saved here. NUBi looks at it later, when
+// the student taps "Describe picture" (nubiDescribeImage).
+function readImage() {
   return {
     pageCount: 1,
-    pages: [{n: 1, text}],
+    pages: [{n: 1, text: ""}],
     pagesAreParts: false,
-    method,
-    ocrPages: method === "ocr" ? [1] : [],
+    method: "none",
   };
 }
 
@@ -417,7 +391,7 @@ async function processFile(uid, sha, kind, filename, path) {
   };
 
   // The same file was read before (by this student or
-  // another): reuse the text, no second reading or OCR.
+  // another): reuse the text, no second reading.
   const known = await textRef(sha).get();
   if (known.exists && known.data().status === "ready" &&
       known.data().version === T.TEXT_VERSION) {
@@ -426,10 +400,9 @@ async function processFile(uid, sha, kind, filename, path) {
     return {reused: true, source: sourceFields(base, data)};
   }
 
-  const gsUri = `gs://${bucket().name}/${path}`;
   const read = kind === "image"
-    ? await readImage(uid, sha, gsUri)
-    : await readDocument(uid, sha, filename, buffer, gsUri);
+    ? readImage()
+    : await readDocument(filename, buffer);
 
   const chunks = T.chunkPages(read.pages);
   const outline = await makeOutline(uid, sha, titleOf(filename), kind, chunks, read);
@@ -443,7 +416,6 @@ async function processFile(uid, sha, kind, filename, path) {
     chunkCount: chunks.length,
     textChars: T.totalChars(read.pages),
     method: read.method,
-    ocrPages: read.ocrPages,
     index: chunks.map(T.indexEntry),
     subject: outline.subject,
     sections: outline.sections,
@@ -472,7 +444,8 @@ function sourceFields(base, text) {
 }
 
 exports.nubiProcessSource = onCall(
-  {...callableOptions, timeoutSeconds: 540, memory: "2GiB"},
+  // Reading a big PDF needs memory, so fewer files share a server.
+  {...callableOptions, timeoutSeconds: 540, memory: "2GiB", concurrency: 4},
   async (request) => {
     const uid = userId(request);
     const sourceId = stringValue(request.data.sourceId, 64);
@@ -495,19 +468,55 @@ exports.nubiProcessSource = onCall(
 
     // One reading at a time per file; a finished file is
     // never read again.
-    const start = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      const old = snap.exists ? snap.data() : null;
-      if (old && old.status === "ready") {
-        return {existing: true, title: old.title};
+    // Daily upload limits from the admin page. Only files
+    // new to this student count; "Try again" on a file that
+    // could not be read does not count twice.
+    const config = await C.aiConfig();
+    const photo = kind === "image";
+    const field = photo ? "photos" : "files";
+    const allowed = uploadLimit(config, photo);
+    const quotaRef = db.doc(`nubiQuotas/${uid}_${C.dayKey()}`);
+
+    let start;
+    try {
+      start = await db.runTransaction(async (tx) => {
+        const [snap, quota] = await Promise.all([tx.get(ref), tx.get(quotaRef)]);
+        const old = snap.exists ? snap.data() : null;
+        if (old && old.status === "ready") {
+          return {existing: true, title: old.title};
+        }
+        if (old && old.processingStatus === "processing" &&
+            Date.now() - millis(old.processingStartedAt) < PROCESSING_LEASE_MS) {
+          throw new HttpsError(
+            "aborted",
+            "NUBi is still reading this file. Please wait a moment.",
+          );
+        }
+        if (!old) {
+          const used = Number((quota.data() || {})[field]) || 0;
+          if (used >= allowed) {
+            throw new HttpsError(
+              "resource-exhausted",
+              photo
+                ? `You can add ${allowed} photo${allowed === 1 ? "" : "s"} a day. Please try again tomorrow.`
+                : `You can add ${allowed} lecture file${allowed === 1 ? "" : "s"} a day. Please try again tomorrow.`,
+              {reason: photo ? "dailyPhotos" : "dailyFiles", limit: allowed},
+            );
+          }
+          tx.set(quotaRef, {[field]: used + 1, updatedAt: now()}, {merge: true});
+        }
+        writeStart(tx, old);
+        return {existing: false};
+      });
+    } catch (error) {
+      // Over the limit: the file just uploaded is not kept.
+      if (error.details && /^daily/.test(error.details.reason || "")) {
+        await bucket().file(path).delete().catch(() => {});
       }
-      if (old && old.processingStatus === "processing" &&
-          Date.now() - millis(old.processingStartedAt) < PROCESSING_LEASE_MS) {
-        throw new HttpsError(
-          "aborted",
-          "NUBi is still reading this file. Please wait a moment.",
-        );
-      }
+      throw error;
+    }
+
+    function writeStart(tx, old) {
       tx.set(ref, {
         documentId: sourceId,
         studentUid: uid,
@@ -523,8 +532,7 @@ exports.nubiProcessSource = onCall(
         processingStartedAt: C.admin.firestore.Timestamp.now(),
         ...(old ? {} : {uploadTimestamp: now(), createdAt: now()}),
       }, {merge: true});
-      return {existing: false};
-    });
+    }
 
     if (start.existing) {
       return {sourceId, title: start.title, existing: true};
@@ -1565,13 +1573,14 @@ exports.nubiReviewCard = onCall(
 // PHOTOS: "Describe picture" (only when the student asks)
 //===================================================
 
-function visionPrompt(ocrText) {
+// Groq's picture model reads the photo itself, labels
+// included; no other service is used.
+function visionPrompt() {
   return `A medical or science student uploaded this picture to study it. Describe it for studying:
 1. What kind of picture it is (diagram, histology slide, X-ray, chart, slide...).
 2. Every label and every piece of text exactly as written, and what each one points to.
 3. The main structures or findings and why they matter.
-Say clearly when you are not sure what something is. Do not guess a diagnosis.
-${ocrText ? `Text already read from the picture: "${clip(ocrText, 2500)}"` : ""}`;
+Say clearly when you are not sure what something is. Do not guess a diagnosis.`;
 }
 
 exports.nubiDescribeImage = onCall(
@@ -1602,15 +1611,13 @@ exports.nubiDescribeImage = onCall(
         fail("This photo is too big for picture reading (up to 3 MB). Please add a smaller copy.");
       }
       const [buffer] = await file.download();
-      const ocr = (await chunksOf(sourceId, text, text.parsed.map((e) => e.i)))
-        .map((c) => c.text).join("\n");
       const mime = String(meta.contentType || "image/jpeg");
       description = await generateText(
         {uid, feature: "vision", sourceId},
         [{
           role: "user",
           content: [
-            {type: "text", text: visionPrompt(ocr)},
+            {type: "text", text: visionPrompt()},
             {type: "image_url", image_url: {url: `data:${mime};base64,${buffer.toString("base64")}`}},
           ],
         }],

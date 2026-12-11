@@ -249,6 +249,9 @@ class FakeBucket {
         return [{size: String(f.bytes.length), contentType: f.contentType}];
       },
       download: async () => [files.get(path).bytes],
+      delete: async () => {
+        files.delete(path);
+      },
     };
   }
 
