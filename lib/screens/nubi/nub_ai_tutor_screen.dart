@@ -485,39 +485,6 @@ class _NUBAiTutorScreenState
             );
           },
         ),
-
-        const SizedBox(height: 27),
-        _sectionTitle(context.tr('My Progress')),
-
-        StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: NubiService.progress.snapshots(),
-          builder: (context, snap) {
-            final data = snap.data?.data();
-            final xp = (data?['lifetime'] ?? 0);
-            return _panel(
-              title: '$xp NUBi XP',
-              description:
-              context.tr('View your verified learning progress'),
-              icon: Icons.insights_rounded,
-              onTap: () => _open(
-                const NubiProgressScreen(),
-              ),
-            );
-          },
-        ),
-
-        const SizedBox(height: 27),
-        _sectionTitle('🏆 NUBi Leaderboards'),
-
-        _panel(
-          title: context.tr('My Faculty | University'),
-          description:
-          context.tr('View verified academic rankings'),
-          icon: Icons.emoji_events_rounded,
-          onTap: () => _open(
-            const NubiLeaderboardScreen(),
-          ),
-        ),
       ],
     );
   }

@@ -335,9 +335,8 @@ gamesMoreTranslations = <String, Map<String, String>>{
     'Mark section as done': 'وضع علامة على القسم كمكتمل',
     'Section done': 'اكتمل القسم',
     'Section done.': 'اكتمل القسم.',
-    'Section done. +{xp} NUBi XP': 'اكتمل القسم. +{xp} نقطة NUBi XP',
     'Learn Smart. Level Up.': 'تعلّم بذكاء. ارتقِ.',
-    'Upload a lecture, then mark each section as done to earn XP.': 'ارفع محاضرة، ثم ضع علامة على كل قسم كمكتمل لتربح نقاط XP.',
+    'Upload a lecture, then mark each section as done to track your progress.': 'ارفع محاضرة، ثم ضع علامة على كل قسم كمكتمل لتتابع تقدّمك.',
   },
   'fr': <String, String>{
     'View {count} more reply': 'Voir {count} réponse de plus',
@@ -668,9 +667,8 @@ gamesMoreTranslations = <String, Map<String, String>>{
     'Mark section as done': 'Marquer la section comme terminée',
     'Section done': 'Section terminée',
     'Section done.': 'Section terminée.',
-    'Section done. +{xp} NUBi XP': 'Section terminée. +{xp} XP NUBi',
     'Learn Smart. Level Up.': 'Apprenez malin. Progressez.',
-    'Upload a lecture, then mark each section as done to earn XP.': 'Ajoutez un cours, puis marquez chaque section comme terminée pour gagner des XP.',
+    'Upload a lecture, then mark each section as done to track your progress.': 'Ajoutez un cours, puis marquez chaque section comme terminée pour suivre votre progression.',
   },
   'ha': <String, String>{
     'View {count} more reply': 'Duba ƙarin amsa {count}',
@@ -1001,9 +999,8 @@ gamesMoreTranslations = <String, Map<String, String>>{
     'Mark section as done': 'Yiwa sashen alamar an gama',
     'Section done': 'An gama sashe',
     'Section done.': 'An gama sashe.',
-    'Section done. +{xp} NUBi XP': 'An gama sashe. +{xp} NUBi XP',
     'Learn Smart. Level Up.': 'Koyi da Hikima. Ci Gaba.',
-    'Upload a lecture, then mark each section as done to earn XP.': 'Ɗora lacca, sannan ka yiwa kowane sashe alamar an gama don samun XP.',
+    'Upload a lecture, then mark each section as done to track your progress.': 'Ɗora lacca, sannan ka yiwa kowane sashe alamar an gama don bin diddigin ci gabanka.',
   },
   'yo': <String, String>{
     'View {count} more reply': 'Wo èsì {count} sí i',
@@ -1334,9 +1331,8 @@ gamesMoreTranslations = <String, Map<String, String>>{
     'Mark section as done': 'Sàmì apá yìí pé o ti parí',
     'Section done': 'Apá ti parí',
     'Section done.': 'Apá ti parí.',
-    'Section done. +{xp} NUBi XP': 'Apá ti parí. +{xp} NUBi XP',
     'Learn Smart. Level Up.': 'Kẹ́kọ̀ọ́ pẹ̀lú Ọgbọ́n. Gòkè Àgbà.',
-    'Upload a lecture, then mark each section as done to earn XP.': 'Gbé ẹ̀kọ́ kan sókè, lẹ́yìn náà sàmì apá kọ̀ọ̀kan pé o ti parí láti jèrè XP.',
+    'Upload a lecture, then mark each section as done to track your progress.': 'Gbé ẹ̀kọ́ kan sókè, lẹ́yìn náà sàmì apá kọ̀ọ̀kan pé o ti parí láti tọpinpin ìtẹ̀síwájú rẹ.',
   },
   'hi': <String, String>{
     'View {count} more reply': '{count} और जवाब देखें',
@@ -1667,8 +1663,7 @@ gamesMoreTranslations = <String, Map<String, String>>{
     'Mark section as done': 'सेक्शन को पूरा चिह्नित करें',
     'Section done': 'सेक्शन पूरा',
     'Section done.': 'सेक्शन पूरा हुआ।',
-    'Section done. +{xp} NUBi XP': 'सेक्शन पूरा। +{xp} NUBi XP',
     'Learn Smart. Level Up.': 'समझदारी से सीखें। आगे बढ़ें।',
-    'Upload a lecture, then mark each section as done to earn XP.': 'एक लेक्चर अपलोड करें, फिर XP कमाने के लिए हर सेक्शन को पूरा चिह्नित करें।',
+    'Upload a lecture, then mark each section as done to track your progress.': 'एक लेक्चर अपलोड करें, फिर अपनी प्रगति देखने के लिए हर सेक्शन को पूरा चिह्नित करें।',
   },
 };

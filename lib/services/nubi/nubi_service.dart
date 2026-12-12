@@ -47,13 +47,6 @@ class NubiService {
       .doc(uid)
       .collection('tutorSessions');
 
-  static DocumentReference<Map<String, dynamic>>
-  get progress => db
-      .collection('users')
-      .doc(uid)
-      .collection('xpSummary')
-      .doc('current');
-
   static const int maxUploadBytes = 20 * 1024 * 1024;
   static const int maxPhotoBytes = 10 * 1024 * 1024;
 
