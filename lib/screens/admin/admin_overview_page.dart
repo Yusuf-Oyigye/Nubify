@@ -265,14 +265,7 @@ class AdminOverviewPage extends StatelessWidget {
           ),
         ],
       ),
-      const AdminPanel(
-        title: 'NUBI AI',
-        child: AdminMessage(
-          icon: Icons.auto_awesome_rounded,
-          title: 'NUBI AI usage is not recorded yet',
-          body: 'NUBI AI is not live on the server yet. Once it is, study sessions, questions, flashcards, files and token use (input, output, total) will show here, by student and by faculty.',
-        ),
-      ),
+      if (access.can('ai.analytics')) const _NubiSummary(),
     ];
 
     const List<AdminChartRange> dayRanges = <AdminChartRange>[
@@ -491,6 +484,74 @@ class _FutureChartState extends State<_FutureChart> {
         return widget.line
             ? AdminLineChart(points: points, color: widget.color, height: widget.height - 20)
             : AdminBarChart(points: points, color: widget.color, height: widget.height);
+      },
+    );
+  }
+}
+
+/// NUBi this month, from the totals NUBi keeps on the
+/// server (nubiSpend/{month}). Tap to open the NUBi page.
+class _NubiSummary extends StatelessWidget {
+  const _NubiSummary();
+
+  static String _usd(num? value) {
+    final double v = (value ?? 0).toDouble();
+    return v < 1 ? '\$${v.toStringAsFixed(4)}' : '\$${v.toStringAsFixed(2)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String today = CairoTime.dayKey(DateTime.now());
+    final String month = today.substring(0, 7);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('nubiSpend').doc(month).snapshots(),
+      builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
+        if (snap.hasError) {
+          return const AdminPanel(title: 'NUBi', child: Text('Could not load NUBi numbers.'));
+        }
+        if (!snap.hasData) {
+          return const AdminPanel(title: 'NUBi', child: AdminSkeleton(height: 60));
+        }
+        final Map<String, dynamic> d = snap.data!.data() ?? <String, dynamic>{};
+        final Map<String, dynamic> features = (d['features'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+        final Map<String, dynamic> days = (d['days'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+        final Map<String, dynamic> todayData = (days[today] as Map<String, dynamic>?) ?? <String, dynamic>{};
+        num featureCount(String f) => ((features[f] as Map?)?['requests'] as num?) ?? 0;
+
+        Widget row(String label, String value) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: <Widget>[
+                  Expanded(child: Text(context.tr(label))),
+                  Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ],
+              ),
+            );
+
+        return AdminPanel(
+          title: 'NUBi',
+          subtitle: 'This month ($month) · real numbers from the server',
+          child: (d['requests'] as num? ?? 0) == 0
+              ? const AdminMessage(
+                  icon: Icons.auto_awesome_rounded,
+                  title: 'No NUBi requests yet this month',
+                  body: 'Every question, lecture outline and picture description is counted here as soon as students use NUBi.',
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    row('Cost so far', _usd(d['costUsd'] as num?)),
+                    row('Today', '${_usd(todayData['costUsd'] as num?)} · ${adminNumber(todayData['requests'] as num?)}'),
+                    row('Requests', adminNumber(d['requests'] as num?)),
+                    row('Questions answered', adminNumber(featureCount('tutor'))),
+                    row('Lectures read (outlines)', adminNumber(featureCount('import'))),
+                    row('Pictures described', adminNumber(featureCount('vision'))),
+                    row('Input tokens', adminNumber(d['inputTokens'] as num?)),
+                    row('Output tokens (incl. thinking)', adminNumber(d['outputTokens'] as num?)),
+                    row('Failed requests', adminNumber(d['errors'] as num?)),
+                  ],
+                ),
+        );
       },
     );
   }

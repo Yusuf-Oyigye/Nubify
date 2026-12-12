@@ -169,7 +169,29 @@ class ProfileActivityService {
 
         return activities;
       },
-    );
+    ).asyncMap(_withoutDeletedPosts);
+  }
+
+  // Comments on posts that were deleted before the server
+  // cleaned them up are not shown.
+  Future<List<ProfileCommentActivity>> _withoutDeletedPosts(
+    List<ProfileCommentActivity> activities,
+  ) async {
+    final Set<String> postIds = activities
+        .map((ProfileCommentActivity a) => a.postId.trim())
+        .where((String id) => id.isNotEmpty)
+        .toSet();
+    final Map<String, bool> exists = <String, bool>{};
+    await Future.wait(postIds.map((String id) async {
+      try {
+        exists[id] = (await _firestore.collection('posts').doc(id).get()).exists;
+      } catch (_) {
+        exists[id] = true;
+      }
+    }));
+    return activities
+        .where((ProfileCommentActivity a) => exists[a.postId.trim()] != false)
+        .toList();
   }
 
   //===================================================

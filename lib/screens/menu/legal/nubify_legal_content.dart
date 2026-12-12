@@ -65,7 +65,7 @@ const LegalDocument nubifyPrivacyPolicy = LegalDocument(
       icon: Icons.school_rounded,
       body:
           'Nubify is the campus social app built for the students and community of Nahda University in Beni Suef (NUB), Egypt. Nubify is created and run by its founder and developer.\n\n'
-          'This policy applies to the Nubify app and every feature inside it: the Home feed, Stories, NUBuzz, NUB Trend, Messages and groups, NUB Huddles, the NUB Marketplace, NUBI, the Egyptian Arabic course, the Game Hub, NUB Map, Explore NUB and the dashboard used by Nubify staff.',
+          'This policy applies to the Nubify app and every feature inside it: the Home feed, Stories, NUBuzz, NUB Trend, Messages and groups, NUB Huddles, the NUB Marketplace, NUBi, the Egyptian Arabic course, the Game Hub, NUB Map, Explore NUB and the dashboard used by Nubify staff.',
     ),
     LegalSection(
       title: 'Information you give Nubify',
@@ -76,7 +76,7 @@ const LegalDocument nubifyPrivacyPolicy = LegalDocument(
           '• An optional Egyptian mobile number, kept private and used only for Marketplace calls when you allow them.\n'
           '• Profile details: full name, username, gender and avatar style, faculty, hobbies, favourite quote, profile picture and cover photo.\n'
           '• What you share: posts, photos, videos, polls, captions, comments, replies, reactions, reposts and quotes, stories and highlights, NUBuzz videos, Marketplace listings, and everything you send in chats, groups and Huddles (text, voice notes, pictures, videos and files).\n'
-          '• What you ask NUBI: questions, notes and files you send to NUBI.\n'
+          '• What you ask NUBi: questions, notes and files you send to NUBi.\n'
           '• Reports and messages you send through Help and Support.',
     ),
     LegalSection(
@@ -92,7 +92,7 @@ const LegalDocument nubifyPrivacyPolicy = LegalDocument(
       icon: Icons.tune_rounded,
       body:
           '• To create and secure your account.\n'
-          '• To run every feature: show your profile and posts, deliver messages, calls and notifications, run Huddles, games, NUBI and the Egyptian Arabic course.\n'
+          '• To run every feature: show your profile and posts, deliver messages, calls and notifications, run Huddles, games, NUBi and the Egyptian Arabic course.\n'
           '• To arrange what you see: the feed, the order of stories, people to follow and NUB Trend.\n'
           '• To keep Nubify safe: review reports, remove harmful content, stop spam, scams and impersonation, and enforce the Terms and Conditions.\n'
           '• To answer you when you contact Help and Support.\n'
@@ -140,11 +140,11 @@ const LegalDocument nubifyPrivacyPolicy = LegalDocument(
           '• Turn off camera, microphone, photos, location or notifications at any time in your phone\'s settings.',
     ),
     LegalSection(
-      title: 'NUBI and other smart features',
+      title: 'NUBi and other smart features',
       icon: Icons.auto_awesome_rounded,
       body:
-          '• NUBI\'s answers are written by artificial intelligence and can be wrong. Check important information.\n'
-          '• What you send to NUBI is processed by an artificial intelligence service to produce the answer. Do not send passwords, health records or other private information about yourself or anyone else.\n'
+          '• NUBi\'s answers are written by artificial intelligence and can be wrong. Check important information.\n'
+          '• What you send to NUBi is processed by an artificial intelligence service to produce the answer. Do not send passwords, health records or other private information about yourself or anyone else.\n'
           '• Translations are made on your phone by Google ML Kit; the text you translate is not sent to Nubify.',
     ),
     LegalSection(
@@ -249,11 +249,11 @@ const LegalDocument nubifyTermsAndConditions = LegalDocument(
           '• Nubify staff may remove listings that break these rules.',
     ),
     LegalSection(
-      title: 'NUBI and learning features',
+      title: 'NUBi and learning features',
       icon: Icons.auto_awesome_rounded,
       body:
-          '• NUBI and the Egyptian Arabic course are learning aids. NUBI\'s answers are written by artificial intelligence and can be wrong, so check important information with your lecturers and official course materials.\n'
-          '• NUBI is not medical, legal or professional advice.\n'
+          '• NUBi and the Egyptian Arabic course are learning aids. NUBi\'s answers are written by artificial intelligence and can be wrong, so check important information with your lecturers and official course materials.\n'
+          '• NUBi is not medical, legal or professional advice.\n'
           '• Fair daily limits apply.',
     ),
     LegalSection(

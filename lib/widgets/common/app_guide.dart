@@ -7,7 +7,7 @@ import '../../l10n/nubify_text.dart';
 // APP GUIDE
 //
 // The first time someone opens a main screen (Home,
-// NUBI, NUBuzz, Egyptian Arabic, Menu, Chats, the
+// NUBi, NUBuzz, Egyptian Arabic, Menu, Chats, the
 // Marketplace, Notifications, their profile, the Game
 // Hub, NUB Map, NUB Trend, Huddles, a new post), a short
 // guide explains it one tip at a time: Next, Skip, and
@@ -33,11 +33,11 @@ class AppGuide {
       AppGuideStep('Stories are at the top: tap a circle to watch, or add your own.', emoji: '⭕'),
       AppGuideStep('Share a post with words, photos, videos or a poll, and react, comment or repost on others.', emoji: '📝'),
       AppGuideStep('The icons at the top open the Market, your Chats, Notifications and your Profile.', emoji: '🔔'),
-      AppGuideStep('The bar at the bottom takes you to NUBI, NUBuzz, Egyptian Arabic and the Menu.', emoji: '👇'),
+      AppGuideStep('The bar at the bottom takes you to NUBi, NUBuzz, Egyptian Arabic and the Menu.', emoji: '👇'),
     ],
     'nubi': <AppGuideStep>[
-      AppGuideStep('Meet NUBI, your AI study partner.', emoji: '🤖'),
-      AppGuideStep('Ask a question or share your notes, and NUBI explains it step by step.', emoji: '📚'),
+      AppGuideStep('Meet NUBi, your AI study partner.', emoji: '🤖'),
+      AppGuideStep('Ask a question or share your notes, and NUBi explains it step by step.', emoji: '📚'),
       AppGuideStep('Upload a lecture, then mark each section as done to track your progress.', emoji: '✅'),
     ],
     'nubuzz': <AppGuideStep>[

@@ -595,9 +595,9 @@ class _AdminUserBody extends StatelessWidget {
                     .where('day', isGreaterThanOrEqualTo: CairoTime.dayKey(CairoTime.startOfDay(DateTime.now(), daysAgo: 29))),
             ),
             AdminKpiCard(
-              label: 'NUBI AI requests',
+              label: 'NUBi requests',
               icon: Icons.auto_awesome_rounded,
-              note: 'Counted once NUBI AI is live.',
+              note: 'Counted once NUBi is live.',
               load: () => access.can('ai.individual')
                   ? AdminService.count(db.collection('nubiUsage').where('uid', isEqualTo: uid))
                   : _notRecorded(),

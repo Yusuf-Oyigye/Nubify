@@ -92,6 +92,30 @@ class FakeFirestore {
     return new Query(this, path, []);
   }
 
+  // Every collection with this name, anywhere.
+  collectionGroup(name) {
+    const db = this;
+    const filters = [];
+    const group = {
+      where(field, op, value) {
+        filters.push([field, op, value]);
+        return group;
+      },
+      async get() {
+        const docs = [...db.docs.entries()]
+          .filter(([k]) => {
+            const parts = k.split("/");
+            return parts.length % 2 === 0 && parts[parts.length - 2] === name;
+          })
+          .filter(([, v]) => filters.every(([f, op, x]) => op === "==" && v[f] === x))
+          .map(([k]) => new DocRef(db, k));
+        const snaps = await Promise.all(docs.map((d) => d.get()));
+        return {docs: snaps, size: snaps.length, empty: !snaps.length};
+      },
+    };
+    return group;
+  }
+
   batch() {
     const ops = [];
     const batch = {
@@ -219,6 +243,10 @@ class Query {
 
   limit(n) {
     return new Query(this.db, this.path, this.filters, n);
+  }
+
+  select() {
+    return this;
   }
 
   async get() {

@@ -61,6 +61,9 @@ class _NUBAiTutorScreenState
       return;
     }
 
+    // The box is emptied once the question is sent.
+    _controller.clear();
+    FocusScope.of(context).unfocus();
     _open(
       NubiTutorScreen(initialQuestion: text),
     );

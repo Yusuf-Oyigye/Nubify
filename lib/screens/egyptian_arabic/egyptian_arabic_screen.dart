@@ -105,7 +105,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
           disposables: <ChangeNotifier>[controller],
           child: AlertDialog(
           backgroundColor: palette.surface,
-          title: Text(context.tr('Create Shared Deck'),
+          title: Text(context.tr('Create course'),
             style: TextStyle(color: palette.text),
           ),
           content: TextField(
@@ -113,7 +113,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
             autofocus: true,
             maxLength: 80,
             style: TextStyle(color: palette.text),
-            decoration: _eaInput(context, context.tr('Deck name'), Icons.layers_outlined),
+            decoration: _eaInput(context, context.tr('Course name'), Icons.layers_outlined),
             onSubmitted: (value) => Navigator.pop(dialogContext, value),
           ),
           actions: [
@@ -137,7 +137,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
       await _service.createDeck(name);
 
       if (mounted) {
-        _eaMessage(context, context.tr('Shared deck created.'));
+        _eaMessage(context, context.tr('Course created.'));
       }
     } catch (error) {
       if (mounted) {
@@ -152,7 +152,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(context.tr(publish ? 'Publish this deck?' : 'Unpublish this deck?')),
+        title: Text(context.tr(publish ? 'Publish this course?' : 'Unpublish this course?')),
         content: Text(context.tr(publish
             ? 'Students will see and study it.'
             : 'Students will no longer see it. Their progress is kept.')),
@@ -165,7 +165,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
     if (ok != true) return;
     try {
       await _service.setDeckPublished(deck.id, publish);
-      if (mounted) _eaMessage(context, context.tr(publish ? 'Deck published.' : 'Deck unpublished.'));
+      if (mounted) _eaMessage(context, context.tr(publish ? 'Course published.' : 'Course unpublished.'));
     } catch (error) {
       if (mounted) _eaMessage(context, error.toString());
     }
@@ -194,15 +194,6 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
     );
   }
 
-  void _openCreateCard() {
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => _EACreateCardScreen(service: _service),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final _EAPalette palette = _EAPalette.of(context);
@@ -218,21 +209,13 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
       );
     }
 
-    // Only Educational Managers and the Super Admin add
-    // flashcards and decks (the database rules check too).
-    final bool canAddCards = EaLearningService.can('edu.create') || EaLearningService.can('edu.edit');
+    // Only Educational Managers and the Super Admin make
+    // courses, parts and flashcards (the database rules
+    // check too); everyone else views and learns.
+    final bool canCreate = EaLearningService.can('edu.create');
 
     return Scaffold(
       backgroundColor: palette.canvas,
-      floatingActionButton: canAddCards
-          ? FloatingActionButton.extended(
-              backgroundColor: _EAStyle.sky,
-              foregroundColor: _EAStyle.navy,
-              onPressed: _openCreateCard,
-              icon: const Icon(Icons.add_rounded),
-              label: Text(context.tr('Flashcard')),
-            )
-          : null,
       body: SafeArea(
         child: StreamBuilder<List<EaDeck>>(
           stream: _decksStream,
@@ -272,12 +255,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
 
                 final fresh = available.where((card) => card.isNew).length;
 
-                final learning = available.where((card) {
-                  if (card.isNew) return false;
-
-                  return fsrs.Card.fromMap(card.schedule).state !=
-                      fsrs.State.review;
-                }).length;
+                final learning = available.where((card) => card.isLearning).length;
 
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(18, 18, 18, 120),
@@ -348,14 +326,15 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                             ],
                           ),
                         ),
-                        IconButton(
-                          tooltip: context.tr('Create deck'),
-                          onPressed: _addDeck,
-                          icon: Icon(
-                            Icons.create_new_folder_outlined,
-                            color: palette.text,
+                        if (canCreate)
+                          IconButton(
+                            tooltip: context.tr('Create course'),
+                            onPressed: _addDeck,
+                            icon: Icon(
+                              Icons.create_new_folder_outlined,
+                              color: palette.text,
+                            ),
                           ),
-                        ),
                       ],
                     ),
 
@@ -400,10 +379,13 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton.icon(
+                              // Words already studied that are due come
+                              // back in a random order, like Anki; with
+                              // nothing due, carry on with the next part.
                               onPressed: available.isEmpty
                                   ? null
-                                  : anyStudied
-                                  ? () => _openReview(studiedOnly: true)
+                                  : due > 0
+                                  ? () => _openReview(title: 'Ready for today', studiedOnly: true)
                                   : decks.isEmpty
                                   ? null
                                   : () => _openParts(decks.first),
@@ -415,11 +397,11 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                               label: Text(
                                 available.isEmpty
                                     ? context.tr('No Flashcards Yet')
+                                    : due > 0
+                                    ? context.tr('Review now')
                                     : !anyStudied
                                     ? context.tr('Start Part 1')
-                                    : due > 0
-                                    ? context.tr('Continue Learning')
-                                    : context.tr('Practice Anytime'),
+                                    : context.tr('Continue Learning'),
                               ),
                             ),
                           ),
@@ -456,7 +438,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(context.tr('Community decks'),
+                          child: Text(context.tr('Courses'),
                             style: TextStyle(
                               color: palette.text,
                               fontSize: 20,
@@ -464,11 +446,11 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                             ),
                           ),
                         ),
-                        if (EaLearningService.can('edu.create'))
+                        if (canCreate)
                           TextButton.icon(
                             onPressed: _addDeck,
                             icon: const Icon(Icons.add),
-                            label: Text(context.tr('New deck')),
+                            label: Text(context.tr('New course')),
                           ),
                       ],
                     ),
@@ -485,14 +467,14 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                               size: 40,
                             ),
                             const SizedBox(height: 10),
-                            Text(context.tr('No shared decks yet'),
+                            Text(context.tr('No courses yet'),
                               style: TextStyle(color: palette.text),
                             ),
-                            if (EaLearningService.can('edu.create')) ...[
+                            if (canCreate) ...[
                               const SizedBox(height: 12),
                               FilledButton(
                                 onPressed: _addDeck,
-                                child: Text(context.tr('Create First Deck')),
+                                child: Text(context.tr('Create First Course')),
                               ),
                             ],
                           ],
@@ -563,8 +545,8 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
 
 /// "2 of 8 parts done · 160 words" for a deck tile.
 String _deckLine(BuildContext context, EaDeck deck, List<EaCard> available) {
-  final List<List<EaCard>> parts = EaSteps.of(
-    available.where((EaCard c) => c.deckId == deck.id).toList(),
+  final List<List<EaCard>> parts = _eaGroups(
+    available.where((EaCard c) => c.deckId == deck.id && !c.reversed).toList(),
   );
   final int words = parts.fold<int>(0, (int sum, List<EaCard> p) => sum + p.length);
   return context.tr('{done} of {parts} parts done  •  {count} words', {
@@ -594,6 +576,13 @@ class _EADeckPartsScreen extends StatefulWidget {
 
 class _EADeckPartsScreenState extends State<_EADeckPartsScreen> {
   late final Stream<List<EaCard>> _cardsStream = widget.service.watchCards();
+  late final Stream<List<EaPart>> _partsStream = widget.service.watchParts(widget.deck.id);
+
+  // Only Educational Managers and the Super Admin make
+  // parts and flashcards; everyone else views and learns.
+  final bool _manager = EaLearningService.can('edu.create') || EaLearningService.can('edu.edit');
+
+  bool _placing = false;
 
   @override
   void initState() {
@@ -605,18 +594,73 @@ class _EADeckPartsScreenState extends State<_EADeckPartsScreen> {
     });
   }
 
-  void _openPart(int index, List<EaCard> part) {
+  void _openPart(int number, List<EaCard> part) {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => _EAReviewScreen(
           service: widget.service,
           deckId: widget.deck.id,
-          title: context.tr('Part {number}', {'number': index + 1}),
+          title: context.tr('Part {number}', {'number': number}),
           onlyIds: part.map((EaCard c) => c.id).toSet(),
         ),
       ),
     );
+  }
+
+  void _addCard(EaPart part, int number) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => _EACreateCardScreen(
+          service: widget.service,
+          deckId: widget.deck.id,
+          partId: part.id,
+          partNumber: number,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addPart() async {
+    try {
+      await widget.service.createPart(widget.deck.id);
+      if (mounted) _eaMessage(context, context.tr('Part added.'));
+    } catch (error) {
+      if (mounted) _eaMessage(context, error.toString());
+    }
+  }
+
+  Future<void> _deletePart(EaPart part) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.tr('Delete this empty part?')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.tr('Delete'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.service.deleteEmptyPart(part.id);
+      if (mounted) _eaMessage(context, context.tr('Part deleted.'));
+    } catch (error) {
+      if (mounted) _eaMessage(context, error.toString());
+    }
+  }
+
+  // Cards made before parts existed are put into parts
+  // (once, by a manager opening the course).
+  void _placeOldCards(List<EaCard> withoutPart, List<EaPart> parts, Map<String, int> sizes) {
+    if (!_manager || _placing || withoutPart.isEmpty) return;
+    _placing = true;
+    widget.service
+        .placeCardsWithoutPart(widget.deck.id, withoutPart, parts, sizes)
+        .catchError((Object error) {
+      if (mounted) _eaMessage(context, error.toString());
+    }).whenComplete(() => _placing = false);
   }
 
   @override
@@ -629,117 +673,189 @@ class _EADeckPartsScreenState extends State<_EADeckPartsScreen> {
         foregroundColor: palette.text,
         title: Text(widget.deck.name),
       ),
-      body: StreamBuilder<List<EaCard>>(
-        stream: _cardsStream,
-        builder: (BuildContext context, AsyncSnapshot<List<EaCard>> snapshot) {
-          if (snapshot.hasError) {
-            return _EAError(snapshot.error.toString());
-          }
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: _EAStyle.sky));
-          }
-          final List<List<EaCard>> parts = EaSteps.of(
-            snapshot.data!
-                .where((EaCard c) => c.deckId == widget.deck.id && !c.reversed && !c.suspended)
-                .toList(),
-          );
-          if (parts.isEmpty) {
-            return Center(
-              child: Text(
-                context.tr('No flashcards available in this deck.'),
-                style: TextStyle(color: palette.text),
-              ),
-            );
-          }
-          final int open = EaSteps.unlocked(parts);
-          final int words = parts.fold<int>(0, (int sum, List<EaCard> p) => sum + p.length);
-          final int studied = parts.fold<int>(0, (int sum, List<EaCard> p) => sum + EaSteps.studied(p));
-          final int done = parts.where(EaSteps.done).length;
+      floatingActionButton: _manager
+          ? FloatingActionButton.extended(
+              backgroundColor: _EAStyle.sky,
+              foregroundColor: _EAStyle.navy,
+              onPressed: _addPart,
+              icon: const Icon(Icons.add_rounded),
+              label: Text(context.tr('Add part')),
+            )
+          : null,
+      body: StreamBuilder<List<EaPart>>(
+        stream: _partsStream,
+        builder: (BuildContext context, AsyncSnapshot<List<EaPart>> partSnapshot) {
+          return StreamBuilder<List<EaCard>>(
+            stream: _cardsStream,
+            builder: (BuildContext context, AsyncSnapshot<List<EaCard>> snapshot) {
+              if (snapshot.hasError || partSnapshot.hasError) {
+                return _EAError((snapshot.error ?? partSnapshot.error).toString());
+              }
+              if (!snapshot.hasData || !partSnapshot.hasData) {
+                return const Center(child: CircularProgressIndicator(color: _EAStyle.sky));
+              }
+              final List<EaPart> partDocs = partSnapshot.data!;
+              final List<EaCard> deckCards = snapshot.data!
+                  .where((EaCard c) => c.deckId == widget.deck.id && !c.reversed && !c.suspended)
+                  .toList();
+              final Set<String> knownParts = partDocs.map((EaPart p) => p.id).toSet();
+              final List<EaCard> withoutPart = deckCards
+                  .where((EaCard c) => c.partId.isEmpty || !knownParts.contains(c.partId))
+                  .toList();
+              final Map<String, int> sizes = <String, int>{
+                for (final EaPart p in partDocs)
+                  p.id: deckCards.where((EaCard c) => c.partId == p.id).length,
+              };
+              WidgetsBinding.instance.addPostFrameCallback((_) => _placeOldCards(withoutPart, partDocs, sizes));
 
-          return ListView(
-            padding: EdgeInsets.fromLTRB(16, 6, 16, MediaQuery.viewPaddingOf(context).bottom + 24),
-            children: <Widget>[
-              // Progress through the deck.
-              Container(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: <Color>[Color(0xFF1E7B5A), Color(0xFF1B5E8C)],
+              // Each part with its cards; old cards (until placed)
+              // follow in parts of 20.
+              final List<({EaPart? part, List<EaCard> cards})> groups = <({EaPart? part, List<EaCard> cards})>[
+                for (final EaPart p in partDocs)
+                  (part: p, cards: EaSteps.of(deckCards.where((EaCard c) => c.partId == p.id).toList()).expand((List<EaCard> g) => g).toList()),
+                for (final List<EaCard> old in EaSteps.of(withoutPart)) (part: null, cards: old),
+              ];
+              // Students only see parts that have flashcards.
+              final List<({EaPart? part, List<EaCard> cards})> shown =
+                  _manager ? groups : groups.where((g) => g.cards.isNotEmpty).toList();
+
+              if (shown.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      context.tr(_manager ? 'No parts yet. Add the first part.' : 'No flashcards available in this deck.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: palette.text),
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: const <BoxShadow>[
-                    BoxShadow(color: Color(0x44000000), blurRadius: 18, offset: Offset(0, 8)),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            context.tr('Part {number} of {parts}', {
-                              'number': open > parts.length ? parts.length : open,
-                              'parts': parts.length,
-                            }),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5),
-                          ),
-                        ),
-                        const Spacer(),
-                        const Text('🇪🇬', style: TextStyle(fontSize: 22)),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      context.tr('{done} of {parts} parts done', {'done': done, 'parts': parts.length}),
-                      style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      context.tr('{studied} of {count} words studied', {'studied': studied, 'count': words}),
-                      style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 14),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: words == 0 ? 0 : studied / words,
-                        minHeight: 9,
-                        color: const Color(0xFF9BF0C6),
-                        backgroundColor: Colors.white24,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              for (int i = 0; i < parts.length; i++)
-                _EAPartTile(
-                  key: ValueKey<String>('ea-part-${i + 1}'),
-                  number: i + 1,
-                  words: parts[i].length,
-                  studied: EaSteps.studied(parts[i]),
-                  locked: i >= open,
-                  onTap: i >= open
+                );
+              }
+
+              final List<List<EaCard>> learnable = shown
+                  .map((g) => g.cards)
+                  .where((List<EaCard> c) => c.isNotEmpty)
+                  .toList();
+              final int open = EaSteps.unlocked(learnable);
+              final int words = learnable.fold<int>(0, (int sum, List<EaCard> p) => sum + p.length);
+              final int studied = learnable.fold<int>(0, (int sum, List<EaCard> p) => sum + EaSteps.studied(p));
+              final int done = learnable.where(EaSteps.done).length;
+
+              int learnableIndex = -1;
+              final List<Widget> tiles = <Widget>[];
+              for (int i = 0; i < shown.length; i++) {
+                final ({EaPart? part, List<EaCard> cards}) g = shown[i];
+                final int number = i + 1;
+                if (g.cards.isNotEmpty) learnableIndex++;
+                final bool locked = !_manager && learnableIndex >= open;
+                final EaPart? part = g.part;
+                tiles.add(_EAPartTile(
+                  key: ValueKey<String>('ea-part-$number'),
+                  number: number,
+                  words: g.cards.length,
+                  studied: EaSteps.studied(g.cards),
+                  locked: locked,
+                  onAdd: _manager && part != null ? () => _addCard(part, number) : null,
+                  onDelete: _manager && part != null && g.cards.isEmpty ? () => _deletePart(part) : null,
+                  onTap: g.cards.isEmpty
+                      ? () => _eaMessage(context, context.tr('This part has no flashcards yet.'))
+                      : locked
                       ? () => _eaMessage(
                             context,
-                            context.tr('Finish Part {number} to open this part.', {'number': i}),
+                            context.tr('Finish Part {number} to open this part.', {'number': number - 1}),
                           )
-                      : () => _openPart(i, parts[i]),
-                ),
-            ],
+                      : () => _openPart(number, g.cards),
+                ));
+              }
+
+              return ListView(
+                padding: EdgeInsets.fromLTRB(16, 6, 16, MediaQuery.viewPaddingOf(context).bottom + 96),
+                children: <Widget>[
+                  // Progress through the course.
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: <Color>[Color(0xFF1E7B5A), Color(0xFF1B5E8C)],
+                      ),
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: const <BoxShadow>[
+                        BoxShadow(color: Color(0x44000000), blurRadius: 18, offset: Offset(0, 8)),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                context.tr('Part {number} of {parts}', {
+                                  'number': learnable.isEmpty ? 0 : (open > learnable.length ? learnable.length : open),
+                                  'parts': learnable.length,
+                                }),
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5),
+                              ),
+                            ),
+                            const Spacer(),
+                            const Text('🇪🇬', style: TextStyle(fontSize: 22)),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          context.tr('{done} of {parts} parts done', {'done': done, 'parts': learnable.length}),
+                          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          context.tr('{studied} of {count} words studied', {'studied': studied, 'count': words}),
+                          style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 14),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            value: words == 0 ? 0 : studied / words,
+                            minHeight: 9,
+                            color: const Color(0xFF9BF0C6),
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  ...tiles,
+                ],
+              );
+            },
           );
         },
       ),
     );
   }
+}
+
+/// A course's cards in parts: each real part, then cards
+/// made before parts existed in parts of 20.
+List<List<EaCard>> _eaGroups(List<EaCard> deckCards) {
+  final Map<String, List<EaCard>> byPart = <String, List<EaCard>>{};
+  final List<EaCard> withoutPart = <EaCard>[];
+  for (final EaCard card in deckCards) {
+    if (card.partId.isEmpty) {
+      withoutPart.add(card);
+    } else {
+      byPart.putIfAbsent(card.partId, () => <EaCard>[]).add(card);
+    }
+  }
+  return <List<EaCard>>[...byPart.values, ...EaSteps.of(withoutPart)];
 }
 
 class _EAPartTile extends StatelessWidget {
@@ -750,6 +866,8 @@ class _EAPartTile extends StatelessWidget {
     required this.studied,
     required this.locked,
     required this.onTap,
+    this.onAdd,
+    this.onDelete,
   });
 
   final int number;
@@ -757,6 +875,12 @@ class _EAPartTile extends StatelessWidget {
   final int studied;
   final bool locked;
   final VoidCallback onTap;
+
+  /// Managers only: add a flashcard to this part.
+  final VoidCallback? onAdd;
+
+  /// Managers only, for an empty part.
+  final VoidCallback? onDelete;
 
   static String _arabicDigits(int n) => n
       .toString()
@@ -839,7 +963,9 @@ class _EAPartTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        locked
+                        onAdd != null
+                            ? context.tr('{count} of 20 flashcards', {'count': words})
+                            : locked
                             ? context.tr('{count} words', {'count': words})
                             : context.tr('{studied} of {count} words studied', {'studied': studied, 'count': words}),
                         style: TextStyle(color: palette.muted, fontSize: 13),
@@ -859,6 +985,18 @@ class _EAPartTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onDelete != null)
+                  IconButton(
+                    tooltip: context.tr('Delete'),
+                    onPressed: onDelete,
+                    icon: Icon(Icons.delete_outline_rounded, color: palette.muted),
+                  ),
+                if (onAdd != null)
+                  IconButton(
+                    tooltip: context.tr('Add flashcard'),
+                    onPressed: words >= EaSteps.size ? null : onAdd,
+                    icon: const Icon(Icons.add_circle_outline_rounded, color: _EAStyle.sky),
+                  ),
                 const SizedBox(width: 10),
                 Container(
                   width: 44,
@@ -921,6 +1059,18 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
   int _completed = 0;
   int _roundCardCount = 0;
   bool _submitting = false;
+
+  // Ready for today shows due words in a random order
+  // (like Anki), new for every visit.
+  final int _shuffleSeed = math.Random().nextInt(1 << 30);
+
+  int _shuffleKey(String id) {
+    int value = _shuffleSeed;
+    for (final int unit in id.codeUnits) {
+      value = (value * 31 + unit) & 0x3FFFFFFF;
+    }
+    return value;
+  }
 
   @override
   void initState() {
@@ -1120,7 +1270,7 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
                       !card.reversed &&
                       !card.suspended &&
                       (widget.deckId == null || card.deckId == widget.deckId) &&
-                      (!widget.studiedOnly || !card.isNew) &&
+                      (!widget.studiedOnly || (!card.isNew && card.isDue)) &&
                       (widget.onlyIds == null || widget.onlyIds!.contains(card.id)),
                 )
                 .toList();
@@ -1129,7 +1279,11 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
 
             if (availableCards.isEmpty) {
               return Center(
-                child: Text(context.tr('No flashcards available in this deck.'),
+                child: Text(
+                  context.tr(widget.studiedOnly
+                      ? 'Nothing to review right now. Great work!'
+                      : 'No flashcards available in this deck.'),
+                  textAlign: TextAlign.center,
                   style: TextStyle(color: palette.text),
                 ),
               );
@@ -1185,18 +1339,23 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
               );
             }
 
-            // Due cards first, followed by practice cards.
-            unstudied.sort((a, b) {
-              if (a.isDue != b.isDue) {
-                return a.isDue ? -1 : 1;
-              }
+            // Ready for today: random order. A part: due cards
+            // first, followed by practice cards.
+            if (widget.studiedOnly) {
+              unstudied.sort((a, b) => _shuffleKey(a.id).compareTo(_shuffleKey(b.id)));
+            } else {
+              unstudied.sort((a, b) {
+                if (a.isDue != b.isDue) {
+                  return a.isDue ? -1 : 1;
+                }
 
-              if (a.isNew != b.isNew) {
-                return a.isNew ? 1 : -1;
-              }
+                if (a.isNew != b.isNew) {
+                  return a.isNew ? 1 : -1;
+                }
 
-              return a.dueAt.compareTo(b.dueAt);
-            });
+                return a.dueAt.compareTo(b.dueAt);
+              });
+            }
 
             final card = unstudied.first;
             final revealed = _revealedCardId == card.id;
@@ -1487,9 +1646,19 @@ String _eaInterval(DateTime due) {
 //===================================================
 
 class _EACreateCardScreen extends StatefulWidget {
-  const _EACreateCardScreen({required this.service});
+  const _EACreateCardScreen({
+    required this.service,
+    required this.deckId,
+    required this.partId,
+    required this.partNumber,
+  });
 
   final EaLearningService service;
+
+  /// The course and part the new flashcard goes into.
+  final String deckId;
+  final String partId;
+  final int partNumber;
 
   @override
   State<_EACreateCardScreen> createState() => _EACreateCardScreenState();
@@ -1528,6 +1697,7 @@ class _EACreateCardScreenState extends State<_EACreateCardScreen> {
     super.initState();
 
     _decksStream = widget.service.watchDecks();
+    _deckId = widget.deckId;
 
     _stateSubscription = _player.onPlayerStateChanged.listen((state) {
       if (mounted) {
@@ -1721,6 +1891,7 @@ class _EACreateCardScreenState extends State<_EACreateCardScreen> {
 
       await widget.service.addNote(
         deckId: _deckId!,
+        partId: widget.partId,
         front: _english.text.trim(),
         arabic: '',
         transliteration: _latin.text.trim(),
@@ -1778,7 +1949,7 @@ class _EACreateCardScreenState extends State<_EACreateCardScreen> {
       appBar: AppBar(
         backgroundColor: palette.canvas,
         foregroundColor: palette.text,
-        title: Text(context.tr('Create Flashcard')),
+        title: Text(context.tr('Add flashcard to Part {number}', {'number': widget.partNumber})),
         actions: [
           IconButton(
             tooltip: context.tr('Save flashcard'),
@@ -1805,9 +1976,10 @@ class _EACreateCardScreenState extends State<_EACreateCardScreen> {
 
             final decks = snapshot.data!;
 
-            if (decks.isNotEmpty && !decks.any((deck) => deck.id == _deckId)) {
-              _deckId = decks.first.id;
-            }
+            final String courseName = decks
+                .where((deck) => deck.id == widget.deckId)
+                .map((deck) => deck.name)
+                .firstWhere((_) => true, orElse: () => '');
 
             // Save belongs to the scrollable form,
             // not to a bottom navigation bar.
@@ -1824,47 +1996,17 @@ class _EACreateCardScreenState extends State<_EACreateCardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(context.tr('DECK'),
+                      Text(context.tr('COURSE'),
                         style: TextStyle(
                           color: _EAStyle.sky,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        key: ValueKey(_deckId),
-                        initialValue: decks.any((deck) => deck.id == _deckId)
-                            ? _deckId
-                            : null,
-                        isExpanded: true,
-                        dropdownColor: palette.field,
-                        style: TextStyle(color: palette.text),
-                        decoration: _eaInput(
-                          context,
-                          context.tr('Choose deck'),
-                          Icons.layers_outlined,
-                        ),
-                        items: decks.map((deck) {
-                          return DropdownMenuItem<String>(
-                            value: deck.id,
-                            child: Text(deck.name),
-                          );
-                        }).toList(),
-                        onChanged: _saving
-                            ? null
-                            : (value) {
-                                setState(() {
-                                  _deckId = value;
-                                });
-                              },
+                      Text(
+                        '$courseName  ·  ${context.tr('Part {number}', {'number': widget.partNumber})}',
+                        style: TextStyle(color: palette.text, fontWeight: FontWeight.w700, fontSize: 16),
                       ),
-                      if (decks.isEmpty)
-                        Padding(
-                          padding: EdgeInsets.only(top: 10),
-                          child: Text(context.tr('Create a deck from the dashboard first.'),
-                            style: TextStyle(color: _EAStyle.amber),
-                          ),
-                        ),
                     ],
                   ),
                 ),

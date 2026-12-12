@@ -206,12 +206,20 @@ test("a complex question gets more of the lecture and more room", async () => {
   assert.equal(out.verification, "supported");
 });
 
-test("a question outside the lecture is labelled as general knowledge", async () => {
-  script.tutor.push("Lionel Messi won the football world cup with Argentina in Qatar.");
+test("a question the lecture does not cover gets a short reply, no AI", async () => {
+  const before = groqCalls();
   const out = await N.nubiAsk.run(as("u1", {question: "Who won the football world cup in Qatar?", sourceId: pdfId, section: 0}));
-  assert.equal(out.verification, "general");
-  assert.match(out.answer, /^Not in your lecture:/);
-  assert.match(calls[calls.length - 1].prompt, /does not cover this/);
+  assert.equal(groqCalls(), before, "no AI request");
+  assert.equal(out.verification, "");
+  assert.match(out.answer, /does not cover this question/);
+});
+
+test("prompts ask for lecture-only, plain answers with no suggestions", async () => {
+  await N.nubiAsk.run(as("u1", {question: "What does glucagon do to blood glucose?", sourceId: pdfId, section: 0}));
+  const system = calls[calls.length - 1].body.messages[0].content;
+  assert.match(system, /Answer only from the LECTURE/);
+  assert.match(system, /no suggestions/);
+  assert.match(system, /Plain text only/);
 });
 
 test("an invented answer is caught and tried once more with the fallback model", async () => {
@@ -246,14 +254,13 @@ test("a follow-up chip sends the recent chat and is not cached", async () => {
   assert.match(call.prompt, /more simply/);
 });
 
-test("marking a section as done saves progress and XP once, with no AI", async () => {
+test("marking a section as done saves progress once, with no AI", async () => {
   const before = groqCalls();
   const first = await N.nubiCompleteSection.run(as("u1", {sourceId: pdfId, section: 0}));
   assert.equal(first.firstTime, true);
-  assert.equal(first.earned, 20);
   const again = await N.nubiCompleteSection.run(as("u1", {sourceId: pdfId, section: 0}));
   assert.equal(again.firstTime, false);
-  assert.equal(again.earned, 0);
+  assert.equal(db.under("users/u1/xpSummary/").length, 0, "no XP any more");
   const source = (await db.doc(`users/u1/learningSources/${pdfId}`).get()).data();
   assert.deepEqual(source.completedSections, [0]);
   assert.equal(source.currentSection, 1);
@@ -266,7 +273,7 @@ test("marking a section as done saves progress and XP once, with no AI", async (
 
 test("MCQ and flashcard functions are gone", () => {
   for (const name of ["nubiCreateQuiz", "nubiQuizAnswer", "nubiCreateFlashcards", "nubiReviewCard",
-    "nubiCheckpoint", "nubiCheckpointAnswer", "nubiDeleteSet"]) {
+    "nubiCheckpoint", "nubiCheckpointAnswer", "nubiDeleteSet", "nubiSetRankingOptIn"]) {
     assert.equal(N[name], undefined, name);
   }
 });
@@ -299,6 +306,10 @@ test("a photo is only saved; NUBi looks at it once when asked", async () => {
   assert.equal(source.fewText, true);
   assert.equal(db.under(`nubiDocText/${id}/chunks/`).length, 0);
   assert.equal(calls.filter((c) => c.kind === "other").length, 0);
+  // Asking before NUBi has seen the photo: told to describe it first, no AI.
+  const early = await N.nubiAsk.run(as("u1", {question: "What is the colloid?", sourceId: id}));
+  assert.match(early.answer, /Describe picture first/);
+  assert.equal(groqCalls(), groqBefore);
 
   const first = await N.nubiDescribeImage.run(as("u1", {sourceId: id}));
   const call = calls[calls.length - 1];

@@ -59,6 +59,10 @@ class EaLearningService {
       _library.collection('notes');
 
   CollectionReference<Map<String, dynamic>>
+  get _parts =>
+      _library.collection('parts');
+
+  CollectionReference<Map<String, dynamic>>
   get _cards =>
       _library.collection('cards');
 
@@ -381,12 +385,92 @@ class EaLearningService {
   }
 
   //===================================================
+  // PARTS OF A COURSE
+  //===================================================
+
+  Stream<List<EaPart>> watchParts(String deckId) {
+    return _parts
+        .where('deckId', isEqualTo: deckId)
+        .snapshots()
+        .map((snapshot) => snapshot.docs.map(EaPart.fromSnapshot).toList()
+          ..sort((EaPart a, EaPart b) => a.order.compareTo(b.order)));
+  }
+
+  /// Adds the next part ("Part 3" after "Part 2").
+  Future<EaPart> createPart(String deckId) async {
+    final existing = await _parts.where('deckId', isEqualTo: deckId).get();
+    int last = 0;
+    for (final doc in existing.docs) {
+      final int order = (doc.data()['order'] as num?)?.toInt() ?? 0;
+      if (order > last) last = order;
+    }
+    final ref = _parts.doc();
+    final int order = last + 1;
+    await ref.set(<String, dynamic>{
+      'deckId': deckId,
+      'name': 'Part $order',
+      'order': order,
+      'createdBy': uid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return EaPart(id: ref.id, deckId: deckId, name: 'Part $order', order: order);
+  }
+
+  /// Only an empty part can be deleted.
+  Future<void> deleteEmptyPart(String partId) async {
+    final cards = await _cards.where('partId', isEqualTo: partId).limit(1).get();
+    if (cards.docs.isNotEmpty) {
+      throw StateError('Delete the flashcards in this part first.');
+    }
+    await _parts.doc(partId).delete();
+  }
+
+  /// Cards made before parts existed go into parts of up
+  /// to [EaSteps.size], in the order they were made (the
+  /// last part first, if it still has room). Managers only.
+  Future<void> placeCardsWithoutPart(
+      String deckId,
+      List<EaCard> withoutPart,
+      List<EaPart> parts,
+      Map<String, int> partSizes,
+      ) async {
+    final List<List<EaCard>> groups = EaSteps.of(withoutPart);
+    final List<EaCard> queue = groups.expand((List<EaCard> g) => g).toList();
+    if (queue.isEmpty) return;
+
+    EaPart? current = parts.isEmpty ? null : parts.last;
+    int room = current == null ? 0 : EaSteps.size - (partSizes[current.id] ?? 0);
+    WriteBatch batch = _db.batch();
+    int writes = 0;
+
+    for (final EaCard card in queue) {
+      if (current == null || room <= 0) {
+        current = await createPart(deckId);
+        room = EaSteps.size;
+      }
+      batch.update(_cards.doc(card.id), <String, dynamic>{'partId': current.id});
+      if (card.noteId.isNotEmpty) {
+        batch.update(_notes.doc(card.noteId), <String, dynamic>{'partId': current.id});
+      }
+      room--;
+      writes += 2;
+      if (writes >= 400) {
+        await batch.commit();
+        batch = _db.batch();
+        writes = 0;
+      }
+    }
+    if (writes > 0) await batch.commit();
+  }
+
+  //===================================================
   // CREATE SHARED FLASHCARDS
   // ENGLISH FRONT / LATIN PRONUNCIATION BACK
   //===================================================
 
   Future<void> addNote({
     required String deckId,
+    String partId = '',
     required String front,
     String arabic = '',
     String transliteration = '',
@@ -420,12 +504,22 @@ class EaLearningService {
       );
     }
 
+    // A part holds up to 20 flashcards.
+    if (partId.isNotEmpty) {
+      final inPart = await _cards.where('partId', isEqualTo: partId).get();
+      final int count = inPart.docs.where((doc) => doc.data()['reversed'] != true).length;
+      if (count >= EaSteps.size) {
+        throw StateError('A part holds up to 20 flashcards. Add a new part for more.');
+      }
+    }
+
     final note = _notes.doc();
     final batch = _db.batch();
 
     final fields = <String, dynamic>{
       'noteId': note.id,
       'deckId': deckId,
+      if (partId.isNotEmpty) 'partId': partId,
       'front': english,
       'arabic': arabic.trim(),
       'transliteration': latin,

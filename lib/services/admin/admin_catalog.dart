@@ -125,7 +125,7 @@ abstract final class AdminPermissions {
       AdminPermission('explore.edit', 'Rename Explore NUB places'),
       AdminPermission('explore.delete', 'Remove Explore NUB photos'),
     ]),
-    AdminPermissionGroup('ai', 'NUBI AI', Icons.auto_awesome_rounded, <AdminPermission>[
+    AdminPermissionGroup('ai', 'NUBi', Icons.auto_awesome_rounded, <AdminPermission>[
       AdminPermission('ai.analytics', 'View aggregated AI analytics'),
       AdminPermission('ai.individual', 'View individual student AI usage'),
       AdminPermission('ai.export', 'Export usage reports'),
@@ -219,7 +219,7 @@ abstract final class AdminSections {
     AdminSectionInfo(AdminSection.stories, 'Stories', Icons.auto_stories_rounded, <String>{'content.view', 'moderation.view'}),
     AdminSectionInfo(AdminSection.nubuzz, 'NUBuzz', Icons.play_circle_rounded, <String>{'moderation.view', 'content.view'}),
     AdminSectionInfo(AdminSection.marketplace, 'Marketplace', Icons.storefront_rounded, <String>{'market.view'}),
-    AdminSectionInfo(AdminSection.ai, 'NUBI AI', Icons.auto_awesome_rounded, <String>{'ai.analytics'}),
+    AdminSectionInfo(AdminSection.ai, 'NUBi', Icons.auto_awesome_rounded, <String>{'ai.analytics'}),
     AdminSectionInfo(AdminSection.arabic, 'Egyptian Arabic Decks', Icons.translate_rounded, <String>{'edu.view'}),
     AdminSectionInfo(AdminSection.spaces, 'Live Spaces', Icons.graphic_eq_rounded, <String>{'moderation.view'}),
     AdminSectionInfo(AdminSection.messaging, 'Messaging', Icons.forum_rounded, <String>{'dashboard.analytics_detailed'}),
@@ -424,7 +424,7 @@ abstract final class AdminRoles {
     AdminRoleTemplate(
       id: 'ai_analytics_manager',
       title: 'AI Analytics Manager',
-      purpose: 'Monitor NUBI AI usage, educational engagement, and AI resource consumption.',
+      purpose: 'Monitor NUBi usage, educational engagement, and AI resource consumption.',
       responsibilities: <String>[
         'Monitor AI usage.',
         'Analyse study-session activity.',

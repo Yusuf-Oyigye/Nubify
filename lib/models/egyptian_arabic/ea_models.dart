@@ -39,6 +39,37 @@ class EaDeck {
 }
 
 //===================================================
+// A PART OF A COURSE (deck): made by managers, holds 1 to
+// 20 flashcards, learned in order.
+//===================================================
+
+class EaPart {
+  const EaPart({
+    required this.id,
+    required this.deckId,
+    required this.name,
+    required this.order,
+  });
+
+  final String id;
+  final String deckId;
+  final String name;
+  final int order;
+
+  factory EaPart.fromSnapshot(
+      DocumentSnapshot<Map<String, dynamic>> doc,
+      ) {
+    final data = doc.data() ?? <String, dynamic>{};
+    return EaPart(
+      id: doc.id,
+      deckId: (data['deckId'] ?? '').toString(),
+      name: (data['name'] ?? '').toString(),
+      order: (data['order'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+//===================================================
 // SHARED CARD + PERSONAL STUDY STATE
 //===================================================
 
@@ -47,6 +78,7 @@ class EaCard {
     required this.id,
     required this.noteId,
     required this.deckId,
+    this.partId = '',
     required this.front,
     required this.arabic,
     required this.transliteration,
@@ -67,6 +99,10 @@ class EaCard {
   final String id;
   final String noteId;
   final String deckId;
+
+  /// The part of the course it belongs to ('' for cards
+  /// made before parts existed).
+  final String partId;
 
   final String front;
   final String arabic;
@@ -92,6 +128,24 @@ class EaCard {
 
   bool get isNew => reviewCount == 0;
 
+  /// Studied, but not yet remembered for three weeks or
+  /// more (counted as "Learning" on the home screen).
+  bool get isLearning {
+    if (isNew) return false;
+    final Object? state = schedule['state'];
+    final Object? due = schedule['due'];
+    final Object? last = schedule['lastReview'];
+    if (state is int && state != 2) return true;
+    if (due is String && last is String) {
+      final DateTime? d = DateTime.tryParse(due);
+      final DateTime? l = DateTime.tryParse(last);
+      if (d != null && l != null) {
+        return d.difference(l) < const Duration(days: 21);
+      }
+    }
+    return dueAt.difference(DateTime.now()) < const Duration(days: 21);
+  }
+
   bool get isDue =>
       !suspended &&
           (isNew || !dueAt.isAfter(DateTime.now()));
@@ -115,6 +169,7 @@ class EaCard {
       id: id,
       noteId: (data['noteId'] ?? '').toString(),
       deckId: (data['deckId'] ?? '').toString(),
+      partId: (data['partId'] ?? '').toString(),
       front: (data['front'] ?? '').toString(),
       arabic: (data['arabic'] ?? '').toString(),
       transliteration:
@@ -156,11 +211,12 @@ class EaCard {
 }
 
 //===================================================
-// A DECK, PART BY PART
+// A COURSE, PART BY PART
 //
-// A deck is learned in parts of 20 cards, in the order
-// they were made. Part 1 is open; each next part opens
-// once every card of the part before has been studied.
+// Each part holds up to 20 cards. Part 1 is open; each
+// next part opens once every card of the part before has
+// been studied. Cards made before parts existed are put
+// into parts of 20 in the order they were made.
 //===================================================
 
 class EaSteps {

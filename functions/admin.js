@@ -1865,7 +1865,7 @@ async function officialPostRemove(db, actor, data) {
 }
 
 // ---------------------------------------------------
-// NUBI AI SETTINGS (platformConfig/nubiAi). No keys here:
+// NUBi SETTINGS (platformConfig/nubiAi). No keys here:
 // the API key stays a server secret.
 // ---------------------------------------------------
 
@@ -1933,7 +1933,7 @@ async function saveAiConfig(db, actor, data) {
     action: "config.ai.update",
     targetType: "config",
     targetId: "nubiAi",
-    targetName: "NUBI AI settings",
+    targetName: "NUBi settings",
     before: old.exists ? Object.fromEntries(Object.keys(config).map((k) => [k, old.data()[k] === undefined ? null : old.data()[k]])) : null,
     after: config,
   }));

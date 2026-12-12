@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/feed/post.dart';
+import '../../screens/onboarding/nubify_onboarding.dart' show nubifyDeveloperUid;
 import '../../services/feed/feed_service.dart';
 import '../../services/feed/global_pin_service.dart';
 import 'post_card.dart';
@@ -97,6 +98,11 @@ class FeedPostListState
   // the repost appears in Home.
   //===================================================
 
+  String _ownerUid(QueryDocumentSnapshot document) {
+    final Object? data = document.data();
+    return data is Map ? (data['uid'] ?? '').toString() : '';
+  }
+
   List<QueryDocumentSnapshot>
   _arrangePosts(
       List<QueryDocumentSnapshot>
@@ -162,13 +168,28 @@ class FeedPostListState
 
     //===================================================
     // OLD:
-    // RANDOM UNTIL NEXT DELIBERATE RESHUFFLE
+    // RANDOM UNTIL NEXT DELIBERATE RESHUFFLE.
+    //
+    // The Super Admin's posts are favoured in the shuffle:
+    // about three times as likely to come early, but not
+    // always on top (a weighted random order).
     //===================================================
 
-    olderPosts.shuffle(
-      Random(
-        _shuffleSeed,
-      ),
+    final Random random = Random(
+      _shuffleSeed,
+    );
+
+    final Map<String, double> order = <String, double>{
+      for (final QueryDocumentSnapshot document in olderPosts)
+        document.id: pow(
+          random.nextDouble(),
+          1 / (_ownerUid(document) == nubifyDeveloperUid ? 3.0 : 1.0),
+        ).toDouble(),
+    };
+
+    olderPosts.sort(
+      (QueryDocumentSnapshot a, QueryDocumentSnapshot b) =>
+          order[b.id]!.compareTo(order[a.id]!),
     );
 
     return <QueryDocumentSnapshot>[

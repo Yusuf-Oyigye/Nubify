@@ -22,224 +22,1273 @@
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"sellerId","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sellerId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"price","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "price",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"price","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "price",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"price","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "price",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"price","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "price",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"price","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "price",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"price","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "price",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"price","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "price",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"price","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "price",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"price","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "price",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"price","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "price",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"price","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "price",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"price","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "price",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"price","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "price",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"price","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "price",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"price","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "price",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"},{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"condition","order":"ASCENDING"},{"fieldPath":"searchPrefixes","arrayConfig":"CONTAINS"},{"fieldPath":"price","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "condition",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "searchPrefixes",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "price",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceSellerStats",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"active","order":"ASCENDING"},{"fieldPath":"availableListingCount","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "availableListingCount",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceSellerStats",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"active","order":"ASCENDING"},{"fieldPath":"sellerName","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sellerName",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"sellerId","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "sellerId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"sellerId","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"updatedAt","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "sellerId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAt",
+          "order": "DESCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "marketplaceProducts",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publicVisible","order":"ASCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publicVisible",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
       "collectionGroup": "players",
       "queryScope": "COLLECTION",
-      "fields": [{"fieldPath":"faculty","order":"ASCENDING"},{"fieldPath":"xp","order":"DESCENDING"}]
+      "fields": [
+        {
+          "fieldPath": "faculty",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "xp",
+          "order": "DESCENDING"
+        }
+      ]
     },
-    {"collectionGroup":"gameTables","queryScope":"COLLECTION","fields":[{"fieldPath":"memberIds","arrayConfig":"CONTAINS"},{"fieldPath":"updatedAt","order":"DESCENDING"}]},
-    {"collectionGroup":"gameTables","queryScope":"COLLECTION","fields":[{"fieldPath":"visibility","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"updatedAt","order":"DESCENDING"}]},
-    {"collectionGroup":"gameStats","queryScope":"COLLECTION","fields":[{"fieldPath":"game","order":"ASCENDING"},{"fieldPath":"wins","order":"DESCENDING"},{"fieldPath":"points","order":"DESCENDING"}]},
-    {"collectionGroup":"gameStats","queryScope":"COLLECTION","fields":[{"fieldPath":"game","order":"ASCENDING"},{"fieldPath":"weekKey","order":"ASCENDING"},{"fieldPath":"weekWins","order":"DESCENDING"},{"fieldPath":"weekPoints","order":"DESCENDING"}]},
-    {"collectionGroup":"adminAudit","queryScope":"COLLECTION","fields":[{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
-    {"collectionGroup":"adminAudit","queryScope":"COLLECTION","fields":[{"fieldPath":"targetId","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
-    {"collectionGroup":"adminAudit","queryScope":"COLLECTION","fields":[{"fieldPath":"actorUid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
-    {"collectionGroup":"adminAudit","queryScope":"COLLECTION","fields":[{"fieldPath":"targetId","order":"ASCENDING"},{"fieldPath":"actorUid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
-    {"collectionGroup":"reports","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
-    {"collectionGroup":"honoraryRecipients","queryScope":"COLLECTION","fields":[{"fieldPath":"published","order":"ASCENDING"},{"fieldPath":"order","order":"ASCENDING"}]},
-    {"collectionGroup":"verificationRequests","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
-    {"collectionGroup":"announcements","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"publishAt","order":"ASCENDING"}]},
-    {"collectionGroup":"announcements","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"expiresAt","order":"ASCENDING"}]},
-    {"collectionGroup":"marketplaceProducts","queryScope":"COLLECTION","fields":[{"fieldPath":"adminRemoved","order":"ASCENDING"},{"fieldPath":"adminRemovedAt","order":"DESCENDING"}]},
-    {"collectionGroup":"profileVisits","queryScope":"COLLECTION","fields":[{"fieldPath":"profileUid","order":"ASCENDING"},{"fieldPath":"day","order":"ASCENDING"}]},
-    {"collectionGroup":"trend_post_topics","queryScope":"COLLECTION","fields":[{"fieldPath":"topicKeys","arrayConfig":"CONTAINS"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
-    {"collectionGroup":"posts","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
-    {"collectionGroup":"stories","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
-    {"collectionGroup":"comments","queryScope":"COLLECTION_GROUP","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
-    {"collectionGroup":"replies","queryScope":"COLLECTION_GROUP","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
-    {"collectionGroup":"likes","queryScope":"COLLECTION_GROUP","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
-    {"collectionGroup":"gameTables","queryScope":"COLLECTION","fields":[{"fieldPath":"memberIds","arrayConfig":"CONTAINS"},{"fieldPath":"finishedAt","order":"ASCENDING"}]},
-    {"collectionGroup":"nubiUsage","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
-    {"collectionGroup":"marketplaceProducts","queryScope":"COLLECTION","fields":[{"fieldPath":"sellerId","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
-    {"collectionGroup":"userActivity","queryScope":"COLLECTION","fields":[{"fieldPath":"uid","order":"ASCENDING"},{"fieldPath":"day","order":"ASCENDING"}]},
-    {"collectionGroup":"profileVisits","queryScope":"COLLECTION","fields":[{"fieldPath":"profileUid","order":"ASCENDING"},{"fieldPath":"at","order":"DESCENDING"}]}
+    {
+      "collectionGroup": "gameTables",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "memberIds",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "updatedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "gameTables",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "visibility",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "gameStats",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "game",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "wins",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "points",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "gameStats",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "game",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "weekKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "weekWins",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "weekPoints",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "adminAudit",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "adminAudit",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "targetId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "adminAudit",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "actorUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "adminAudit",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "targetId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "actorUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "reports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "honoraryRecipients",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "published",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "order",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "verificationRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "announcements",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publishAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "announcements",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "expiresAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "marketplaceProducts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "adminRemoved",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "adminRemovedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "profileVisits",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "profileUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "day",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "trend_post_topics",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "topicKeys",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "posts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "stories",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "comments",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "replies",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "likes",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "gameTables",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "memberIds",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "finishedAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "nubiUsage",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "marketplaceProducts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "sellerId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "userActivity",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "day",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "profileVisits",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "profileUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "at",
+          "order": "DESCENDING"
+        }
+      ]
+    }
   ],
   "fieldOverrides": [
     {
@@ -296,8 +1345,125 @@
         }
       ]
     },
-    {"collectionGroup":"messages","fieldPath":"createdAt","indexes":[{"order":"ASCENDING","queryScope":"COLLECTION"},{"order":"DESCENDING","queryScope":"COLLECTION"},{"order":"ASCENDING","queryScope":"COLLECTION_GROUP"}]},
-    {"collectionGroup":"comments","fieldPath":"createdAt","indexes":[{"order":"ASCENDING","queryScope":"COLLECTION"},{"order":"DESCENDING","queryScope":"COLLECTION"},{"order":"DESCENDING","queryScope":"COLLECTION_GROUP"}]},
-    {"collectionGroup":"replies","fieldPath":"createdAt","indexes":[{"order":"ASCENDING","queryScope":"COLLECTION"},{"order":"DESCENDING","queryScope":"COLLECTION"},{"order":"DESCENDING","queryScope":"COLLECTION_GROUP"}]}
+    {
+      "collectionGroup": "messages",
+      "fieldPath": "createdAt",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "comments",
+      "fieldPath": "createdAt",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "replies",
+      "fieldPath": "createdAt",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "savedPosts",
+      "fieldPath": "postId",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "arrayConfig": "CONTAINS",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "hiddenPosts",
+      "fieldPath": "postId",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "arrayConfig": "CONTAINS",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "commentActivity",
+      "fieldPath": "postId",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "arrayConfig": "CONTAINS",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    }
   ]
 }

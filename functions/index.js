@@ -1579,6 +1579,12 @@ if (process.env.NUBIFY_WITHOUT_NUBI !== "1") {
   Object.assign(exports, require("./nubi_learning"));
 }
 
+//SUPER ADMIN STORY: notify everyone (once an hour at most)
+exports.nubifySuperAdminStory = require("./stories_notify").nubifySuperAdminStory;
+
+//DELETED POSTS: their comments, likes, saves and more go too
+exports.nubifyPostCleanup = require("./posts_cleanup").nubifyPostCleanup;
+
 //USERNAMES (profile sync, release, daily backfill)
 Object.assign(exports, require("./usernames"));
 

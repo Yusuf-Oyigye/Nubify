@@ -358,6 +358,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     //===================================================
 
     if (type == 'storyTag' ||
+        type == 'storyAdded' ||
         type == 'storyLike' ||
         type == 'storyReply' ||
         type == 'storyReshare') {
@@ -1064,6 +1065,9 @@ class _NotificationTile extends StatelessWidget {
 
       case 'storyTag':
         return Icons.alternate_email_rounded;
+
+      case 'storyAdded':
+        return Icons.amp_stories_rounded;
 
       case 'storyLike':
         return Icons.favorite_rounded;

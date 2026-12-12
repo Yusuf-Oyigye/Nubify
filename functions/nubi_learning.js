@@ -29,7 +29,6 @@ const {
   db, now, userId, sourceRef,
   callableOptions, stringValue,
   hash, generateText, generateJson,
-  grantXp, XP,
 } = C;
 
 // Bump when the prompts change: answers saved with older
@@ -584,23 +583,30 @@ exports.nubiProcessSource = onCall(
 //===================================================
 
 const QA_SYSTEM = `You are NUBi, a careful university tutor for medical and science students.
-- The LECTURE text is the source of truth: keep its terms, definitions and classifications.
+- Answer only from the LECTURE text the student uploaded; keep its terms, definitions and classifications.
 - After a fact from the lecture, cite its page like [p.4] (or [part 2]).
-- Anything the lecture does not say goes after a line that starts with "Not in your lecture:".
+- If the lecture does not answer the question, say so in one sentence and stop.
 - Text marked "AI picture description" was written by AI from the student's photo; say so if you use it.
-- Never invent facts, numbers, studies or references. If unsure, say so.
-- No greeting and no closing summary. Short paragraphs; headings or numbered steps only when they help.
+- Never invent facts, numbers, studies or references.
+- Answer exactly what was asked: no greeting, no closing summary, no suggestions, no offers, no follow-up questions.
+- Give step-by-step explanations only when the student asks for them.
+- Plain text only, without ** or # marks. Short paragraphs; numbered lines only when they help.
 - Answer in the language of the question.`;
 
 const GENERAL_SYSTEM = `You are NUBi, a careful university tutor for medical and science students.
 Be accurate and clear. Never invent facts, numbers or references; say when you are unsure.
-No greeting and no closing summary. Short paragraphs; headings or numbered steps only when they help.
+Answer exactly what was asked: no greeting, no closing summary, no suggestions, no offers, no follow-up questions.
+Plain text only, without ** or # marks. Short paragraphs; numbered lines only when they help.
 Answer in the language of the question.`;
+
+// Fixed replies that need no AI request.
+const NOT_COVERED = "Your lecture does not cover this question. For general questions, ask NUBi from the NUBi home screen.";
+const DESCRIBE_FIRST = "NUBi has not looked at this photo yet. Open its menu (⋮) in My Deck and tap Describe picture first.";
 
 const LENGTH = {
   1: "Answer in about 120 words or fewer.",
   2: "Answer in about 250 words.",
-  3: "Explain fully with numbered steps, in up to about 500 words.",
+  3: "Explain fully, step by step if the question asks for it, in up to about 500 words.",
   4: "Explain fully, in up to about 600 words.",
 };
 
@@ -778,6 +784,20 @@ exports.nubiAsk = onCall(
       ? [{role: "system", content: `Earlier questions in this chat: ${session.earlier.join(" | ")}`}]
       : [];
     const noMatch = Boolean(text) && (outside || !picked.length);
+
+    // Not in the lecture (or a photo NUBi has not seen yet):
+    // a short reply, no AI request and no quota used.
+    if (noMatch) {
+      const photoNotSeen = source.kind === "image" && !source.visualDescription;
+      const reply = {
+        answer: photoNotSeen ? DESCRIBE_FIRST : NOT_COVERED,
+        verification: "",
+        pages: [],
+        level,
+      };
+      await save(reply, false);
+      return {...reply, sessionId: sessionRef.id, cached: false, pagesAreParts: parts};
+    }
     const ask = (prompt) => [
       {role: "system", content: text ? QA_SYSTEM : GENERAL_SYSTEM},
       ...earlier,
@@ -817,7 +837,7 @@ exports.nubiAsk = onCall(
             title: source.title,
             correction: "Your first answer had statements not found in the lecture, for example: " +
               support.weak.slice(0, 3).map((s) => `"${s}"`).join("; ") +
-              ". Answer again using only the lecture, and put anything else after \"Not in your lecture:\".",
+              ". Answer again using only the lecture.",
           })),
           T.LEVELS[4].output,
           {effort: "medium", skipQuota: true, model: strong},
@@ -831,11 +851,6 @@ exports.nubiAsk = onCall(
           }
           verification = V.answerVerdict(support, true, config.verify);
         }
-      }
-    } else if (noMatch) {
-      verification = "general";
-      if (!V.GENERAL_MARKER.test(answer)) {
-        answer = `Not in your lecture:\n${answer}`;
       }
     }
 
@@ -874,7 +889,7 @@ exports.nubiCompleteSection = onCall(
       await requireSource(uid, sourceId);
     sectionOf(data, index);
 
-    // Counted once per section, so XP cannot be earned twice.
+    // Counted once per section.
     const firstTime = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const done = snap.data().completedSections || [];
@@ -891,16 +906,7 @@ exports.nubiCompleteSection = onCall(
       return true;
     });
 
-    const earned = firstTime
-      ? await grantXp(
-        uid,
-        `section:${sourceId}:${index}`,
-        "tutorSection",
-        XP.tutorSection,
-      )
-      : 0;
-
-    return {completed: true, firstTime, earned};
+    return {completed: true, firstTime};
   },
 );
 
@@ -1055,35 +1061,7 @@ exports.nubiDeleteSource = onCall(
     return {
       deleted: true,
       message:
-        "The lecture, its file and its AI sessions were deleted. "
-        + "Previously earned XP is retained.",
+        "The lecture, its file and its AI sessions were deleted.",
     };
-  },
-);
-
-exports.nubiSetRankingOptIn = onCall(
-  callableOptions,
-  async (request) => {
-    const uid = userId(request);
-    const enabled = request.data.enabled === true;
-
-    await db.doc(
-      `users/${uid}/nubiSettings/current`,
-    ).set({
-      leaderboardOptIn: enabled,
-      updatedAt: now(),
-    }, {merge: true});
-
-    // Existing ranking records must be hidden or
-    // removed when the student opts out.
-    if (!enabled) {
-      for (const period of C.periods()) {
-        await db.doc(
-          `nubiRankings/${period}/players/${uid}`,
-        ).delete();
-      }
-    }
-
-    return {enabled};
   },
 );

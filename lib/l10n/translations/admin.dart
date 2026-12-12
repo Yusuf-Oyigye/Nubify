@@ -1,7 +1,7 @@
 // Admin Dashboard words, and the new student screens it
 // manages (Blue badge requests, announcements, decks),
 // keyed by the English text. See lib/l10n/nubify_text.dart.
-// Brand names (Nubify, NUB, NUBuzz, NUBI) stay English.
+// Brand names (Nubify, NUB, NUBuzz, NUBi) stay English.
 
 const Map<String, Map<String, String>>
 adminTranslations = <String, Map<String, String>>{

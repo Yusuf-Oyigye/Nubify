@@ -69,6 +69,68 @@ Widget nubiPage(
   );
 }
 
+/// Answers are shown as plain text: markdown marks such
+/// as **bold** or # headings are taken off.
+String nubiPlainText(String text) {
+  return text
+      .replaceAll('**', '')
+      .replaceAll('__', '')
+      .replaceAll(RegExp(r'^#{1,6}\s*', multiLine: true), '');
+}
+
+/// Three dots that rise in turn while NUBi writes.
+class NubiTypingDots extends StatefulWidget {
+  const NubiTypingDots({super.key});
+
+  @override
+  State<NubiTypingDots> createState() => _NubiTypingDotsState();
+}
+
+class _NubiTypingDotsState extends State<NubiTypingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _dots = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _dots.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _dots,
+      builder: (context, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < 3; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Transform.translate(
+                offset: Offset(
+                  0,
+                  -4 * (1 - ((_dots.value * 3 - i) % 3 - 0.5).abs() * 2)
+                      .clamp(0.0, 1.0),
+                ),
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: nubiBlue,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// "p. 4" for PDFs and slides, "part 2" for Word and text
 /// files (they have no fixed pages).
 String nubiPageLabel(BuildContext context, Object? page, {bool parts = false}) {
@@ -305,8 +367,7 @@ class _SourceCard extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.tr('Delete this lecture?')),
-        content: Text(context.tr('The uploaded file and its AI sessions '
-              'will be deleted. Earned XP will remain in your history.'),
+        content: Text(context.tr('The uploaded file and its AI sessions will be deleted.'),
         ),
         actions: [
           TextButton(
@@ -581,6 +642,20 @@ class _NubiTutorScreenState
   // pages, pagesAreParts, cached.
   final List<Map<String, dynamic>> _messages = [];
 
+  final ScrollController _scroll = ScrollController();
+
+  // Shows the newest message after it is added.
+  void _toBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -618,6 +693,7 @@ class _NubiTutorScreenState
             .get();
 
         if (mounted) {
+          _toBottom();
           setState(() {
             _messages.addAll(
               messages.docs.map((doc) => <String, dynamic>{
@@ -639,12 +715,10 @@ class _NubiTutorScreenState
     }
   }
 
-  /// `style` comes from the chips under an answer;
-  /// `aboutSection` from the buttons on the section card.
-  Future<void> _ask({String style = '', String? text, bool aboutSection = false}) async {
+  Future<void> _ask() async {
     if (_busy) return;
 
-    final question = (text ?? _question.text).trim();
+    final question = _question.text.trim();
 
     if (question.isEmpty) return;
 
@@ -654,8 +728,9 @@ class _NubiTutorScreenState
         'role': 'user',
         'text': question,
       });
-      if (text == null) _question.clear();
+      _question.clear();
     });
+    _toBottom();
 
     try {
       final result = await NubiService.call(
@@ -667,8 +742,6 @@ class _NubiTutorScreenState
           'section': _sectionIndex,
           if (_sessionId != null)
             'sessionId': _sessionId,
-          if (style.isNotEmpty) 'style': style,
-          if (aboutSection) 'aboutSection': true,
         },
       );
 
@@ -685,54 +758,16 @@ class _NubiTutorScreenState
           'cached': result['cached'],
         });
       });
+      _toBottom();
     } catch (error) {
       if (mounted) {
         setState(() => _messages.removeLast());
-        _question.text = text == null ? question : _question.text;
+        _question.text = question;
         nubiMessage(context, error);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  void _askPreset(String question, {String style = ''}) {
-    _ask(text: question, style: style, aboutSection: true);
-  }
-
-  Future<void> _compare() async {
-    final controller = TextEditingController();
-    final String? other = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(context.tr('Compare with what?')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: context.tr('e.g. Type 2 diabetes'),
-          ),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(context.tr('Cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: Text(context.tr('Compare')),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    final String concept = (other ?? '').trim();
-    if (concept.isEmpty || !mounted) return;
-    _ask(
-      text: context.tr('Compare it with {concept}', {'concept': concept}),
-      style: 'compare',
-    );
   }
 
   // "Mark section as done": saves progress and gives XP
@@ -779,6 +814,7 @@ class _NubiTutorScreenState
   @override
   void dispose() {
     _question.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -835,30 +871,6 @@ class _NubiTutorScreenState
     );
   }
 
-  // "Explain further", "Give an example"... under NUBi's
-  // latest answer.
-  Widget _followUps() {
-    Widget chip(String label, VoidCallback onTap) => ActionChip(
-          label: Text(context.tr(label), style: const TextStyle(fontSize: 12)),
-          visualDensity: VisualDensity.compact,
-          onPressed: _busy ? null : onTap,
-        );
-    return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 6),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 4,
-        children: [
-          chip('Explain further', () => _ask(text: context.tr('Explain further'), style: 'more')),
-          chip('Give an example', () => _ask(text: context.tr('Give an example'), style: 'example')),
-          chip('Explain step by step', () => _ask(text: context.tr('Explain step by step'), style: 'steps')),
-          chip('Simplify this', () => _ask(text: context.tr('Simplify this'), style: 'simpler')),
-          chip('Compare with another concept', _compare),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final sections = (_source?['sections'] as List?)
@@ -871,8 +883,6 @@ class _NubiTutorScreenState
         _sectionIndex < sections.length
         ? sections[_sectionIndex]
         : null;
-
-    final lastAnswer = _messages.lastIndexWhere((m) => m['role'] == 'assistant');
 
     final sectionDone = ((_source?['completedSections'] as List?) ?? const [])
         .contains(_sectionIndex);
@@ -912,38 +922,6 @@ class _NubiTutorScreenState
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 5,
-                      children: [
-                        TextButton(
-                          onPressed: () => _askPreset(
-                            context.tr('Explain this section simply.'),
-                            style: 'simpler',
-                          ),
-                          child: Text(context.tr('Simpler')),
-                        ),
-                        TextButton(
-                          onPressed: () => _askPreset(
-                            context.tr('Explain this section in detail.'),
-                            style: 'steps',
-                          ),
-                          child: Text(context.tr('In Detail')),
-                        ),
-                        TextButton(
-                          onPressed: () => _askPreset(
-                            context.tr('Give a helpful example.'),
-                            style: 'example',
-                          ),
-                          child: Text(context.tr('Example')),
-                        ),
-                        TextButton(
-                          onPressed: () => _askPreset(
-                            context.tr('Explain the clinical application.'),
-                          ),
-                          child: Text(context.tr('Clinical')),
-                        ),
-                      ],
-                    ),
                     FilledButton.tonalIcon(
                       onPressed: sectionDone || _busy ? null : _markDone,
                       icon: Icon(
@@ -984,6 +962,7 @@ class _NubiTutorScreenState
 
           Expanded(
             child: ListView(
+              controller: _scroll,
               padding: const EdgeInsets.all(12),
               children: [
                 for (int i = 0; i < _messages.length; i++) ...[
@@ -1002,7 +981,7 @@ class _NubiTutorScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SelectableText(
-                              (_messages[i]['text'] ?? '').toString(),
+                              nubiPlainText(context.tr((_messages[i]['text'] ?? '').toString())),
                             ),
                             if (_messages[i]['role'] == 'assistant')
                               _sourceLine(_messages[i]),
@@ -1011,14 +990,21 @@ class _NubiTutorScreenState
                       ),
                     ),
                   ),
-                  if (i == lastAnswer && !_busy) _followUps(),
                 ],
+                // NUBi is writing its answer.
+                if (_busy)
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Card(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        child: NubiTypingDots(),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
-
-          if (_busy)
-            const LinearProgressIndicator(),
 
           Padding(
             padding: const EdgeInsets.all(12),

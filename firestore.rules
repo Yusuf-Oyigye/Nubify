@@ -97,36 +97,6 @@ match /users/{uid}/tutorSessions/{sessionId} {
   }
 }
 
-// XP SUMMARY
-match /users/{uid}/xpSummary/{summaryId} {
-  allow read: if nubiOwner(uid);
-  allow write: if false;
-}
-
-// XP EVENTS
-match /users/{uid}/xpEvents/{eventId} {
-  allow read: if nubiOwner(uid);
-  allow write: if false;
-}
-
-// RANKING PRIVACY SETTINGS
-match /users/{uid}/nubiSettings/{settingId} {
-  allow read: if nubiOwner(uid);
-  allow write: if false;
-}
-
-// VERIFIED FACULTY MEMBERSHIP
-match /nubiMembership/{uid} {
-  allow read: if nubiOwner(uid);
-  allow write: if false;
-}
-
-// PUBLIC RANKINGS
-match /nubiRankings/{periodId}/players/{uid} {
-  allow read: if nubiSignedIn();
-  allow write: if false;
-}
-
 // BACKEND-ONLY QUOTA DOCUMENTS
 match /nubiQuotas/{quotaId} {
   allow read, write: if false;
@@ -179,6 +149,24 @@ match /egyptianArabicShared/library/decks/{deckId} {
     );
 
   allow delete: if hasAdminPermission('edu.delete');
+}
+
+//===================================================
+// PARTS OF A COURSE (1 to 20 flashcards each)
+//===================================================
+
+match /egyptianArabicShared/library/parts/{partId} {
+
+  allow read: if request.auth != null;
+
+  allow create: if (hasAdminPermission('edu.create') || hasAdminPermission('edu.edit'))
+    && request.resource.data.createdBy == request.auth.uid
+    && request.resource.data.deckId is string
+    && request.resource.data.order is int;
+
+  allow update: if hasAdminPermission('edu.edit');
+
+  allow delete: if hasAdminPermission('edu.edit') || hasAdminPermission('edu.delete');
 }
 
 //===================================================

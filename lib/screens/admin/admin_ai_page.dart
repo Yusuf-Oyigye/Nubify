@@ -9,13 +9,13 @@ import '../../widgets/admin/admin_ui.dart';
 import 'admin_moderation_pages.dart' show AdminTrendPanel, adminLastDays;
 
 //===================================================
-// NUBI AI: usage analytics and settings
+// NUBi: usage analytics and settings
 //
-// NUBI writes one nubiUsage record per AI request (feature,
+// NUBi writes one nubiUsage record per AI request (feature,
 // model, real tokens from Groq, estimated cost, faculty,
 // Cairo day) and keeps monthly totals in nubiSpend/{month}.
 // Settings live in platformConfig/nubiAi and are read by
-// NUBI on the server. API keys are never here: they stay a
+// NUBi on the server. API keys are never here: they stay a
 // server secret.
 //===================================================
 
@@ -35,9 +35,9 @@ class AdminAiPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: <Widget>[
         const AdminPanel(
-          title: 'NUBI AI',
+          title: 'NUBi',
           child: Text(
-            'Every NUBI AI request is counted from the moment NUBI AI is live on the server. Until then the numbers stay at zero.',
+            'Every NUBi request is counted with the real tokens Groq reports: questions, lecture outlines and picture descriptions. Tap a number to see its records.',
           ),
         ),
         if (access.can('ai.analytics')) ...<Widget>[
@@ -86,6 +86,7 @@ class AdminAiPage extends StatelessWidget {
             },
           ),
           _SpendPanel(access: access),
+          _RecentRequests(showNames: access.can('ai.individual')),
           if (access.can('ai.individual')) const _StudentUsage(),
         ],
         if (access.can('ai.configure')) const _AiSettings(),
@@ -94,7 +95,7 @@ class AdminAiPage extends StatelessWidget {
   }
 }
 
-/// One student's NUBI usage (ai.individual only).
+/// One student's NUBi usage (ai.individual only).
 class _StudentUsage extends StatefulWidget {
   const _StudentUsage();
 
@@ -176,8 +177,8 @@ class _StudentUsageState extends State<_StudentUsage> {
   }
 }
 
-/// This month's NUBI AI spending (nubiSpend/{month}), kept
-/// up to date by NUBI on the server after every request.
+/// This month's NUBi spending (nubiSpend/{month}), kept
+/// up to date by NUBi on the server after every request.
 class _SpendPanel extends StatelessWidget {
   const _SpendPanel({required this.access});
 
@@ -459,7 +460,7 @@ class _AiSettingsState extends State<_AiSettings> {
           'features': _on,
         },
       });
-      if (mounted) adminSnack(context, 'NUBI AI settings saved.');
+      if (mounted) adminSnack(context, 'NUBi settings saved.');
     } catch (error) {
       if (mounted) adminSnack(context, adminError(error));
     } finally {
@@ -523,8 +524,8 @@ class _AiSettingsState extends State<_AiSettings> {
   @override
   Widget build(BuildContext context) {
     return AdminPanel(
-      title: 'NUBI AI settings',
-      subtitle: 'Read by NUBI on the server within a minute. The Groq key is not here and never leaves the server.',
+      title: 'NUBi settings',
+      subtitle: 'Read by NUBi on the server within a minute. The Groq key is not here and never leaves the server.',
       child: !_loaded
           ? const AdminSkeletonList(rows: 3, avatar: false)
           : Column(
@@ -576,6 +577,105 @@ class _AiSettingsState extends State<_AiSettings> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// The latest NUBi requests, one line each: when, who (with
+/// ai.individual), what, which model, real tokens, cost and
+/// result. Read straight from nubiUsage.
+class _RecentRequests extends StatelessWidget {
+  const _RecentRequests({required this.showNames});
+
+  final bool showNames;
+
+  static const Map<String, String> _what = <String, String>{
+    'tutor': 'Question',
+    'tutorRetry': 'Second try (answer did not match)',
+    'import': 'Lecture outline',
+    'vision': 'Describe picture',
+  };
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final QuerySnapshot<Map<String, dynamic>> snap = await FirebaseFirestore.instance
+        .collection('nubiUsage')
+        .orderBy('createdAt', descending: true)
+        .limit(30)
+        .get();
+    final List<Map<String, dynamic>> rows = snap.docs.map((QueryDocumentSnapshot<Map<String, dynamic>> d) => d.data()).toList();
+    if (!showNames) return rows;
+    final Set<String> uids = rows.map((Map<String, dynamic> r) => (r['uid'] ?? '').toString()).where((String u) => u.isNotEmpty).toSet();
+    final Map<String, String> names = <String, String>{};
+    await Future.wait(uids.map((String uid) async {
+      final DocumentSnapshot<Map<String, dynamic>> u = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      names[uid] = (u.data()?['fullName'] ?? uid).toString();
+    }));
+    for (final Map<String, dynamic> r in rows) {
+      r['name'] = names[(r['uid'] ?? '').toString()] ?? '';
+    }
+    return rows;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminPanel(
+      title: 'Latest NUBi requests',
+      subtitle: 'The last 30, newest first. Tokens are the real counts Groq reports.',
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _load(),
+        builder: (BuildContext context, AsyncSnapshot<List<Map<String, dynamic>>> snap) {
+          if (snap.hasError) return const Text('Could not load the requests.');
+          if (!snap.hasData) return const AdminSkeletonList(rows: 3, avatar: false);
+          if (snap.data!.isEmpty) return const Text('No NUBi requests yet.');
+          return Column(
+            children: <Widget>[
+              for (final Map<String, dynamic> r in snap.data!) _line(context, r),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _line(BuildContext context, Map<String, dynamic> r) {
+    final String status = (r['status'] ?? '').toString();
+    final bool ok = status == 'ok';
+    final num? cost = r['estimatedCostUsd'] as num?;
+    final String who = showNames
+        ? '${r['name'] ?? ''}${(r['faculty'] ?? '').toString().isEmpty ? '' : ' · ${r['faculty']}'}'
+        : (r['faculty'] ?? '').toString();
+    final List<String> details = <String>[
+      (r['model'] ?? '').toString(),
+      '${adminNumber(r['inputTokens'] as num?)} in',
+      '${adminNumber(r['outputTokens'] as num?)} out',
+      if (((r['reasoningTokens'] as num?) ?? 0) > 0) '${adminNumber(r['reasoningTokens'] as num?)} thinking',
+      cost == null ? 'no price set' : '\$${cost.toStringAsFixed(6)}',
+      if (r['fallbackUsed'] == true) 'fallback model',
+      if (!ok) 'result: ${status.isEmpty ? 'unknown' : status}${(r['errorCode'] ?? '').toString().isEmpty ? '' : ' (${r['errorCode']})'}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+              size: 18, color: ok ? AdminColors.green : AdminColors.red),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  '${_what[r['feature']] ?? (r['feature'] ?? '').toString()} · ${adminDate((r['createdAt'] as Timestamp?)?.toDate(), withTime: true)}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                if (who.isNotEmpty) Text(who, style: TextStyle(color: AdminColors.muted(context), fontSize: 12.5)),
+                Text(details.join(' · '), style: TextStyle(color: AdminColors.muted(context), fontSize: 12)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

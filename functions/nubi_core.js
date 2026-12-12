@@ -83,7 +83,6 @@ const REGION = "europe-west1";
 const MAX_DAILY_AI = 30;
 const MAX_GLOBAL_DAILY_AI = 2000;
 const MAX_PER_MINUTE = 6;
-const MAX_DAILY_XP = 1500;
 
 // Gets the monthly budget alerts (same account as the
 // Super Admin in admin.js).
@@ -94,14 +93,6 @@ const BUDGET_ALERTS = [50, 80, 100];
 // policy is on and the month's budget is used up.
 const ESSENTIAL = new Set(["tutor", "import"]);
 
-const XP = Object.freeze({
-  tutorSection: 20,
-});
-
-// One server (1 CPU) answers up to 40 students at the same
-// time, since most of the wait is for Groq; up to 10 servers
-// start when many students study at once. You pay only
-// while they run.
 const callableOptions = {
   region: REGION,
   enforceAppCheck: true,
@@ -149,25 +140,6 @@ function sourceRef(uid, id) {
 
 function dayKey() {
   return new Date().toISOString().slice(0, 10);
-}
-
-function weekKey() {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  const day = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - day);
-  return d.toISOString().slice(0, 10);
-}
-
-function periods() {
-  const day = dayKey();
-  const month = day.slice(0, 7);
-  return [
-    `day_${day}`,
-    `week_${weekKey()}`,
-    `month_${month}`,
-    "all",
-  ];
 }
 
 //===================================================
@@ -402,7 +374,7 @@ async function budgetAlerts(config, month) {
       receiverId: BUDGET_ALERT_UID,
       senderId: "system",
       type: "aiBudget",
-      message: `NUBi AI has used ${top}% of this month's budget ` +
+      message: `NUBi has used ${top}% of this month's budget ` +
         `($${spent.toFixed(2)} of $${budget.toFixed(2)}).`,
       isRead: false,
       createdAt: admin.firestore.Timestamp.now(),
@@ -641,7 +613,7 @@ function studentError(error) {
   if (status === 401 || status === 403) {
     return new HttpsError(
       "failed-precondition",
-      "NUBi AI is not set up yet. Please tell the Nubify team.",
+      "NUBi is not set up yet. Please tell the Nubify team.",
     );
   }
   if (status === 429 || status === 498) {
@@ -705,7 +677,7 @@ async function reserveAiUsage(uid, config = {}) {
         globalUsed >= globalLimit) {
       throw new HttpsError(
         "resource-exhausted",
-        "NUBi AI daily limit reached.",
+        "NUBi daily limit reached.",
       );
     }
 
@@ -763,7 +735,7 @@ function withoutThinking(text) {
   return String(text || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 }
 
-// The shared path for every NUBi AI request: checks the
+// The shared path for every NUBi request: checks the
 // feature is on and the budget allows it, takes one
 // request from the daily quota (follow-up calls inside
 // the same student action do not take another), asks the
@@ -798,7 +770,7 @@ async function runModel(who, prompt, limit, options) {
     });
   } catch (error) {
     if (!options.skipQuota) await releaseAiUsage(uid);
-    console.error("NUBi AI request failed", {
+    console.error("NUBi request failed", {
       feature,
       provider: error.provider || providerName(config),
       model: error.model || "",
@@ -870,114 +842,6 @@ async function generateJson(who, prompt, limit = 2500, options = {}) {
   }
 }
 
-// Server-authoritative XP with idempotent events.
-async function grantXp(uid, eventId, kind, amount) {
-  if (!Number.isInteger(amount) ||
-      amount < 1 || amount > 200) {
-    throw new Error("Invalid XP amount");
-  }
-
-  const eventRef = db.doc(
-    `users/${uid}/xpEvents/${hash(eventId)}`,
-  );
-  const summaryRef = db.doc(
-    `users/${uid}/xpSummary/current`,
-  );
-  const settingsRef = db.doc(
-    `users/${uid}/nubiSettings/current`,
-  );
-  const memberRef = db.doc(`nubiMembership/${uid}`);
-
-  const periodIds = periods();
-  const rankRefs = periodIds.map((period) =>
-    db.doc(
-      `nubiRankings/${period}/players/${uid}`,
-    ),
-  );
-
-  return db.runTransaction(async (tx) => {
-    const refs = [
-      eventRef,
-      summaryRef,
-      settingsRef,
-      memberRef,
-      userRef(uid),
-      ...rankRefs,
-    ];
-
-    const docs = await Promise.all(
-      refs.map((ref) => tx.get(ref)),
-    );
-
-    if (docs[0].exists) return 0;
-
-    const old = docs[1].data() || {};
-    const today = dayKey();
-    const week = weekKey();
-    const month = today.slice(0, 7);
-
-    const daily = old.dayKey === today
-      ? old.daily || 0 : 0;
-    const weekly = old.weekKey === week
-      ? old.weekly || 0 : 0;
-    const monthly = old.monthKey === month
-      ? old.monthly || 0 : 0;
-
-    const allowed = Math.min(
-      amount,
-      MAX_DAILY_XP - daily,
-    );
-
-    if (allowed <= 0) return 0;
-
-    tx.create(eventRef, {
-      kind,
-      amount: allowed,
-      createdAt: now(),
-    });
-
-    tx.set(summaryRef, {
-      lifetime: (old.lifetime || 0) + allowed,
-      daily: daily + allowed,
-      weekly: weekly + allowed,
-      monthly: monthly + allowed,
-      dayKey: today,
-      weekKey: week,
-      monthKey: month,
-      updatedAt: now(),
-    }, {merge: true});
-
-    const publicOptIn =
-      docs[2].data()?.leaderboardOptIn === true;
-    const membership = docs[3].data() || {};
-    const profile = docs[4].data() || {};
-
-    if (publicOptIn &&
-        membership.verified === true &&
-        typeof membership.faculty === "string") {
-      const displayName =
-        stringValue(profile.fullName, 80) ||
-        "NUBi Student";
-
-      for (let i = 0; i < periodIds.length; i++) {
-        const previous = docs[5 + i].data() || {};
-        tx.set(rankRefs[i], {
-          uid,
-          displayName,
-          faculty: membership.faculty,
-          photoUrl: stringValue(
-            profile.photoUrl, 500,
-          ),
-          xp: (previous.xp || 0) + allowed,
-          updatedAt: now(),
-        }, {merge: true});
-      }
-    }
-
-    return allowed;
-  });
-}
-
 module.exports = {
   admin,
   db,
@@ -993,9 +857,6 @@ module.exports = {
   visionModel,
   generateText,
   generateJson,
-  grantXp,
-  XP,
-  periods,
   cairoDay,
   dayKey,
 };

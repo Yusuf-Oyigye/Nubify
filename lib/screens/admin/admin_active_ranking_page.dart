@@ -15,7 +15,7 @@ import 'admin_users_pages.dart';
 // All-time active cards. Everyone who used Nubify in the
 // period, number 1 first: the server adds up what each
 // person did in it (posts, stories, comments, replies,
-// likes, games, NUBI, Egyptian Arabic reviews, Marketplace
+// likes, games, NUBi, Egyptian Arabic reviews, Marketplace
 // listings, days active and time spent), each with its
 // weight below.
 //===================================================
@@ -83,7 +83,7 @@ const List<(String, String, String)> adminRankParts = <(String, String, String)>
   ('replies', '{count} reply', '{count} replies'),
   ('likes', '{count} like', '{count} likes'),
   ('games', '{count} game', '{count} games'),
-  ('nubi', '{count} NUBI chat', '{count} NUBI chats'),
+  ('nubi', '{count} NUBi chat', '{count} NUBi chats'),
   ('arabic', '{count} Arabic review', '{count} Arabic reviews'),
   ('listings', '{count} listing', '{count} listings'),
   ('days', '{count} day active', '{count} days active'),
@@ -186,7 +186,7 @@ class _AdminActiveRankingScreenState extends State<AdminActiveRankingScreen> {
               children: <Widget>[
                 Text(
                   context.tr(
-                    'Ranked by what each person did in this period: posts, stories, comments, replies, likes, games, NUBI, Egyptian Arabic, Marketplace listings, days active and time spent in the app. The highest total is number 1.',
+                    'Ranked by what each person did in this period: posts, stories, comments, replies, likes, games, NUBi, Egyptian Arabic, Marketplace listings, days active and time spent in the app. The highest total is number 1.',
                   ),
                   style: TextStyle(color: AdminColors.muted(context), height: 1.4),
                 ),
@@ -266,7 +266,7 @@ class _WeightsNote extends StatelessWidget {
 
     return Text(
       context.tr(
-        'Points: post {posts}, story {stories}, comment {comments}, reply {replies}, like {likes}, game {games}, NUBI chat {nubi}, Arabic review {arabic}, listing {listings}, day active {days}, minute in the app {minutes}.',
+        'Points: post {posts}, story {stories}, comment {comments}, reply {replies}, like {likes}, game {games}, NUBi chat {nubi}, Arabic review {arabic}, listing {listings}, day active {days}, minute in the app {minutes}.',
         <String, Object>{
           'posts': n('posts'),
           'stories': n('stories'),

@@ -164,6 +164,14 @@ const ACTIONS = {
     yo: "{name} fẹ́ràn ìtàn rẹ",
     hi: "{name} ने आपकी स्टोरी पसंद की",
   },
+  storyAdded: {
+    en: "{name} added a new story",
+    ar: ["{name} أضاف قصة جديدة", "{name} أضافت قصة جديدة"],
+    fr: "{name} a ajouté une nouvelle story",
+    ha: ["{name} ya ƙara sabon labari", "{name} ta ƙara sabon labari"],
+    yo: "{name} fi ìtàn tuntun kún un",
+    hi: "{name} ने नई स्टोरी जोड़ी",
+  },
   storyReply: {
     en: "{name} replied to your story",
     ar: ["{name} ردّ على قصتك", "{name} ردّت على قصتك"],

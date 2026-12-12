@@ -1992,7 +1992,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                 duration: const Duration(milliseconds: 250),
                 width: _avatarSize,
                 height: _avatarSize,
-                padding: const EdgeInsets.all(4.5),
+                // The thick ring shows only while the person has
+                // a story to watch.
+                padding: EdgeInsets.all(hasStory ? 4.5 : 0),
 
                 decoration: BoxDecoration(
                   color: ring ?? pageColor,
@@ -2007,16 +2009,16 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
 
                 child: Container(
-                  padding: const EdgeInsets.all(2.5),
+                  padding: EdgeInsets.all(hasStory ? 2.5 : 0),
 
                   decoration: BoxDecoration(
                     color: pageColor,
-                    borderRadius: BorderRadius.circular(27),
+                    borderRadius: BorderRadius.circular(hasStory ? 27 : 31),
                   ),
 
                   child: ClipRRect(
                     key: const ValueKey<String>('profile-photo'),
-                    borderRadius: BorderRadius.circular(25),
+                    borderRadius: BorderRadius.circular(hasStory ? 25 : 31),
                     child: ColoredBox(
                       color: _blue.withValues(alpha: 0.15),
                       child: Stack(
