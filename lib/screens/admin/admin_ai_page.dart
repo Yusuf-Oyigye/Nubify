@@ -48,7 +48,6 @@ class AdminAiPage extends StatelessWidget {
               AdminKpiCard(label: 'Study sessions (tutor)', icon: Icons.school_rounded, load: () => feature('tutor'), records: usage.where('feature', isEqualTo: 'tutor')),
               AdminKpiCard(label: 'Pictures described', icon: Icons.image_search_rounded, load: () => feature('vision'), records: usage.where('feature', isEqualTo: 'vision')),
               AdminKpiCard(label: 'Files processed', icon: Icons.upload_file_rounded, load: () => feature('import'), records: usage.where('feature', isEqualTo: 'import')),
-              AdminKpiCard(label: 'MindRush games', icon: Icons.bolt_rounded, load: () => feature('mindrush'), records: usage.where('feature', isEqualTo: 'mindrush')),
             ],
           ),
           AdminGroup(
@@ -348,13 +347,12 @@ class _AiSettingsState extends State<_AiSettings> {
     'tutor': 'Tutor (questions and answers)',
     'import': 'Lesson outlines for uploaded files',
     'vision': 'Describe picture (picture model)',
-    'mindrush': 'MindRush games',
   };
 
   static const Map<String, String> _policies = <String, String>{
     'warn': 'Only alert me',
     'limit': 'Lower each student\'s daily limit',
-    'essential': 'Keep questions, pause pictures and MindRush',
+    'essential': 'Keep questions, pause picture reading',
   };
 
   final TextEditingController _model = TextEditingController();

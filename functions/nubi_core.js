@@ -55,11 +55,10 @@ const DEFAULT_PRICES = Object.freeze({
 
 // GPT-OSS thinks before it answers, and its thinking is
 // billed as output. Low effort keeps everyday answers
-// cheap; lesson outlines and MindRush get more thought.
+// cheap; lesson outlines get more thought.
 const EFFORT = Object.freeze({
   tutor: "low",
   import: "medium",
-  mindrush: "medium",
   other: "low",
 });
 
@@ -97,11 +96,6 @@ const ESSENTIAL = new Set(["tutor", "import"]);
 
 const XP = Object.freeze({
   tutorSection: 20,
-  group: 20,
-  mindrush: 100,
-  steal: 50,
-  streak3: 50,
-  streak5: 100,
 });
 
 // One server (1 CPU) answers up to 40 students at the same
@@ -318,9 +312,9 @@ async function applyBudget(config, feature) {
   if (policy === "essential" && !ESSENTIAL.has(feature)) {
     throw new HttpsError(
       "resource-exhausted",
-      "NUBi has used this month's AI budget, so picture reading and " +
-      "MindRush are paused until next month. You can still ask NUBi " +
-      "questions and open everything saved in My Deck.",
+      "NUBi has used this month's AI budget, so picture reading is " +
+      "paused until next month. You can still ask NUBi questions and " +
+      "open everything saved in My Deck.",
     );
   }
   return config;

@@ -1871,7 +1871,7 @@ async function officialPostRemove(db, actor, data) {
 
 // Groq names look like "openai/gpt-oss-20b", so "/" is allowed.
 const MODEL_NAME = /^[a-z0-9][a-z0-9./_-]{2,80}$/;
-const AI_FEATURES = ["tutor", "import", "mindrush", "vision"];
+const AI_FEATURES = ["tutor", "import", "vision"];
 const AI_PROVIDERS = ["groq"];
 const BUDGET_POLICIES = ["warn", "limit", "essential"];
 

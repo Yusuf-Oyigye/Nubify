@@ -38,7 +38,7 @@ class AppGuide {
     'nubi': <AppGuideStep>[
       AppGuideStep('Meet NUBI, your AI study partner.', emoji: '🤖'),
       AppGuideStep('Ask a question or share your notes, and NUBI explains it step by step.', emoji: '📚'),
-      AppGuideStep('Try MindRush quizzes to test what you learned.', emoji: '⚡'),
+      AppGuideStep('Upload a lecture, then mark each section as done to earn XP.', emoji: '✅'),
     ],
     'nubuzz': <AppGuideStep>[
       AppGuideStep('NUBuzz: short videos from campus life.', emoji: '🎬'),

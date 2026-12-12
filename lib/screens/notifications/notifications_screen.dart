@@ -7,7 +7,6 @@ import '../../services/stories/story_service.dart';
 import '../../utils/common/nubify_time.dart';
 
 import '../feed/comment_screen.dart';
-import '../nubi/nubi_mindrush_screen.dart';
 import '../stories/story_viewer_screen.dart';
 import '../huddles/huddle_launcher.dart';
 import '../games/game_table_screen.dart';
@@ -313,16 +312,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
 
     //===================================================
-    // MINDRUSH INVITE: JOIN THE BATTLE
+    // OLD MINDRUSH INVITES: MindRush was removed, so there
+    // is nothing to open.
     //===================================================
 
     if (type == 'mindrushInvite') {
-      final String roomId = (data['mindrushRoomId'] ?? '').toString().trim();
-
-      if (roomId.isNotEmpty) {
-        await joinMindrushRoom(context, roomId);
-      }
-
       return;
     }
 

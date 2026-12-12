@@ -1569,7 +1569,7 @@ Object.assign(
 );
 
 //======================================================
-//NUBi BACKEND (and MindRush)
+//NUBi BACKEND
 //
 // Needs the GROQ_API_KEY secret. Until it is set,
 // functions/.env has NUBIFY_WITHOUT_NUBI=1 so deploys
@@ -1577,9 +1577,6 @@ Object.assign(
 //=======================================================
 if (process.env.NUBIFY_WITHOUT_NUBI !== "1") {
   Object.assign(exports, require("./nubi_learning"));
-
-  //MINDRUSH BACKEND
-  Object.assign(exports, require("./nubi_mindrush"));
 }
 
 //USERNAMES (profile sync, release, daily backfill)

@@ -9,7 +9,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../services/nubi/nubi_service.dart';
 import '../../widgets/nubi/nubi_intro_video.dart';
 import 'nubi_learning_screens.dart';
-import 'nubi_mindrush_screen.dart';
 import '../../l10n/nubify_text.dart';
 
 class NUBAiTutorScreen extends StatefulWidget {
@@ -410,7 +409,7 @@ class _NUBAiTutorScreenState
 
         const SizedBox(height: 7),
 
-        Text(context.tr('Learn Smart. Challenge Friends. Level Up.'),
+        Text(context.tr('Learn Smart. Level Up.'),
           textAlign: TextAlign.center,
           style: Theme.of(context)
               .textTheme
@@ -420,32 +419,16 @@ class _NUBAiTutorScreenState
         const SizedBox(height: 27),
         _sectionTitle(context.tr('Explore NUBi')),
 
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics:
-          const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.42,
-          children: [
-            _feature(
-              context.tr('My Deck'),
-              context.tr('Your learning space'),
-              Icons.auto_stories_rounded,
-              const Color(0xFF14B8A6),
-              const Color(0xFF4338CA),
-                  () => _open(const NubiDeckScreen()),
-            ),
-            _feature(
-              context.tr('MindRush'),
-              context.tr('Challenge friends'),
-              Icons.bolt_rounded,
-              const Color(0xFFD97706),
-              const Color(0xFF7C3AED),
-                  () => _open(const NubiMindrushScreen()),
-            ),
-          ],
+        SizedBox(
+          height: 108,
+          child: _feature(
+            context.tr('My Deck'),
+            context.tr('Your learning space'),
+            Icons.auto_stories_rounded,
+            const Color(0xFF14B8A6),
+            const Color(0xFF4338CA),
+                () => _open(const NubiDeckScreen()),
+          ),
         ),
 
         const SizedBox(height: 27),

@@ -76,7 +76,7 @@ const LegalDocument nubifyPrivacyPolicy = LegalDocument(
           '• An optional Egyptian mobile number, kept private and used only for Marketplace calls when you allow them.\n'
           '• Profile details: full name, username, gender and avatar style, faculty, hobbies, favourite quote, profile picture and cover photo.\n'
           '• What you share: posts, photos, videos, polls, captions, comments, replies, reactions, reposts and quotes, stories and highlights, NUBuzz videos, Marketplace listings, and everything you send in chats, groups and Huddles (text, voice notes, pictures, videos and files).\n'
-          '• What you ask NUBI: questions, notes and files you send to NUBI and MindRush.\n'
+          '• What you ask NUBI: questions, notes and files you send to NUBI.\n'
           '• Reports and messages you send through Help and Support.',
     ),
     LegalSection(
@@ -252,7 +252,7 @@ const LegalDocument nubifyTermsAndConditions = LegalDocument(
       title: 'NUBI and learning features',
       icon: Icons.auto_awesome_rounded,
       body:
-          '• NUBI, MindRush and the Egyptian Arabic course are learning aids. NUBI\'s answers are written by artificial intelligence and can be wrong, so check important information with your lecturers and official course materials.\n'
+          '• NUBI and the Egyptian Arabic course are learning aids. NUBI\'s answers are written by artificial intelligence and can be wrong, so check important information with your lecturers and official course materials.\n'
           '• NUBI is not medical, legal or professional advice.\n'
           '• Fair daily limits apply.',
     ),

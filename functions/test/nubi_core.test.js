@@ -168,8 +168,8 @@ test("daily limit per student", async () => {
 });
 
 test("a feature the admin turned off is refused, nothing sent", async () => {
-  await fresh({features: {mindrush: false}});
-  await assert.rejects(core.generateJson({uid: "u1", feature: "mindrush"}, "JSON"), /turned off/);
+  await fresh({features: {vision: false}});
+  await assert.rejects(core.generateText({uid: "u1", feature: "vision"}, "Q"), /turned off/);
   assert.equal(sent.length, 0);
 });
 

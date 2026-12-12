@@ -10,8 +10,8 @@
 //
 // 1. nubifyPushNotification: every new
 //    notifications/{id}: likes, comments, replies,
-//    reposts, quotes, tags, follows, stories, Huddles,
-//    MindRush and Marketplace.
+//    reposts, quotes, tags, follows, stories, Huddles
+//    and Marketplace.
 // 2. nubifyPushDirectMessage: every new chat message.
 // 3. nubifyPushGroupMessage: every new group message,
 //    to every member except the sender.
@@ -250,7 +250,7 @@ exports.nubifyPushNotification = onDocumentCreated(
         await sendToPeople(
             [receiverId],
             (language) => ({
-              // Huddles, MindRush and Marketplace write their
+              // Huddles and Marketplace write their
               // own sentence.
               title: system ? "Nubify" : (action ? "" : (sender ? sender.name : "Nubify")),
               body: own ?
