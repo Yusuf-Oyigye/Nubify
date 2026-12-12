@@ -445,30 +445,6 @@ class _NUBAiTutorScreenState
               const Color(0xFF7C3AED),
                   () => _open(const NubiMindrushScreen()),
             ),
-            _feature(
-              context.tr('Flashcards'),
-              context.tr('Remember more'),
-              Icons.style_rounded,
-              const Color(0xFF06B6D4),
-              blue,
-                  () => _open(
-                const NubiDeckScreen(
-                  initialTab: 3,
-                ),
-              ),
-            ),
-            _feature(
-              context.tr('MCQs'),
-              context.tr('Test your knowledge'),
-              Icons.quiz_rounded,
-              const Color(0xFF4338CA),
-              const Color(0xFF10B981),
-                  () => _open(
-                const NubiDeckScreen(
-                  initialTab: 4,
-                ),
-              ),
-            ),
           ],
         ),
 

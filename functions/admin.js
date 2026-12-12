@@ -1871,10 +1871,9 @@ async function officialPostRemove(db, actor, data) {
 
 // Groq names look like "openai/gpt-oss-20b", so "/" is allowed.
 const MODEL_NAME = /^[a-z0-9][a-z0-9./_-]{2,80}$/;
-const AI_FEATURES = ["tutor", "quiz", "flashcards", "import", "mindrush", "vision"];
+const AI_FEATURES = ["tutor", "import", "mindrush", "vision"];
 const AI_PROVIDERS = ["groq"];
 const BUDGET_POLICIES = ["warn", "limit", "essential"];
-const MCQ_CHECKS = ["weak", "always", "never"];
 
 async function saveAiConfig(db, actor, data) {
   if (!can(actor, "ai.configure")) deny();
@@ -1913,7 +1912,6 @@ async function saveAiConfig(db, actor, data) {
     // Empty means picture reading is off.
     visionModel,
     fallbackOnLowSupport: input.fallbackOnLowSupport !== false,
-    verifyMcqs: pick(input.verifyMcqs, MCQ_CHECKS),
     perStudentDailyLimit: number(input.perStudentDailyLimit, 0, 1000, 30),
     // New lecture files and photos one student may add per day.
     dailyFileUploads: number(input.dailyFileUploads, 1, 100, 3),

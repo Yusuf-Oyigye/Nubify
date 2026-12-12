@@ -47,18 +47,6 @@ class NubiService {
       .doc(uid)
       .collection('tutorSessions');
 
-  static CollectionReference<Map<String, dynamic>>
-  get quizzes => db
-      .collection('users')
-      .doc(uid)
-      .collection('quizzes');
-
-  static CollectionReference<Map<String, dynamic>>
-  get decks => db
-      .collection('users')
-      .doc(uid)
-      .collection('flashcardDecks');
-
   static DocumentReference<Map<String, dynamic>>
   get progress => db
       .collection('users')
@@ -68,9 +56,6 @@ class NubiService {
 
   static const int maxUploadBytes = 20 * 1024 * 1024;
   static const int maxPhotoBytes = 10 * 1024 * 1024;
-
-  /// MCQ and flashcard set sizes the student can pick.
-  static const List<int> setSizes = <int>[3, 5, 10];
 
   static const Map<String, String> documentTypes = <String, String>{
     'pdf': 'application/pdf',
@@ -225,67 +210,18 @@ class NubiService {
     });
   }
 
-  static Future<Map<String, dynamic>>
-  createQuiz(
-      String sourceId,
-      int count, {
-        int? section,
-      }) {
-    return call('nubiCreateQuiz', {
+  /// Marks a lesson section as done (progress and XP,
+  /// no AI).
+  static Future<Map<String, dynamic>> completeSection(String sourceId, int section) {
+    return call('nubiCompleteSection', <String, dynamic>{
       'sourceId': sourceId,
-      'count': count,
-      'section': ?section,
-    }, timeout: const Duration(minutes: 5));
-  }
-
-  static Future<Map<String, dynamic>>
-  createFlashcards(
-      String sourceId,
-      int count, {
-        int? section,
-      }) {
-    return call('nubiCreateFlashcards', {
-      'sourceId': sourceId,
-      'count': count,
-      'section': ?section,
-    }, timeout: const Duration(minutes: 5));
-  }
-
-  /// Deletes one saved MCQ set ('quiz') or flashcard deck
-  /// ('deck') from My Deck.
-  static Future<void> deleteSet(String kind, String id) async {
-    await call('nubiDeleteSet', <String, dynamic>{'kind': kind, 'id': id});
+      'section': section,
+    });
   }
 
   /// Lets NUBi look at a photo (only when the student
   /// asks). The description is saved, so it is made once.
   static Future<Map<String, dynamic>> describePhoto(String sourceId) {
     return call('nubiDescribeImage', <String, dynamic>{'sourceId': sourceId});
-  }
-
-  static Future<Map<String, dynamic>>
-  submitQuizAnswer(
-      String quizId,
-      int question,
-      int choice,
-      ) {
-    return call('nubiQuizAnswer', {
-      'quizId': quizId,
-      'question': question,
-      'choice': choice,
-    });
-  }
-
-  static Future<Map<String, dynamic>>
-  reviewFlashcard(
-      String deckId,
-      int cardIndex,
-      String rating,
-      ) {
-    return call('nubiReviewCard', {
-      'deckId': deckId,
-      'cardIndex': cardIndex,
-      'rating': rating,
-    });
   }
 }

@@ -97,29 +97,6 @@ match /users/{uid}/tutorSessions/{sessionId} {
   }
 }
 
-// QUIZZES
-match /users/{uid}/quizzes/{quizId} {
-  allow read: if nubiOwner(uid);
-  allow write: if false;
-
-  match /answers/{answerId} {
-    allow read: if nubiOwner(uid);
-    allow write: if false;
-  }
-}
-
-// FLASHCARD DECKS
-match /users/{uid}/flashcardDecks/{deckId} {
-  allow read: if nubiOwner(uid);
-  allow write: if false;
-}
-
-// TUTOR CHECKPOINT ANSWERS
-match /users/{uid}/checkpointAnswers/{answerId} {
-  allow read: if nubiOwner(uid);
-  allow write: if false;
-}
-
 // XP SUMMARY
 match /users/{uid}/xpSummary/{summaryId} {
   allow read: if nubiOwner(uid);
@@ -160,16 +137,6 @@ match /mindrushRooms/{roomId} {
     resource.data.get('visibility', 'friends') == 'public'
   );
   allow write: if false;
-}
-
-// PRIVATE QUIZ ANSWERS
-match /nubiPrivateQuizzes/{quizId} {
-  allow read, write: if false;
-}
-
-// PRIVATE CHECKPOINT ANSWERS
-match /nubiPrivateCheckpoints/{checkpointId} {
-  allow read, write: if false;
 }
 
 // PRIVATE MINDRUSH QUESTION BANK

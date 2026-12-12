@@ -1,7 +1,7 @@
 "use strict";
 
 // The whole NUBi flow against a fake Firebase and a fake
-// Groq: upload → read → ask → MCQs → flashcards → photos →
+// Groq: upload → read → ask → section progress → photos →
 // budget → delete. Run from the functions folder:
 //   npm test
 
@@ -32,38 +32,11 @@ const nextMinute = () => {
 };
 
 //---------------------------------------------------
-// Fake Groq and fake Google Vision
+// Fake Groq
 //---------------------------------------------------
 
-const POOL = [
-  {question: "Which cells secrete glucagon?", options: ["Alpha cells", "Beta cells", "Delta cells", "Follicular cells"], correctIndex: 0,
-    explanation: "Glucagon is secreted by alpha cells when blood glucose falls.", sourceQuote: "Glucagon is secreted by alpha cells when blood glucose falls.", page: 3, topic: "Glucagon"},
-  {question: "Through which transporters does insulin increase glucose uptake into muscle and fat?", options: ["GLUT2", "SGLT1", "GLUT4", "Sodium iodide symporter"], correctIndex: 2,
-    explanation: "Insulin increases glucose uptake into muscle and fat through GLUT4 transporters.", sourceQuote: "Insulin lowers blood glucose by increasing glucose uptake into muscle and fat through GLUT4 transporters.", page: 2, topic: "Insulin"},
-  {question: "What causes type 1 diabetes?", options: ["Insulin resistance", "Autoimmune destruction of beta cells", "Excess glucagon", "Thyroid peroxidase deficiency"], correctIndex: 1,
-    explanation: "Type 1 diabetes is caused by autoimmune destruction of beta cells, so insulin is absent.", sourceQuote: "Type 1 diabetes is caused by autoimmune destruction of beta cells, so insulin is absent.", page: 4, topic: "Diabetes"},
-  {question: "Which enzyme oxidises iodide to iodine in the thyroid?", options: ["Deiodinase", "Carbonic anhydrase", "Lipase", "Thyroid peroxidase"], correctIndex: 3,
-    explanation: "Iodide is oxidised to iodine by thyroid peroxidase at the apical membrane.", sourceQuote: "Iodide is oxidised to iodine by thyroid peroxidase at the apical membrane.", page: 5, topic: "Thyroid"},
-  {question: "Which zone of the adrenal cortex makes aldosterone?", options: ["Zona glomerulosa", "Zona fasciculata", "Zona reticularis", "Adrenal medulla"], correctIndex: 0,
-    explanation: "The zona glomerulosa makes aldosterone.", sourceQuote: "The zona glomerulosa makes aldosterone.", page: 6, topic: "Adrenal"},
-];
-const INVENTED = {question: "Which organ makes insulin at night?", options: ["Liver", "Kidney", "Spleen", "Lung"], correctIndex: 0,
-  explanation: "The liver makes insulin at night.", sourceQuote: "Insulin is made by the liver at night during deep sleep.", page: 2, topic: "Insulin"};
-
-const CARDS = [
-  {front: "Which zone of the adrenal cortex makes cortisol?", back: "Zona fasciculata", type: "basic", sourceQuote: "The zona fasciculata makes cortisol.", page: 6},
-  {front: "Which cells secrete insulin?", back: "Beta cells of the pancreas", type: "basic", sourceQuote: "Insulin is secreted by beta cells of the pancreas when blood glucose rises.", page: 2},
-  {front: "Type 1 diabetes: ____ destruction of beta cells", back: "Autoimmune", type: "cloze", sourceQuote: "Type 1 diabetes is caused by autoimmune destruction of beta cells, so insulin is absent.", page: 4},
-  {front: "What does glucagon stimulate in the liver?", back: "Glycogenolysis and gluconeogenesis", type: "basic", sourceQuote: "Glucagon raises blood glucose by stimulating glycogenolysis and gluconeogenesis in the liver.", page: 3},
-  {front: "What does insulin do to bone?", back: "Stimulates osteoclasts", type: "basic", sourceQuote: "Insulin stimulates osteoclasts in bone at night.", page: 2},
-];
-
 const calls = [];
-const script = {tutor: [], mcqExtra: [], checkWrong: false};
-
-function inMaterial(prompt, quote) {
-  return prompt.replace(/\s+/g, " ").includes(quote.replace(/\s+/g, " ").slice(0, 30));
-}
+const script = {tutor: []};
 
 function reply(content, usage = {prompt_tokens: 500, completion_tokens: 300, total_tokens: 800,
   completion_tokens_details: {reasoning_tokens: 100}}) {
@@ -90,26 +63,6 @@ global.fetch = async (url, init) => {
       {title: "Thyroid hormone synthesis", brief: "Iodide is oxidised to iodine by thyroid peroxidase. Coupling of MIT and DIT forms T3.", pageStart: 5, pageEnd: 5},
       {title: "Adrenal cortex", brief: "The moon is made of cheese and orbits the stadium every Tuesday afternoon.", pageStart: 6, pageEnd: 6},
     ]}));
-  }
-  if (schema === "mcqs") {
-    const want = Number(/Write exactly (\d+)/.exec(prompt)[1]);
-    const extra = script.mcqExtra.shift() || [];
-    const fit = POOL.filter((q) => inMaterial(prompt, q.sourceQuote) && !prompt.includes(`"${q.question}`));
-    return reply(JSON.stringify({questions: [...extra, ...fit].slice(0, want)}));
-  }
-  if (schema === "flashcards") {
-    const want = Number(/Write exactly (\d+)/.exec(prompt)[1]);
-    return reply(JSON.stringify({cards: CARDS.filter((c) => c.page === 2 || inMaterial(prompt, c.sourceQuote)).slice(0, want)}));
-  }
-  if (schema === "answer_check") {
-    const n = (prompt.match(/^Q\d+:/gm) || []).length;
-    const answers = [];
-    for (let i = 0; i < n; i++) {
-      const block = prompt.split(/^Q\d+:/m)[i + 1];
-      const right = /alpha cells when blood sugar/.test(block) ? 0 : 1;
-      answers.push({i, correctIndex: script.checkWrong ? 3 : right});
-    }
-    return reply(JSON.stringify({answers}));
   }
   if (Array.isArray(last.content)) {
     return reply("A histology picture of thyroid follicles. Labels: Thyroid follicle, Colloid, Follicular cell, Parafollicular C cell.");
@@ -293,78 +246,29 @@ test("a follow-up chip sends the recent chat and is not cached", async () => {
   assert.match(call.prompt, /more simply/);
 });
 
-let quizId;
-
-test("3 MCQs: checked against the lecture, answer keys hidden", async () => {
-  script.mcqExtra.push([INVENTED]);
-  const out = await N.nubiCreateQuiz.run(as("u1", {sourceId: pdfId, count: 3}));
-  assert.equal(out.requested, 3);
-  assert.equal(out.count, 3);
-  quizId = out.quizId;
-  const quiz = (await db.doc(`users/u1/quizzes/${quizId}`).get()).data();
-  assert.equal(quiz.questions.length, 3);
-  assert.ok(quiz.questions.every((q) => q.correctIndex === undefined), "no answer key in the student's copy");
-  assert.ok(quiz.questions.every((q) => q.page >= 1));
-  assert.ok(!quiz.questions.some((q) => /at night/.test(q.question)), "invented question dropped");
-  const hidden = (await db.doc(`nubiPrivateQuizzes/${quizId}`).get()).data();
-  assert.equal(hidden.uid, "u1");
-  assert.ok(hidden.questions.every((q) => Number.isInteger(q.correctIndex)));
-
-  const answer = await N.nubiQuizAnswer.run(as("u1", {quizId, question: 0, choice: hidden.questions[0].correctIndex}));
-  assert.equal(answer.correct, true);
-  assert.ok(answer.page >= 1);
-});
-
-test("10 MCQs: only the questions that pass are given, never filler", async () => {
-  const out = await N.nubiCreateQuiz.run(as("u1", {sourceId: pdfId, count: 10}));
-  assert.equal(out.requested, 10);
-  assert.ok(out.count < 10, `got ${out.count}`);
-  assert.ok(out.count >= 1);
-  const quiz = (await db.doc(`users/u1/quizzes/${out.quizId}`).get()).data();
-  const all = quiz.questions.map((q) => q.question);
-  assert.equal(new Set(all).size, all.length, "no duplicates");
-});
-
-test("weak questions get the AI answer-key check; a mismatch is dropped", async () => {
-  const weak = {...POOL[0], question: "Which pancreatic cells release glucagon when glucose drops?",
-    sourceQuote: "Glucagon is secreted by alpha cells when blood sugar falls."};
-  script.mcqExtra.push([weak]);
-  script.checkWrong = true;
-  const before = calls.filter((c) => c.kind === "answer_check").length;
-  const out = await N.nubiCreateQuiz.run(as("u2", {sourceId: pdfId, count: 3}));
-  assert.equal(calls.filter((c) => c.kind === "answer_check").length - before, 1);
-  const quiz = (await db.doc(`users/u2/quizzes/${out.quizId}`).get()).data();
-  assert.ok(!quiz.questions.some((q) => q.question === weak.question));
-  script.checkWrong = false;
-});
-
-test("only 3, 5 or 10 can be asked for", async () => {
-  await assert.rejects(N.nubiCreateQuiz.run(as("u1", {sourceId: pdfId, count: 4})), /3, 5 or 10/);
-});
-
-let deckId;
-
-test("flashcards: checked, saved in My Deck, reopened without AI", async () => {
-  const out = await N.nubiCreateFlashcards.run(as("u1", {sourceId: pdfId, count: 5}));
-  assert.equal(out.requested, 5);
-  deckId = out.deckId;
-  const deck = (await db.doc(`users/u1/flashcardDecks/${deckId}`).get()).data();
-  assert.ok(deck.cards.length >= 1 && deck.cards.length <= 5);
-  assert.ok(!deck.cards.some((c) => /osteoclasts/.test(c.back)), "unbacked card dropped");
-  assert.ok(deck.cards.every((c) => c.page >= 1));
+test("marking a section as done saves progress and XP once, with no AI", async () => {
   const before = groqCalls();
-  await db.doc(`users/u1/flashcardDecks/${deckId}`).get();
-  await N.nubiReviewCard.run(as("u1", {deckId, cardIndex: 0, rating: "good"}));
-  assert.equal(groqCalls(), before, "studying a saved deck uses no AI");
+  const first = await N.nubiCompleteSection.run(as("u1", {sourceId: pdfId, section: 0}));
+  assert.equal(first.firstTime, true);
+  assert.equal(first.earned, 20);
+  const again = await N.nubiCompleteSection.run(as("u1", {sourceId: pdfId, section: 0}));
+  assert.equal(again.firstTime, false);
+  assert.equal(again.earned, 0);
+  const source = (await db.doc(`users/u1/learningSources/${pdfId}`).get()).data();
+  assert.deepEqual(source.completedSections, [0]);
+  assert.equal(source.currentSection, 1);
+  assert.equal(groqCalls(), before, "no AI for progress");
+  await assert.rejects(
+    N.nubiCompleteSection.run(as("u1", {sourceId: pdfId, section: 99})),
+    /Invalid lesson section/,
+  );
 });
 
-test("deleting a set removes it and its hidden answers", async () => {
-  await N.nubiDeleteSet.run(as("u1", {kind: "quiz", id: quizId}));
-  assert.equal((await db.doc(`users/u1/quizzes/${quizId}`).get()).exists, false);
-  assert.equal((await db.doc(`nubiPrivateQuizzes/${quizId}`).get()).exists, false);
-  await N.nubiDeleteSet.run(as("u1", {kind: "deck", id: deckId}));
-  assert.equal((await db.doc(`users/u1/flashcardDecks/${deckId}`).get()).exists, false);
-  await assert.rejects(N.nubiDeleteSet.run(as("u2", {kind: "deck", id: deckId})), /not found/);
+test("MCQ and flashcard functions are gone", () => {
+  for (const name of ["nubiCreateQuiz", "nubiQuizAnswer", "nubiCreateFlashcards", "nubiReviewCard",
+    "nubiCheckpoint", "nubiCheckpointAnswer", "nubiDeleteSet"]) {
+    assert.equal(N[name], undefined, name);
+  }
 });
 
 test("a fully scanned PDF is refused clearly; picture pages in a typed PDF are skipped", async () => {
@@ -416,7 +320,7 @@ test("a photo is only saved; NUBi looks at it once when asked", async () => {
 
 test("usage and spending are recorded from real token counts", async () => {
   const usage = db.under("nubiUsage/").map((u) => u.data).filter((u) => u.provider === "groq");
-  assert.ok(usage.length >= 10);
+  assert.ok(usage.length >= 8);
   assert.ok(usage.every((u) => u.inputTokens === 500 && u.outputTokens === 300 && u.reasoningTokens === 100));
   const month = usage[0].month;
   const spend = (await db.doc(`nubiSpend/${month}`).get()).data();
@@ -431,8 +335,11 @@ test("budget: the Super Admin is told, and the chosen policy applies", async () 
   const month = db.under("nubiUsage/")[0].data.month;
   await db.doc("platformConfig/nubiAi").set({monthlyBudgetUsd: 0.001, budgetPolicy: "essential"});
   nextMinute();
+  // Picture reading pauses...
+  const photo = upload("u6", Buffer.from("budget-photo"), "images", "jpg", "image/jpeg");
+  await N.nubiProcessSource.run(as("u6", {sourceId: photo, filename: "p.jpg", kind: "image"}));
   await assert.rejects(
-    N.nubiCreateQuiz.run(as("u1", {sourceId: pdfId, count: 3})),
+    N.nubiDescribeImage.run(as("u6", {sourceId: photo})),
     /used this month's AI budget/,
   );
   // Asking questions still works.

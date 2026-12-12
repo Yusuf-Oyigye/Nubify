@@ -97,7 +97,7 @@ test("strict JSON shape for GPT-OSS, fences removed", async () => {
   await fresh();
   replies = [ok("```json\n{\"questions\":[1,2]}\n```", small)];
   const schema = {name: "x", schema: {type: "object"}};
-  assert.deepEqual(await core.generateJson({uid: "u1", feature: "quiz"}, "JSON", 2500, {schema}), {questions: [1, 2]});
+  assert.deepEqual(await core.generateJson({uid: "u1", feature: "import"}, "JSON", 2500, {schema}), {questions: [1, 2]});
   assert.equal(sent[0].body.response_format.type, "json_schema");
   assert.equal(sent[0].body.response_format.json_schema.strict, true);
   assert.equal(sent[0].body.reasoning_effort, "medium");
@@ -106,7 +106,7 @@ test("strict JSON shape for GPT-OSS, fences removed", async () => {
 test("strict shape refused by the provider: asks again for plain JSON", async () => {
   await fresh();
   replies = [{status: 400, body: {error: {code: "invalid_request_error"}}}, ok("{\"a\":1}", small)];
-  const out = await core.generateJson({uid: "u1", feature: "quiz"}, "JSON", 500, {schema: {name: "x", schema: {}}});
+  const out = await core.generateJson({uid: "u1", feature: "import"}, "JSON", 500, {schema: {name: "x", schema: {}}});
   assert.deepEqual(out, {a: 1});
   assert.deepEqual(sent[1].body.response_format, {type: "json_object"});
 });
@@ -140,7 +140,7 @@ test("cut short with no text: clear message, tokens still recorded", async () =>
 test("Groq's own JSON check failed (json_validate_failed): tried again", async () => {
   await fresh();
   replies = [{status: 400, body: {error: {code: "json_validate_failed"}}}, ok("{\"cards\":[]}", small)];
-  assert.deepEqual(await core.generateJson({uid: "u1", feature: "flashcards"}, "JSON"), {cards: []});
+  assert.deepEqual(await core.generateJson({uid: "u1", feature: "import"}, "JSON"), {cards: []});
 });
 
 test("network down: three tries, then a friendly message", async () => {
@@ -168,8 +168,8 @@ test("daily limit per student", async () => {
 });
 
 test("a feature the admin turned off is refused, nothing sent", async () => {
-  await fresh({features: {quiz: false}});
-  await assert.rejects(core.generateJson({uid: "u1", feature: "quiz"}, "JSON"), /turned off/);
+  await fresh({features: {mindrush: false}});
+  await assert.rejects(core.generateJson({uid: "u1", feature: "mindrush"}, "JSON"), /turned off/);
   assert.equal(sent.length, 0);
 });
 

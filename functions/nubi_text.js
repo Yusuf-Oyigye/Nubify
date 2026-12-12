@@ -551,46 +551,6 @@ function outlineText(chunks, parts, budget = 60000) {
     .slice(0, budget);
 }
 
-// Spread-out chunks for making questions or cards. `seed`
-// moves the starting point so a new set covers other parts
-// of the lecture. Works on whole chunks or on index
-// entries (i, ps, pe, c), so only the chosen chunks need
-// to be read from the database.
-function studyChunks(chunks, options = {}) {
-  const pages = options.pages;
-  const start = (c) => c.pageStart !== undefined ? c.pageStart : c.ps;
-  const end = (c) => c.pageEnd !== undefined ? c.pageEnd : c.pe;
-  const size = (c) => typeof c.text === "string" ? c.text.length : (c.c || 0);
-  let pool = pages
-    ? chunks.filter((c) => end(c) >= pages[0] && start(c) <= pages[1])
-    : chunks.slice();
-  if (!pool.length) pool = chunks.slice();
-  const exclude = new Set(options.exclude || []);
-  const unused = pool.filter((c) => !exclude.has(c.i));
-  if (unused.length >= 2) pool = unused;
-  const rich = pool.filter((c) => size(c) >= 200);
-  if (rich.length >= Math.min(3, pool.length)) pool = rich;
-
-  const count = Number(options.count) || 5;
-  const maxChars = Number(options.maxChars) || 8000;
-  const seed = Math.abs(Number(options.seed) || 0);
-  const want = Math.min(pool.length, Math.max(2, Math.ceil(count * 1.2)), 12);
-  const first = pool.length ? (seed * 5) % pool.length : 0;
-  const rotated = pool.slice(first).concat(pool.slice(0, first));
-  const step = rotated.length / want;
-
-  const picked = [];
-  let chars = 0;
-  for (let k = 0; k < want; k++) {
-    const c = rotated[Math.floor(k * step)];
-    if (!c || picked.includes(c)) continue;
-    if (picked.length && chars + size(c) > maxChars) break;
-    picked.push(c);
-    chars += size(c);
-  }
-  return picked.sort((a, b) => a.i - b.i);
-}
-
 module.exports = {
   TEXT_VERSION,
   MAX_PAGES,
@@ -621,5 +581,4 @@ module.exports = {
   pageLabel,
   contextText,
   outlineText,
-  studyChunks,
 };

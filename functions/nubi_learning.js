@@ -15,8 +15,7 @@
 // 3. nubiAsk finds the few chunks that answer a question,
 //    sends only those to GPT-OSS 20B, and checks the answer
 //    against them.
-// 4. MCQs and flashcards (3, 5 or 10) are made only when
-//    the student asks, and each one must quote the lecture.
+// 4. "Mark section as done" records progress and XP (no AI).
 //===================================================
 
 const {onCall, HttpsError} =
@@ -42,7 +41,6 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_VISION_BYTES = 3 * 1024 * 1024;
 const ANSWER_CACHE_DAYS = 30;
 const PROCESSING_LEASE_MS = 9 * 60 * 1000;
-const SET_SIZES = [3, 5, 10];
 
 function fail(message) {
   throw new HttpsError(
@@ -860,260 +858,10 @@ exports.nubiAsk = onCall(
 );
 
 //===================================================
-// MCQs AND FLASHCARDS: only when asked, 3, 5 or 10,
-// each backed by a sentence quoted from the lecture.
+// SECTION PROGRESS: "Mark section as done" (no AI)
 //===================================================
 
-const MCQ_SCHEMA = {
-  name: "mcqs",
-  schema: {
-    type: "object",
-    additionalProperties: false,
-    required: ["questions"],
-    properties: {
-      questions: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["question", "options", "correctIndex", "explanation", "sourceQuote", "page", "topic"],
-          properties: {
-            question: {type: "string"},
-            options: {type: "array", items: {type: "string"}},
-            correctIndex: {type: "integer"},
-            explanation: {type: "string"},
-            sourceQuote: {type: "string"},
-            page: {type: "integer"},
-            topic: {type: "string"},
-          },
-        },
-      },
-    },
-  },
-};
-
-const CARD_SCHEMA = {
-  name: "flashcards",
-  schema: {
-    type: "object",
-    additionalProperties: false,
-    required: ["cards"],
-    properties: {
-      cards: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["front", "back", "type", "sourceQuote", "page"],
-          properties: {
-            front: {type: "string"},
-            back: {type: "string"},
-            type: {type: "string", enum: ["basic", "cloze", "clinical"]},
-            sourceQuote: {type: "string"},
-            page: {type: "integer"},
-          },
-        },
-      },
-    },
-  },
-};
-
-const CHECK_SCHEMA = {
-  name: "answer_check",
-  schema: {
-    type: "object",
-    additionalProperties: false,
-    required: ["answers"],
-    properties: {
-      answers: {
-        type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["i", "correctIndex"],
-          properties: {
-            i: {type: "integer"},
-            correctIndex: {type: "integer"},
-          },
-        },
-      },
-    },
-  },
-};
-
-function avoidLine(previous) {
-  if (!previous.length) return "";
-  return `- Do not repeat these earlier ones: ${previous.slice(-12).map((q) => `"${clip(q, 90)}"`).join("; ")}\n`;
-}
-
-function mcqPrompt(count, material, parts, previous) {
-  return `Write exactly ${count} multiple-choice question${count === 1 ? "" : "s"} for university students from the LECTURE below.
-Return JSON {"questions":[{"question":string,"options":[4 strings],"correctIndex":int,"explanation":string,"sourceQuote":string,"page":int,"topic":string}]}.
-- Each question tests one important fact, definition, mechanism or classification in the lecture.
-- Exactly 4 options and exactly one correct answer; wrong options are plausible but clearly wrong by the lecture.
-- No "all of the above", "none of the above" or combined options.
-- sourceQuote: copy word for word the lecture sentence that proves the answer (8 to 40 words).
-- page: the number in brackets before that sentence.
-- explanation: 1 or 2 sentences that agree with the lecture.
-${avoidLine(previous)}LECTURE:
-${T.contextText(material, parts)}`;
-}
-
-function cardPrompt(count, material, parts, previous) {
-  return `Write exactly ${count} flashcard${count === 1 ? "" : "s"} for university students from the LECTURE below.
-Return JSON {"cards":[{"front":string,"back":string,"type":"basic"|"cloze"|"clinical","sourceQuote":string,"page":int}]}.
-- One idea per card. front: a clear question or prompt; for cloze cards put ____ where the missing words go.
-- back: short and exact, using the lecture's own terms and definitions.
-- sourceQuote: copy word for word the lecture sentence that proves the back (8 to 40 words).
-- page: the number in brackets before that sentence.
-${avoidLine(previous)}LECTURE:
-${T.contextText(material, parts)}`;
-}
-
-function checkPrompt(items) {
-  return `For each question, use ONLY its quote to choose the correct option (0 to 3).
-If the quote does not decide it, or two options fit, answer -1.
-Return JSON {"answers":[{"i":int,"correctIndex":int}]}.
-${items.map((q, i) => `Q${i}: ${q.question}
-${q.options.map((o, k) => `${k}) ${o}`).join("\n")}
-Quote: "${q.sourceQuote}"`).join("\n\n")}`;
-}
-
-function setSize(value, fallback) {
-  const n = Number(value);
-  if (SET_SIZES.includes(n)) return n;
-  // Older app versions offered 7, 12 and 15.
-  if (n === 7) return 5;
-  if (n > 10) return 10;
-  if (value === undefined || value === null) return fallback;
-  invalid("Choose 3, 5 or 10.");
-  return fallback;
-}
-
-function setMaterial(count) {
-  return count <= 1 ? 3000 : count <= 3 ? 5000 : count <= 5 ? 7000 : 11000;
-}
-
-// Makes up to `count` questions that pass every check.
-// Missing ones are asked for once more from other parts
-// of the lecture; questions the rules find weak get one
-// AI check of their answer key. Never more than `count`.
-async function makeMcqs(uid, sourceId, text, opts) {
-  const config = await C.aiConfig();
-  const parts = text.data.pagesAreParts === true;
-  const index = text.parsed;
-  const previous = opts.previous || [];
-  const who = {uid, feature: opts.feature || "quiz", sourceId};
-
-  const first = T.studyChunks(index, {
-    count: opts.count, pages: opts.pages, seed: opts.seed, maxChars: setMaterial(opts.count),
-  });
-  const material = await chunksOf(sourceId, text, first.map((c) => c.i));
-  const data = await generateJson(
-    who,
-    mcqPrompt(opts.count, material, parts, previous),
-    250 + opts.count * 220,
-    {schema: MCQ_SCHEMA},
-  );
-  let kept = V.checkMcqs(data.questions, material, previous, config.verify).kept;
-
-  if (kept.length < opts.count) {
-    const missing = opts.count - kept.length;
-    const next = T.studyChunks(index, {
-      count: missing, pages: opts.pages, seed: (opts.seed || 0) + 1,
-      maxChars: setMaterial(missing), exclude: first.map((c) => c.i),
-    });
-    const more = await chunksOf(sourceId, text, next.map((c) => c.i));
-    const seen = [...previous, ...kept.map((q) => q.question)];
-    const extra = await generateJson(
-      who,
-      mcqPrompt(missing, more, parts, seen),
-      250 + missing * 220,
-      {schema: MCQ_SCHEMA, skipQuota: true},
-    ).catch(() => null);
-    if (extra) {
-      kept = kept.concat(V.checkMcqs(extra.questions, more, seen, config.verify).kept);
-    }
-  }
-  kept = kept.slice(0, opts.count);
-
-  const mode = String(config.verifyMcqs || "weak");
-  const toCheck = mode === "never" ? [] :
-    kept.filter((q) => mode === "always" || q.strength === "weak");
-  if (toCheck.length) {
-    const result = await generateJson(
-      {uid, feature: "quizCheck", sourceId},
-      checkPrompt(toCheck),
-      150 + toCheck.length * 40,
-      {schema: CHECK_SCHEMA, skipQuota: true, effort: "medium"},
-    ).catch(() => null);
-    const answers = new Map(((result && result.answers) || [])
-      .map((a) => [Number(a.i), Number(a.correctIndex)]));
-    // A question is kept only if the check picks the same
-    // answer from the quote alone.
-    kept = kept.filter((q) => {
-      const k = toCheck.indexOf(q);
-      return k < 0 || answers.get(k) === q.correctIndex;
-    });
-  }
-  return kept;
-}
-
-async function makeCards(uid, sourceId, text, opts) {
-  const config = await C.aiConfig();
-  const parts = text.data.pagesAreParts === true;
-  const index = text.parsed;
-  const previous = opts.previous || [];
-  const who = {uid, feature: "flashcards", sourceId};
-
-  const first = T.studyChunks(index, {
-    count: opts.count, pages: opts.pages, seed: opts.seed, maxChars: setMaterial(opts.count),
-  });
-  const material = await chunksOf(sourceId, text, first.map((c) => c.i));
-  const data = await generateJson(
-    who,
-    cardPrompt(opts.count, material, parts, previous),
-    200 + opts.count * 130,
-    {schema: CARD_SCHEMA},
-  );
-  let kept = V.checkFlashcards(data.cards, material, previous, config.verify).kept;
-
-  if (kept.length < opts.count) {
-    const missing = opts.count - kept.length;
-    const next = T.studyChunks(index, {
-      count: missing, pages: opts.pages, seed: (opts.seed || 0) + 1,
-      maxChars: setMaterial(missing), exclude: first.map((c) => c.i),
-    });
-    const more = await chunksOf(sourceId, text, next.map((c) => c.i));
-    const seen = [...previous, ...kept.map((c) => c.front)];
-    const extra = await generateJson(
-      who,
-      cardPrompt(missing, more, parts, seen),
-      200 + missing * 130,
-      {schema: CARD_SCHEMA, skipQuota: true},
-    ).catch(() => null);
-    if (extra) {
-      kept = kept.concat(V.checkFlashcards(extra.cards, more, seen, config.verify).kept);
-    }
-  }
-  return kept.slice(0, opts.count);
-}
-
-async function earlierSets(uid, collection, sourceId, field) {
-  const snap = await db.collection(`users/${uid}/${collection}`)
-    .where("sourceId", "==", sourceId)
-    .limit(20)
-    .get();
-  const texts = [];
-  for (const doc of snap.docs) {
-    for (const item of doc.data()[collection === "quizzes" ? "questions" : "cards"] || []) {
-      if (item && item[field]) texts.push(String(item[field]));
-    }
-  }
-  return {count: snap.size, texts};
-}
-
-exports.nubiCheckpoint = onCall(
+exports.nubiCompleteSection = onCall(
   callableOptions,
   async (request) => {
     const uid = userId(request);
@@ -1121,451 +869,38 @@ exports.nubiCheckpoint = onCall(
       request.data.sourceId, 100,
     );
     const index = Number(request.data.section);
-
-    const {data} =
-      await requireSource(uid, sourceId);
-
-    const section = sectionOf(data, index);
-    const id = hash(
-      `${uid}:${sourceId}:${index}`,
-    );
-
-    const ref = db.doc(
-      `nubiPrivateCheckpoints/${id}`,
-    );
-
-    let snap = await ref.get();
-    let question;
-
-    if (snap.exists) {
-      question = snap.data();
-    } else {
-      const text = await loadText(sourceId);
-      const made = await makeMcqs(uid, sourceId, text, {
-        count: 1, pages: sectionPages(section), seed: index,
-      });
-      if (!made.length) {
-        fail("NUBi could not make a checked question for this section. Please try again.");
-      }
-      question = made[0];
-
-      try {
-        await ref.create({
-          uid,
-          sourceId,
-          section: index,
-          question: question.question,
-          options: question.options,
-          correctIndex: question.correctIndex,
-          explanation: question.explanation,
-          topic: question.topic,
-          page: question.page,
-        });
-      } catch (error) {
-        if (error.code !== 6) throw error;
-        snap = await ref.get();
-        question = snap.data();
-      }
-    }
-
-    return {
-      question: question.question,
-      options: question.options,
-      section: index,
-    };
-  },
-);
-
-exports.nubiCheckpointAnswer = onCall(
-  callableOptions,
-  async (request) => {
-    const uid = userId(request);
-    const sourceId = stringValue(
-      request.data.sourceId, 100,
-    );
-    const index = Number(request.data.section);
-    const choice = Number(request.data.choice);
 
     const {ref, data} =
       await requireSource(uid, sourceId);
     sectionOf(data, index);
 
-    if (!Number.isInteger(choice) ||
-        choice < 0 || choice > 3) {
-      fail("Invalid choice.");
-    }
+    // Counted once per section, so XP cannot be earned twice.
+    const firstTime = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const done = snap.data().completedSections || [];
+      if (done.includes(index)) return false;
+      tx.update(ref, {
+        completedSections:
+          C.admin.firestore.FieldValue.arrayUnion(index),
+        currentSection: Math.min(
+          index + 1,
+          data.sections.length - 1,
+        ),
+        updatedAt: now(),
+      });
+      return true;
+    });
 
-    const questionRef = db.doc(
-      `nubiPrivateCheckpoints/${hash(
-        `${uid}:${sourceId}:${index}`,
-      )}`,
-    );
-    const questionSnap = await questionRef.get();
-
-    if (!questionSnap.exists) {
-      fail("Start this checkpoint first.");
-    }
-
-    const question = questionSnap.data();
-    const correct =
-      choice === question.correctIndex;
-
-    const answerRef = db.doc(
-      `users/${uid}/checkpointAnswers/${hash(
-        `${sourceId}:${index}`,
-      )}`,
-    );
-
-    const firstAttempt = await db.runTransaction(
-      async (tx) => {
-        const existing = await tx.get(answerRef);
-        if (existing.exists) return false;
-
-        tx.create(answerRef, {
-          sourceId,
-          section: index,
-          choice,
-          correct,
-          createdAt: now(),
-        });
-
-        if (correct) {
-          tx.update(ref, {
-            completedSections:
-              C.admin.firestore.FieldValue
-                .arrayUnion(index),
-            currentSection: Math.min(
-              index + 1,
-              data.sections.length - 1,
-            ),
-            updatedAt: now(),
-          });
-        }
-        return true;
-      },
-    );
-
-    let earned = 0;
-
-    if (firstAttempt && correct) {
-      earned += await grantXp(
-        uid,
-        `checkpoint:${sourceId}:${index}`,
-        "checkpoint",
-        XP.checkpoint,
-      );
-      earned += await grantXp(
+    const earned = firstTime
+      ? await grantXp(
         uid,
         `section:${sourceId}:${index}`,
         "tutorSection",
         XP.tutorSection,
-      );
-    }
+      )
+      : 0;
 
-    return {
-      correct,
-      correctIndex: question.correctIndex,
-      explanation: question.explanation,
-      page: question.page || null,
-      earned,
-      firstAttempt,
-    };
-  },
-);
-
-exports.nubiCreateQuiz = onCall(
-  {...callableOptions, timeoutSeconds: 300},
-  async (request) => {
-    const uid = userId(request);
-    const sourceId = stringValue(
-      request.data.sourceId, 100,
-    );
-
-    const count = setSize(request.data.count, 5);
-    const {data} =
-      await requireSource(uid, sourceId);
-    const section = request.data.section === undefined || request.data.section === null
-      ? null : sectionAt(data, Number(request.data.section));
-
-    const text = await loadText(sourceId);
-    const earlier = await earlierSets(uid, "quizzes", sourceId, "question");
-    const questions = await makeMcqs(uid, sourceId, text, {
-      count,
-      pages: sectionPages(section),
-      previous: earlier.texts,
-      seed: earlier.count,
-    });
-
-    if (!questions.length) {
-      fail("NUBi could not make questions that match your lecture well enough. Please try again or choose another section.");
-    }
-
-    const quizRef = db.collection(
-      `users/${uid}/quizzes`,
-    ).doc();
-
-    const privateRef = db.doc(
-      `nubiPrivateQuizzes/${quizRef.id}`,
-    );
-
-    const publicQuestions = questions.map((q) => ({
-      question: q.question,
-      options: q.options,
-      topic: q.topic,
-      page: q.page,
-    }));
-
-    const batch = db.batch();
-
-    batch.create(quizRef, {
-      sourceId,
-      title: section ? `${data.title}: ${section.title}` : data.title,
-      count: questions.length,
-      requested: count,
-      questions: publicQuestions,
-      pagesAreParts: text.data.pagesAreParts === true,
-      mode: "practice",
-      createdAt: now(),
-    });
-
-    batch.create(privateRef, {
-      uid,
-      sourceId,
-      questions: questions.map((q) => ({
-        question: q.question,
-        options: q.options,
-        correctIndex: q.correctIndex,
-        explanation: q.explanation,
-        topic: q.topic,
-        page: q.page,
-        sourceQuote: q.sourceQuote,
-      })),
-    });
-
-    await batch.commit();
-
-    return {quizId: quizRef.id, count: questions.length, requested: count};
-  },
-);
-
-exports.nubiQuizAnswer = onCall(
-  callableOptions,
-  async (request) => {
-    const uid = userId(request);
-    const quizId = stringValue(
-      request.data.quizId, 100,
-    );
-    const index = Number(request.data.question);
-    const choice = Number(request.data.choice);
-
-    const quizRef = db.doc(
-      `users/${uid}/quizzes/${quizId}`,
-    );
-    const secretRef = db.doc(
-      `nubiPrivateQuizzes/${quizId}`,
-    );
-
-    const [quiz, secretQuiz] = await Promise.all([
-      quizRef.get(),
-      secretRef.get(),
-    ]);
-
-    if (!quiz.exists ||
-        !secretQuiz.exists ||
-        secretQuiz.data().uid !== uid) {
-      fail("Quiz not found.");
-    }
-
-    const question =
-      secretQuiz.data().questions[index];
-
-    if (!question ||
-        !Number.isInteger(choice) ||
-        choice < 0 || choice > 3) {
-      fail("Invalid question or choice.");
-    }
-
-    const attemptRef = quizRef
-      .collection("answers")
-      .doc(String(index));
-
-    const created = await db.runTransaction(
-      async (tx) => {
-        const old = await tx.get(attemptRef);
-        if (old.exists) return false;
-
-        tx.create(attemptRef, {
-          choice,
-          correct:
-            choice === question.correctIndex,
-          createdAt: now(),
-        });
-        return true;
-      },
-    );
-
-    let earned = 0;
-    const correct =
-      choice === question.correctIndex;
-
-    if (created && correct) {
-      earned = await grantXp(
-        uid,
-        `quiz:${quizId}:${index}`,
-        "mcq",
-        XP.mcq,
-      );
-    }
-
-    return {
-      correct,
-      correctIndex: question.correctIndex,
-      explanation: question.explanation,
-      page: question.page || null,
-      earned,
-      firstAttempt: created,
-    };
-  },
-);
-
-exports.nubiCreateFlashcards = onCall(
-  {...callableOptions, timeoutSeconds: 300},
-  async (request) => {
-    const uid = userId(request);
-    const sourceId = stringValue(
-      request.data.sourceId, 100,
-    );
-    const count = setSize(request.data.count, 10);
-    const {data} =
-      await requireSource(uid, sourceId);
-    const section = request.data.section === undefined || request.data.section === null
-      ? null : sectionAt(data, Number(request.data.section));
-
-    const text = await loadText(sourceId);
-    const earlier = await earlierSets(uid, "flashcardDecks", sourceId, "front");
-    const made = await makeCards(uid, sourceId, text, {
-      count,
-      pages: sectionPages(section),
-      previous: earlier.texts,
-      seed: earlier.count,
-    });
-
-    if (!made.length) {
-      fail("NUBi could not make flashcards that match your lecture well enough. Please try again.");
-    }
-
-    const cards = made.map((card) => ({
-      front: card.front,
-      back: card.back,
-      type: card.type,
-      page: card.page,
-      intervalDays: 0,
-      nextDueAt: 0,
-      reviewed: 0,
-    }));
-
-    const deck = db.collection(
-      `users/${uid}/flashcardDecks`,
-    ).doc();
-
-    await deck.create({
-      sourceId,
-      title: section ? `${data.title}: ${section.title}` : data.title,
-      cards,
-      requested: count,
-      pagesAreParts: text.data.pagesAreParts === true,
-      createdAt: now(),
-      updatedAt: now(),
-    });
-
-    return {deckId: deck.id, count: cards.length, requested: count};
-  },
-);
-
-exports.nubiReviewCard = onCall(
-  callableOptions,
-  async (request) => {
-    const uid = userId(request);
-    const deckId = stringValue(
-      request.data.deckId, 100,
-    );
-    const index = Number(request.data.cardIndex);
-    const rating = stringValue(
-      request.data.rating, 10,
-    );
-
-    if (!["again", "hard", "good", "easy"]
-        .includes(rating)) {
-      fail("Invalid review rating.");
-    }
-
-    const ref = db.doc(
-      `users/${uid}/flashcardDecks/${deckId}`,
-    );
-
-    const result = await db.runTransaction(
-      async (tx) => {
-        const snap = await tx.get(ref);
-        if (!snap.exists) fail("Deck not found.");
-
-        const cards = snap.data().cards || [];
-        const card = cards[index];
-
-        if (!card) fail("Card not found.");
-
-        const current = Date.now();
-
-        if ((card.nextDueAt || 0) > current) {
-          fail("This card is not due for review.");
-        }
-
-        const previous = card.intervalDays || 0;
-        const intervals = {
-          again: 0,
-          hard: Math.max(1, previous),
-          good: Math.max(2, previous * 2 || 2),
-          easy: Math.max(4, previous * 3 || 4),
-        };
-
-        const nextDays = intervals[rating];
-
-        cards[index] = {
-          ...card,
-          reviewed: (card.reviewed || 0) + 1,
-          intervalDays: nextDays,
-          nextDueAt: current +
-            (rating === "again"
-              ? 10 * 60 * 1000
-              : nextDays * 86400000),
-          lastRating: rating,
-        };
-
-        tx.update(ref, {
-          cards,
-          updatedAt: now(),
-        });
-
-        return {
-          reviewNumber: cards[index].reviewed,
-          nextDueAt: cards[index].nextDueAt,
-        };
-      },
-    );
-
-    let earned = 0;
-
-    if (rating === "good" || rating === "easy") {
-      earned = await grantXp(
-        uid,
-        `card:${deckId}:${index}:${
-          result.reviewNumber
-        }`,
-        "flashcard",
-        XP.flashcard,
-      );
-    }
-
-    return {...result, earned};
+    return {completed: true, firstTime, earned};
   },
 );
 
@@ -1657,30 +992,6 @@ exports.nubiDescribeImage = onCall(
 // DELETING
 //===================================================
 
-exports.nubiDeleteSet = onCall(
-  callableOptions,
-  async (request) => {
-    const uid = userId(request);
-    const id = stringValue(request.data.id, 100);
-    const kind = request.data.kind;
-    if (!id || !["quiz", "deck"].includes(kind)) invalid("Invalid set.");
-
-    if (kind === "quiz") {
-      const quiz = db.doc(`users/${uid}/quizzes/${id}`);
-      if (!(await quiz.get()).exists) fail("Quiz not found.");
-      await db.recursiveDelete(quiz);
-      const hidden = db.doc(`nubiPrivateQuizzes/${id}`);
-      const snap = await hidden.get();
-      if (snap.exists && snap.data().uid === uid) await hidden.delete();
-    } else {
-      const deck = db.doc(`users/${uid}/flashcardDecks/${id}`);
-      if (!(await deck.get()).exists) fail("Deck not found.");
-      await deck.delete();
-    }
-    return {deleted: true};
-  },
-);
-
 exports.nubiDeleteSource = onCall(
   callableOptions,
   async (request) => {
@@ -1697,8 +1008,6 @@ exports.nubiDeleteSource = onCall(
     }
 
     const dependentCollections = [
-      "quizzes",
-      "flashcardDecks",
       "tutorSessions",
       "nubiAnswerCache",
     ];
@@ -1711,18 +1020,9 @@ exports.nubiDeleteSource = onCall(
       ).get();
 
       for (const doc of query.docs) {
-        if (collection === "quizzes") {
-          await db.doc(`nubiPrivateQuizzes/${doc.id}`).delete();
-        }
         await db.recursiveDelete(doc.ref);
       }
     }
-
-    const checkpoints = await db.collection("nubiPrivateCheckpoints")
-      .where("uid", "==", uid)
-      .where("sourceId", "==", sourceId)
-      .get();
-    for (const doc of checkpoints.docs) await doc.ref.delete();
 
     // The student asked to delete the lecture, so the
     // original file goes too.
@@ -1755,7 +1055,7 @@ exports.nubiDeleteSource = onCall(
     return {
       deleted: true,
       message:
-        "Associated generated records deleted. "
+        "The lecture, its file and its AI sessions were deleted. "
         + "Previously earned XP is retained.",
     };
   },

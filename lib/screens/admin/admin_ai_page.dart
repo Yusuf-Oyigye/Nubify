@@ -46,8 +46,7 @@ class AdminAiPage extends StatelessWidget {
             children: <Widget>[
               AdminKpiCard(label: 'AI requests (all)', icon: Icons.auto_awesome_rounded, color: AdminColors.violet, load: () => AdminService.count(usage), records: usage,),
               AdminKpiCard(label: 'Study sessions (tutor)', icon: Icons.school_rounded, load: () => feature('tutor'), records: usage.where('feature', isEqualTo: 'tutor')),
-              AdminKpiCard(label: 'Question sets generated', icon: Icons.quiz_rounded, load: () => feature('quiz'), records: usage.where('feature', isEqualTo: 'quiz')),
-              AdminKpiCard(label: 'Flashcard sets generated', icon: Icons.style_rounded, load: () => feature('flashcards'), records: usage.where('feature', isEqualTo: 'flashcards')),
+              AdminKpiCard(label: 'Pictures described', icon: Icons.image_search_rounded, load: () => feature('vision'), records: usage.where('feature', isEqualTo: 'vision')),
               AdminKpiCard(label: 'Files processed', icon: Icons.upload_file_rounded, load: () => feature('import'), records: usage.where('feature', isEqualTo: 'import')),
               AdminKpiCard(label: 'MindRush games', icon: Icons.bolt_rounded, load: () => feature('mindrush'), records: usage.where('feature', isEqualTo: 'mindrush')),
             ],
@@ -347,8 +346,6 @@ class _AiSettings extends StatefulWidget {
 class _AiSettingsState extends State<_AiSettings> {
   static const Map<String, String> _features = <String, String>{
     'tutor': 'Tutor (questions and answers)',
-    'quiz': 'Quizzes and checkpoints',
-    'flashcards': 'Flashcards',
     'import': 'Lesson outlines for uploaded files',
     'vision': 'Describe picture (picture model)',
     'mindrush': 'MindRush games',
@@ -357,13 +354,7 @@ class _AiSettingsState extends State<_AiSettings> {
   static const Map<String, String> _policies = <String, String>{
     'warn': 'Only alert me',
     'limit': 'Lower each student\'s daily limit',
-    'essential': 'Keep questions, pause new sets and pictures',
-  };
-
-  static const Map<String, String> _checks = <String, String>{
-    'weak': 'Only questions the rules find weak (recommended)',
-    'always': 'Every question (more AI requests)',
-    'never': 'Never (rules only)',
+    'essential': 'Keep questions, pause pictures and MindRush',
   };
 
   final TextEditingController _model = TextEditingController();
@@ -383,7 +374,6 @@ class _AiSettingsState extends State<_AiSettings> {
   int _files = 3;
   int _photos = 3;
   String _policy = 'warn';
-  String _check = 'weak';
   bool _fallbackForWeak = true;
   bool _loaded = false;
   bool _saving = false;
@@ -411,7 +401,6 @@ class _AiSettingsState extends State<_AiSettings> {
             .map((Map p) => '${p['model']} = ${p['input']}, ${p['output']}')
             .join('\n');
         _policy = _policies.containsKey(d['budgetPolicy']) ? d['budgetPolicy'] as String : 'warn';
-        _check = _checks.containsKey(d['verifyMcqs']) ? d['verifyMcqs'] as String : 'weak';
         _fallbackForWeak = d['fallbackOnLowSupport'] != false;
         final Map<String, dynamic> features = (d['features'] as Map<String, dynamic>?) ?? <String, dynamic>{};
         for (final String f in _features.keys) {
@@ -460,7 +449,6 @@ class _AiSettingsState extends State<_AiSettings> {
           'fallbackModel': _fallback.text.trim(),
           'visionModel': _vision.text.trim(),
           'fallbackOnLowSupport': _fallbackForWeak,
-          'verifyMcqs': _check,
           'perStudentDailyLimit': _perStudent,
           'dailyFileUploads': _files,
           'dailyPhotoUploads': _photos,
@@ -555,7 +543,6 @@ class _AiSettingsState extends State<_AiSettings> {
                   title: const Text('Use the fallback model for answers that do not match the lecture'),
                 ),
                 _field(_vision, 'Picture model (empty = off)', hint: 'Reads photos only when a student taps Describe picture, e.g. qwen/qwen3.6-27b'),
-                _choice('Extra AI check of MCQ answer keys', _check, _checks, (String v) => _check = v),
                 _numbers('NUBi requests per student per day', _perStudent, _requestOptions,
                     (int n) => '$n requests a day', (int v) => _perStudent = v),
                 _numbers('New lecture files per student per day', _files, _uploadOptions,

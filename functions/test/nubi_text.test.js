@@ -96,16 +96,6 @@ test("level 1 context stays near 500 tokens", () => {
   assert.ok(text.length <= 1800 + 40, `context ${text.length} chars`);
 });
 
-test("study chunks spread over the lecture and change with the seed", () => {
-  // A longer lecture: the six pages three times over.
-  const pages = [0, 1, 2].flatMap((k) => LECTURE.map((p) => ({n: p.n + k * 6, text: p.text})));
-  const chunks = T.chunkPages(pages);
-  const a = T.studyChunks(chunks, {count: 3, seed: 0, maxChars: 6000}).map((c) => c.i);
-  const b = T.studyChunks(chunks, {count: 3, seed: 1, maxChars: 6000}).map((c) => c.i);
-  assert.ok(a.length >= 2);
-  assert.notDeepEqual(a, b);
-});
-
 test("Word and text files are split into parts", () => {
   const parts = T.splitIntoParts(("Paragraph about cortisol. ".repeat(40) + "\n\n").repeat(6));
   assert.ok(parts.length >= 2);

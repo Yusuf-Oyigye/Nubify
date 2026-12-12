@@ -79,63 +79,6 @@ String nubiPageLabel(BuildContext context, Object? page, {bool parts = false}) {
       : context.tr('p. {page}', {'page': page ?? ''});
 }
 
-/// Asks how many MCQs or flashcards to make: 3, 5 or 10.
-Future<int?> nubiPickSetSize(BuildContext context, {required bool cards}) {
-  return showDialog<int>(
-    context: context,
-    builder: (dialogContext) => SimpleDialog(
-      title: Text(context.tr(cards ? 'How many flashcards?' : 'How many MCQs?')),
-      children: [
-        for (final int count in NubiService.setSizes)
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, count),
-            child: Text(context.tr(
-              cards ? '{count} flashcards' : '{count} questions',
-              {'count': count},
-            )),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 6, 24, 4),
-          child: Text(
-            context.tr('Every item is checked against your lecture. If fewer pass the check, you get fewer.'),
-            style: Theme.of(dialogContext).textTheme.bodySmall,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Confirms, then deletes one saved set from My Deck.
-Future<bool> nubiDeleteSet(BuildContext context, {required String kind, required String id}) async {
-  final bool? yes = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(context.tr(kind == 'quiz' ? 'Delete these MCQs?' : 'Delete these flashcards?')),
-      content: Text(context.tr('This set will be removed from My Deck. Earned XP stays.')),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: Text(context.tr('Cancel')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
-          child: Text(context.tr('Delete')),
-        ),
-      ],
-    ),
-  );
-  if (yes != true || !context.mounted) return false;
-  try {
-    await NubiService.deleteSet(kind, id);
-    if (context.mounted) nubiMessage(context, context.tr('Deleted.'));
-    return true;
-  } catch (error) {
-    if (context.mounted) nubiMessage(context, error);
-    return false;
-  }
-}
-
 Widget nubiEmpty(String message) {
   return Center(
     child: Padding(
@@ -163,7 +106,7 @@ class NubiDeckScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 6,
+      length: 4,
       initialIndex: initialTab,
       child: Scaffold(
         appBar: AppBar(
@@ -174,8 +117,6 @@ class NubiDeckScreen extends StatelessWidget {
               Tab(text: context.tr('All')),
               Tab(text: context.tr('Continue Learning')),
               Tab(text: context.tr('AI Sessions')),
-              Tab(text: context.tr('Flashcards')),
-              Tab(text: context.tr('MCQs')),
               Tab(text: context.tr('Completed')),
             ],
           ),
@@ -185,8 +126,6 @@ class NubiDeckScreen extends StatelessWidget {
             _AllTab(),
             _SourcesTab(unfinishedOnly: true),
             _SessionsTab(),
-            _DecksTab(),
-            _QuizzesTab(),
             _SourcesTab(completedOnly: true),
           ],
         ),
@@ -368,9 +307,8 @@ class _SourceCard extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.tr('Delete this lecture?')),
-        content: Text(context.tr('The uploaded file, its AI sessions, flashcards '
-              'and quizzes will be deleted. '
-              'Earned XP will remain in your history.'),
+        content: Text(context.tr('The uploaded file and its AI sessions '
+              'will be deleted. Earned XP will remain in your history.'),
         ),
         actions: [
           TextButton(
@@ -393,88 +331,6 @@ class _SourceCard extends StatelessWidget {
       await NubiService.deleteSource(sourceId);
       if (context.mounted) {
         nubiMessage(context, context.tr('Lecture deleted.'));
-      }
-    } catch (error) {
-      if (context.mounted) {
-        nubiMessage(context, error);
-      }
-    }
-  }
-
-  // Tells the student when fewer items passed the check
-  // than they asked for.
-  static void _fewer(BuildContext context, Map<String, dynamic> data, {required bool cards}) {
-    final int made = (data['count'] as num?)?.toInt() ?? 0;
-    final int asked = (data['requested'] as num?)?.toInt() ?? made;
-    if (made < asked) {
-      nubiMessage(context, context.tr(
-        cards
-            ? 'Only {made} of {asked} flashcards could be checked against your lecture, so you got {made}.'
-            : 'Only {made} of {asked} questions could be checked against your lecture, so you got {made}.',
-        {'made': made, 'asked': asked},
-      ));
-    }
-  }
-
-  Future<void> _generateQuiz(
-      BuildContext context,
-      String sourceId,
-      ) async {
-    final count = await nubiPickSetSize(context, cards: false);
-
-    if (count == null || !context.mounted) return;
-
-    try {
-      nubiMessage(
-        context,
-        context.tr('Generating {count} questions...', {'count': count}),
-      );
-
-      final data = await NubiService.createQuiz(
-        sourceId, count,
-      );
-
-      if (context.mounted) {
-        _fewer(context, data, cards: false);
-        nubiOpen(
-          context,
-          NubiQuizRunScreen(
-            quizId: data['quizId'].toString(),
-          ),
-        );
-      }
-    } catch (error) {
-      if (context.mounted) {
-        nubiMessage(context, error);
-      }
-    }
-  }
-
-  Future<void> _generateCards(
-      BuildContext context,
-      String sourceId,
-      ) async {
-    final count = await nubiPickSetSize(context, cards: true);
-
-    if (count == null || !context.mounted) return;
-
-    try {
-      nubiMessage(
-        context,
-        context.tr('Generating flashcards...'),
-      );
-
-      final data =
-      await NubiService.createFlashcards(sourceId, count);
-
-      if (context.mounted) {
-        _fewer(context, data, cards: true);
-        nubiOpen(
-          context,
-          NubiFlashcardsRunScreen(
-            deckId: data['deckId'].toString(),
-          ),
-        );
       }
     } catch (error) {
       if (context.mounted) {
@@ -532,11 +388,6 @@ class _SourceCard extends StatelessWidget {
     final ready = status == 'ready';
     final failed = status == 'failed';
     final photo = data['kind'] == 'image';
-    // A photo with almost no text has nothing to make
-    // questions from until NUBi has described it.
-    final canMakeSets = ready &&
-        !(data['fewText'] == true &&
-            (data['visualDescription'] ?? '').toString().isEmpty);
 
     final completed =
         (data['completedSections'] as List?)
@@ -590,11 +441,7 @@ class _SourceCard extends StatelessWidget {
               )
             : PopupMenuButton<String>(
                 onSelected: (action) {
-                  if (action == 'quiz') {
-                    _generateQuiz(context, doc.id);
-                  } else if (action == 'cards') {
-                    _generateCards(context, doc.id);
-                  } else if (action == 'describe') {
+                  if (action == 'describe') {
                     _describe(context, doc.id);
                   } else if (action == 'retry') {
                     _retry(context, data);
@@ -607,16 +454,6 @@ class _SourceCard extends StatelessWidget {
                     PopupMenuItem(
                       value: 'describe',
                       child: Text(context.tr('Describe picture')),
-                    ),
-                  if (canMakeSets)
-                    PopupMenuItem(
-                      value: 'quiz',
-                      child: Text(context.tr('Generate MCQs')),
-                    ),
-                  if (canMakeSets)
-                    PopupMenuItem(
-                      value: 'cards',
-                      child: Text(context.tr('Generate Flashcards')),
                     ),
                   if (failed)
                     PopupMenuItem(
@@ -711,127 +548,6 @@ class _SessionTile extends StatelessWidget {
 }
 
 // ===========================================
-// SAVED FLASHCARD DECKS
-// ===========================================
-
-class _DecksTab extends StatelessWidget {
-  const _DecksTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: NubiService.decks
-          .orderBy('createdAt', descending: true)
-          .limit(40)
-          .snapshots(),
-      builder: (context, snap) {
-        if (!snap.hasData) {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
-        }
-
-        final docs = snap.data!.docs;
-
-        if (docs.isEmpty) {
-          return nubiEmpty(
-            context.tr('No flashcards yet. Open a lecture '
-                'and choose Generate Flashcards.'),
-          );
-        }
-
-        return ListView(
-          children: docs.map((doc) => ListTile(
-            leading: const Icon(
-              Icons.style_rounded,
-              color: Color(0xFF14B8A6),
-            ),
-            title: Text(
-              (doc.data()['title'] ?? context.tr('Deck'))
-                  .toString(),
-            ),
-            subtitle: Text(
-              context.tr('{count} cards', {
-                'count': (doc.data()['cards'] as List?)?.length ?? 0,
-              }),
-            ),
-            onTap: () => nubiOpen(
-              context,
-              NubiFlashcardsRunScreen(deckId: doc.id),
-            ),
-            trailing: IconButton(
-              tooltip: context.tr('Delete'),
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () => nubiDeleteSet(context, kind: 'deck', id: doc.id),
-            ),
-          )).toList(),
-        );
-      },
-    );
-  }
-}
-
-// ===========================================
-// SAVED QUIZZES
-// ===========================================
-
-class _QuizzesTab extends StatelessWidget {
-  const _QuizzesTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: NubiService.quizzes
-          .orderBy('createdAt', descending: true)
-          .limit(40)
-          .snapshots(),
-      builder: (context, snap) {
-        if (!snap.hasData) {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
-        }
-
-        final docs = snap.data!.docs;
-
-        if (docs.isEmpty) {
-          return nubiEmpty(
-            context.tr('No quizzes yet. Generate MCQs '
-                'from one of your lectures.'),
-          );
-        }
-
-        return ListView(
-          children: docs.map((doc) => ListTile(
-            leading: const Icon(
-              Icons.quiz_rounded,
-              color: Color(0xFF4338CA),
-            ),
-            title: Text(
-              (doc.data()['title'] ?? context.tr('Quiz'))
-                  .toString(),
-            ),
-            subtitle: Text(
-              context.tr('{count} questions', {'count': doc.data()['count'] ?? 0}),
-            ),
-            // Opening a saved set never asks the AI again.
-            onTap: () => nubiOpen(
-              context,
-              NubiQuizRunScreen(quizId: doc.id),
-            ),
-            trailing: IconButton(
-              tooltip: context.tr('Delete'),
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () => nubiDeleteSet(context, kind: 'quiz', id: doc.id),
-            ),
-          )).toList(),
-        );
-      },
-    );
-  }
-}
-
-// ===========================================
 // BATCH 4: INTERACTIVE AI TUTOR
 // ===========================================
 
@@ -859,8 +575,6 @@ class _NubiTutorScreenState
 
   String? _sessionId;
   Map<String, dynamic>? _source;
-  Map<String, dynamic>? _checkpoint;
-  Map<String, dynamic>? _feedback;
 
   int _sectionIndex = 0;
   bool _busy = false;
@@ -1023,54 +737,36 @@ class _NubiTutorScreenState
     );
   }
 
-  Future<void> _startCheckpoint() async {
+  // "Mark section as done": saves progress and gives XP
+  // once per section. No AI, so it costs nothing.
+  Future<void> _markDone() async {
     if (_busy || widget.sourceId == null) return;
 
     setState(() => _busy = true);
 
     try {
-      final result = await NubiService.call(
-        'nubiCheckpoint',
-        {
-          'sourceId': widget.sourceId,
-          'section': _sectionIndex,
-        },
+      final result = await NubiService.completeSection(
+        widget.sourceId!,
+        _sectionIndex,
       );
 
-      if (mounted) {
-        setState(() {
-          _checkpoint = result;
-          _feedback = null;
-        });
-      }
-    } catch (error) {
-      if (mounted) nubiMessage(context, error);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+      if (!mounted) return;
 
-  Future<void> _answerCheckpoint(int choice) async {
-    if (_busy || widget.sourceId == null ||
-        _feedback != null) {
-      return;
-    }
+      setState(() {
+        final done = List<dynamic>.from(
+          (_source?['completedSections'] as List?) ?? const [],
+        );
+        if (!done.contains(_sectionIndex)) done.add(_sectionIndex);
+        _source = {...?_source, 'completedSections': done};
+      });
 
-    setState(() => _busy = true);
-
-    try {
-      final result = await NubiService.call(
-        'nubiCheckpointAnswer',
-        {
-          'sourceId': widget.sourceId,
-          'section': _sectionIndex,
-          'choice': choice,
-        },
+      final earned = (result['earned'] as num?)?.toInt() ?? 0;
+      nubiMessage(
+        context,
+        earned > 0
+            ? context.tr('Section done. +{xp} NUBi XP', {'xp': earned})
+            : context.tr('Section done.'),
       );
-
-      if (mounted) {
-        setState(() => _feedback = result);
-      }
     } catch (error) {
       if (mounted) nubiMessage(context, error);
     } finally {
@@ -1083,8 +779,6 @@ class _NubiTutorScreenState
 
     setState(() {
       _sectionIndex = index;
-      _checkpoint = null;
-      _feedback = null;
     });
   }
 
@@ -1186,6 +880,9 @@ class _NubiTutorScreenState
 
     final lastAnswer = _messages.lastIndexWhere((m) => m['role'] == 'assistant');
 
+    final sectionDone = ((_source?['completedSections'] as List?) ?? const [])
+        .contains(_sectionIndex);
+
     return nubiPage(
       hasSource
           ? (_source?['title'] ?? context.tr('NUBi Tutor')).toString()
@@ -1253,50 +950,17 @@ class _NubiTutorScreenState
                         ),
                       ],
                     ),
-                    FilledButton.tonal(
-                      onPressed: _startCheckpoint,
-                      child: Text(context.tr('Quick Knowledge Check'),
+                    FilledButton.tonalIcon(
+                      onPressed: sectionDone || _busy ? null : _markDone,
+                      icon: Icon(
+                        sectionDone
+                            ? Icons.check_circle_rounded
+                            : Icons.check_rounded,
                       ),
+                      label: Text(context.tr(
+                        sectionDone ? 'Section done' : 'Mark section as done',
+                      )),
                     ),
-                  ],
-                ),
-              ),
-            ),
-
-          if (_checkpoint != null)
-            Card(
-              margin: const EdgeInsets.all(12),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  children: [
-                    Text(
-                      _checkpoint!['question'].toString(),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    for (int i = 0;
-                    i < (_checkpoint!['options'] as List)
-                        .length;
-                    i++)
-                      ListTile(
-                        title: Text(
-                          (_checkpoint!['options'] as List)[i]
-                              .toString(),
-                        ),
-                        onTap: _feedback == null
-                            ? () => _answerCheckpoint(i)
-                            : null,
-                      ),
-                    if (_feedback != null)
-                      Text(
-                        '${_feedback!['correct'] == true ? context.tr('Correct!') : context.tr('Incorrect.')} '
-                            '${_feedback!['explanation'] ?? ''} '
-                            '${_feedback!['page'] != null ? '(${nubiPageLabel(context, _feedback!['page'], parts: _source?['pagesAreParts'] == true)}) ' : ''}'
-                            '${context.tr('XP: {xp}', {'xp': _feedback!['earned'] ?? 0})}',
-                      ),
                   ],
                 ),
               ),
@@ -1380,460 +1044,6 @@ class _NubiTutorScreenState
           ),
         ],
       ),
-    );
-  }
-}
-
-// ===========================================
-// BATCH 6: MCQ QUIZ RUNNER
-// ===========================================
-
-class NubiQuizRunScreen extends StatefulWidget {
-  const NubiQuizRunScreen({
-    super.key,
-    required this.quizId,
-  });
-
-  final String quizId;
-
-  @override
-  State<NubiQuizRunScreen> createState() =>
-      _NubiQuizRunScreenState();
-}
-
-class _NubiQuizRunScreenState
-    extends State<NubiQuizRunScreen> {
-  int _index = 0;
-  int _correct = 0;
-  bool _busy = false;
-  Map<String, dynamic>? _feedback;
-  final Set<int> _attempted = {};
-
-  Future<void> _submit(int choice) async {
-    if (_busy || _feedback != null) return;
-
-    setState(() => _busy = true);
-
-    try {
-      final result =
-      await NubiService.submitQuizAnswer(
-        widget.quizId,
-        _index,
-        choice,
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        _feedback = result;
-        if (_attempted.add(_index) &&
-            result['correct'] == true &&
-            result['firstAttempt'] == true) {
-          _correct++;
-        }
-      });
-    } catch (error) {
-      if (mounted) nubiMessage(context, error);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: NubiService.quizzes
-          .doc(widget.quizId)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return nubiPage(
-            context.tr('MCQs'),
-            const Center(
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
-
-        final data = snapshot.data!.data();
-
-        if (data == null) {
-          return nubiPage(
-            context.tr('MCQs'),
-            nubiEmpty(context.tr('Quiz not found.')),
-          );
-        }
-
-        final questions =
-            (data['questions'] as List?) ?? [];
-
-        if (questions.isEmpty) {
-          return nubiPage(
-            context.tr('MCQs'),
-            nubiEmpty(context.tr('No questions found.')),
-          );
-        }
-
-        if (_index >= questions.length) {
-          return nubiPage(
-            context.tr('Quiz Results'),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '$_correct/${questions.length} correct',
-                    style: Theme.of(context)
-                        .textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    context.tr('Accuracy: {count}%', {'count': (_correct * 100 / questions.length).round()}),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () =>
-                        Navigator.pop(context),
-                    child: Text(context.tr('Back to My Deck')),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        final question = Map<String, dynamic>.from(
-          questions[_index] as Map,
-        );
-
-        final options =
-            (question['options'] as List?) ?? [];
-
-        return nubiPage(
-          context.tr('MCQs'),
-          actions: [
-            IconButton(
-              tooltip: context.tr('Delete'),
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () async {
-                if (await nubiDeleteSet(context, kind: 'quiz', id: widget.quizId) &&
-                    context.mounted) {
-                  Navigator.pop(context);
-                }
-              },
-            ),
-          ],
-          ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              Text(
-                context.tr('Question {index}/{count}', {'index': _index + 1, 'count': questions.length}),
-                style: const TextStyle(
-                  color: nubiBlue,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              Text(
-                question['question'].toString(),
-                style: Theme.of(context)
-                    .textTheme.titleLarge,
-              ),
-
-              const SizedBox(height: 18),
-
-              for (int i = 0; i < options.length; i++)
-                Card(
-                  child: ListTile(
-                    leading: Text(
-                      String.fromCharCode(65 + i),
-                    ),
-                    title: Text(
-                      options[i].toString(),
-                    ),
-                    onTap: _busy ||
-                        _feedback != null
-                        ? null
-                        : () => _submit(i),
-                  ),
-                ),
-
-              if (_busy)
-                const LinearProgressIndicator(),
-
-              if (_feedback != null) ...[
-                const SizedBox(height: 15),
-
-                Text(
-                  _feedback!['correct'] == true
-                      ? context.tr('Correct!')
-                      : context.tr('Incorrect'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                Text(
-                  (_feedback!['explanation'] ?? '')
-                      .toString(),
-                ),
-
-                if (_feedback!['page'] != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '📖 ${context.tr('From your lecture')} · '
-                      '${nubiPageLabel(context, _feedback!['page'], parts: data['pagesAreParts'] == true)}',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF10B981), fontWeight: FontWeight.w600),
-                    ),
-                  ),
-
-                Text(
-                  context.tr('XP earned: {xp}', {'xp': _feedback!['earned'] ?? 0}),
-                ),
-
-                const SizedBox(height: 16),
-
-                FilledButton(
-                  onPressed: () {
-                    setState(() {
-                      _index++;
-                      _feedback = null;
-                    });
-                  },
-                  child: Text(
-                    _index + 1 == questions.length
-                        ? context.tr('View Results')
-                        : context.tr('Next Question'),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ===========================================
-// BATCH 7: FLASHCARDS
-// ===========================================
-
-class NubiFlashcardsRunScreen
-    extends StatefulWidget {
-  const NubiFlashcardsRunScreen({
-    super.key,
-    required this.deckId,
-  });
-
-  final String deckId;
-
-  @override
-  State<NubiFlashcardsRunScreen> createState() =>
-      _NubiFlashcardsRunScreenState();
-}
-
-class _NubiFlashcardsRunScreenState
-    extends State<NubiFlashcardsRunScreen> {
-  int _index = 0;
-  bool _flipped = false;
-  bool _busy = false;
-
-  Future<void> _rate(String rating) async {
-    if (_busy) return;
-
-    setState(() => _busy = true);
-
-    try {
-      final result =
-      await NubiService.reviewFlashcard(
-        widget.deckId,
-        _index,
-        rating,
-      );
-
-      if (!mounted) return;
-
-      nubiMessage(
-        context,
-        '+${result['earned'] ?? 0} NUBi XP',
-      );
-
-      setState(() {
-        _index++;
-        _flipped = false;
-      });
-    } catch (error) {
-      if (mounted) nubiMessage(context, error);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: NubiService.decks
-          .doc(widget.deckId)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return nubiPage(
-            context.tr('Flashcards'),
-            const Center(
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
-
-        final cards =
-            (snapshot.data!.data()?['cards'] as List?)
-                ?? [];
-
-        if (_index >= cards.length) {
-          return nubiPage(
-            context.tr('Flashcards'),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.check_circle,
-                    size: 55,
-                    color: Color(0xFF10B981),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(context.tr('Review session complete!'),
-                  ),
-                  FilledButton(
-                    onPressed: () =>
-                        Navigator.pop(context),
-                    child: Text(context.tr('Finish')),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        final card = Map<String, dynamic>.from(
-          cards[_index] as Map,
-        );
-        final bool parts = snapshot.data!.data()?['pagesAreParts'] == true;
-
-        return nubiPage(
-          context.tr('Flashcards'),
-          actions: [
-            IconButton(
-              tooltip: context.tr('Delete'),
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () async {
-                if (await nubiDeleteSet(context, kind: 'deck', id: widget.deckId) &&
-                    context.mounted) {
-                  Navigator.pop(context);
-                }
-              },
-            ),
-          ],
-          Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(
-                  context.tr('Card {index}/{count}', {'index': _index + 1, 'count': cards.length}),
-                ),
-              ),
-
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(
-                        () => _flipped = !_flipped,
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: MediaQuery.of(context)
-                        .disableAnimations
-                        ? Duration.zero
-                        : const Duration(
-                      milliseconds: 260,
-                    ),
-                    child: Container(
-                      key: ValueKey(
-                        '${_index}_$_flipped',
-                      ),
-                      margin: const EdgeInsets.all(20),
-                      padding: const EdgeInsets.all(26),
-                      width: double.infinity,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: _flipped
-                            ? const Color(0xFF4338CA)
-                            : const Color(0xFF0E7490),
-                        borderRadius:
-                        BorderRadius.circular(26),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _flipped
-                                ? card['back'].toString()
-                                : card['front'].toString(),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 23,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (_flipped && card['page'] != null) ...[
-                            const SizedBox(height: 14),
-                            Text(
-                              '📖 ${nubiPageLabel(context, card['page'], parts: parts)}',
-                              style: const TextStyle(color: Colors.white70, fontSize: 13),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              if (!_flipped)
-                Text(context.tr('Tap the card to reveal the answer'),
-                ),
-
-              if (_flipped)
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Wrap(
-                    spacing: 7,
-                    children: [
-                      for (final rating in [
-                        'again', 'hard', 'good', 'easy'
-                      ])
-                        OutlinedButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _rate(rating),
-                          child: Text(
-                            rating.toUpperCase(),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-              if (_busy)
-                const LinearProgressIndicator(),
-            ],
-          ),
-        );
-      },
     );
   }
 }
