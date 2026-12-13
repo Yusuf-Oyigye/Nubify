@@ -100,9 +100,13 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
     MenuScreen(controller: _menuController),
   ];
 
+  // The Home in use (see dispose).
+  static _MobileScreenLayoutState? _current;
+
   @override
   void initState() {
     super.initState();
+    _current = this;
     // People without a profile picture get their faculty avatar.
     unawaited(ProfileService().ensureAvatarPhoto());
     // Counts towards daily / weekly / monthly active users.
@@ -251,9 +255,22 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
 
   @override
   void dispose() {
-    unawaited(AppPresence.instance.stop());
     _adminSubscription?.cancel();
-    AdminService.current.value = AdminAccess.none;
+    // Going back to Home from a screen opened first (a link
+    // or notification) builds a new Home before this one
+    // closes: only the Home still in use may mark you
+    // offline and clear admin access, never an old one.
+    if (identical(_current, this)) {
+      _current = null;
+      unawaited(AppPresence.instance.stop());
+      // After this frame: changing it while the screen tree
+      // is closing would rebuild screens at a forbidden time.
+      scheduleMicrotask(() {
+        if (_current == null) {
+          AdminService.current.value = AdminAccess.none;
+        }
+      });
+    }
     _chatPendingSubscription?.cancel();
     _notificationUnreadSubscription?.cancel();
     _homePlaybackEnabled.value = false;

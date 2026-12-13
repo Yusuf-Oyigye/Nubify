@@ -71,6 +71,7 @@ function applyEvent(state, event, topic) {
   if (event.type !== "like" && event.type !== "repost") {
     state.variants[topic.d] = (state.variants[topic.d] || 0) + 1;
   }
+  if (topic.u) state.personUid = String(topic.u);
   state.lastAtMs = Math.max(state.lastAtMs || 0, t);
   state.firstAtMs = Math.min(state.firstAtMs || t, t);
 }

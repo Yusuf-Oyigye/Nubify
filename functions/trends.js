@@ -50,9 +50,57 @@ function slim(topics) {
   for (const t of topics || []) {
     const k = String(t.k || t.key || "");
     if (!k || seen.has(k) || seen.size >= MAX_TOPICS_PER_EVENT) continue;
-    seen.set(k, {k, d: String(t.d || t.display || k).slice(0, 60), h: (t.h ?? t.hashtag) === true});
+    const entry = {k, d: String(t.d || t.display || k).slice(0, 60), h: (t.h ?? t.hashtag) === true};
+    // A person topic keeps whose profile it opens.
+    if (t.u) entry.u = String(t.u);
+    seen.set(k, entry);
   }
   return [...seen.values()];
+}
+
+// ---------------------------------------------------
+// PEOPLE: @MENTIONS
+//
+// "@username" in a post, comment or reply (the same
+// pattern the app uses) makes that person a topic,
+// "@username", when the name belongs to a real account
+// and is not the writer's own. In NUB Trend a trending
+// person shows their picture and opens their profile.
+// ---------------------------------------------------
+
+const MENTION = /(?<![A-Za-z0-9_.@])@([A-Za-z][A-Za-z0-9_.]{1,19})/g;
+const MAX_PEOPLE = 4;
+
+function mentionedNames(text) {
+  const names = new Set();
+  for (const match of String(text || "").matchAll(MENTION)) {
+    const name = match[1].replace(/\.+$/, "").toLowerCase();
+    if (name.length >= 3) names.add(name);
+    if (names.size >= MAX_PEOPLE) break;
+  }
+  return [...names];
+}
+
+async function uidForUsername(db, name) {
+  const lock = await db.collection("usernames").doc(name).get();
+  const uid = lock.exists ? String((lock.data() || {}).uid || "") : "";
+  if (uid) return uid;
+  // Older profiles from before the username locks.
+  const older = await db.collection("users").where("usernameLower", "==", name).limit(1).get();
+  return older.empty ? "" : older.docs[0].id;
+}
+
+async function personTopics(db, text, authorUid) {
+  const topics = [];
+  for (const name of mentionedNames(text)) {
+    try {
+      const uid = await uidForUsername(db, name);
+      if (uid && uid !== authorUid) topics.push({k: `@${name}`, d: `@${name}`, h: false, u: uid});
+    } catch (error) {
+      logger.warn("NUB Trend mention lookup failed", {name, error: String(error)});
+    }
+  }
+  return topics;
 }
 
 // ---------------------------------------------------
@@ -75,8 +123,10 @@ async function postTopics(db, postId) {
 // topics of the original post.
 async function topicsOfPost(db, post, knownOriginals) {
   const isRepost = post.isRepost === true;
-  const own = extractTopics(isRepost ? String(post.repostText || post.repostCaption || "") : String(post.caption || ""));
-  let topics = own.map((t) => ({k: t.key, d: t.display, h: t.hashtag}));
+  const ownText = isRepost ? String(post.repostText || post.repostCaption || "") : String(post.caption || "");
+  const own = extractTopics(ownText);
+  const people = await personTopics(db, ownText, String(post.uid || ""));
+  let topics = slim([...people, ...own.map((t) => ({k: t.key, d: t.display, h: t.hashtag}))]);
   if (isRepost) {
     const originalId = String(post.rootOriginalPostId || post.originalPostId || post.sourcePostId || "");
     const original = knownOriginals && knownOriginals.has(originalId) ?
@@ -119,9 +169,11 @@ async function onConversation(event, type) {
   const uid = item ? String(item.uid || "") : "";
   if (!uid) return;
   const db = getFirestore();
-  const own = extractTopics(String(item.text || "")).map((t) => ({k: t.key, d: t.display, h: t.hashtag}));
+  const text = String(item.text || "");
+  const own = extractTopics(text).map((t) => ({k: t.key, d: t.display, h: t.hashtag}));
+  const people = await personTopics(db, text, uid);
   const onPost = await postTopics(db, event.params.postId);
-  await recordEvent(db, uid, type, [...own, ...onPost], event.params.postId);
+  await recordEvent(db, uid, type, [...people, ...own, ...onPost], event.params.postId);
 }
 
 exports.nubifyTrendComment = onDocumentCreated(
@@ -152,6 +204,10 @@ function publicDoc(s, nowMs) {
   return {
     topicId: state.key,
     displayName: display,
+    // A person (@username): the app shows their picture
+    // and opens their profile.
+    isPerson: state.key.startsWith("@"),
+    personUid: state.personUid || null,
     normalizedName: state.key,
     keywords: Object.keys(state.variants).slice(0, 8),
     postCount: (c.post || 0) + (c.nubuzz || 0) + (c.quote || 0) + (c.repost || 0),
@@ -347,3 +403,8 @@ exports.nubifyTrendRefresh = onCall({region: REGION, timeoutSeconds: 300, memory
   return runRanking(db);
 });
 
+
+// For tests.
+exports._mentionedNames = mentionedNames;
+exports._personTopics = personTopics;
+exports._topicsOfPost = topicsOfPost;

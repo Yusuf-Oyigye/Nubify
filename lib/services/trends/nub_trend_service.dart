@@ -60,6 +60,21 @@ class NubTrendService {
         .get();
     final List<NubTrend> found =
         snap.docs.map((QueryDocumentSnapshot<Map<String, dynamic>> d) => NubTrend.fromMap(d.id, d.data())).toList();
+
+    // People ("@username"): "@digi" and "digi" both find
+    // @digitaldoc.
+    final String person = '@${text.trim().replaceFirst('@', '').toLowerCase().replaceAll(RegExp(r'[^a-z0-9_.]'), '')}';
+    if (person.length >= 3) {
+      final QuerySnapshot<Map<String, dynamic>> people = await _topics
+          .where('normalizedName', isGreaterThanOrEqualTo: person)
+          .where('normalizedName', isLessThan: '$person')
+          .orderBy('normalizedName')
+          .limit(10)
+          .get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> d in people.docs) {
+        if (!found.any((NubTrend t) => t.topicId == d.id)) found.add(NubTrend.fromMap(d.id, d.data()));
+      }
+    }
     // Ranked topics first, then by activity.
     found.sort((NubTrend a, NubTrend b) {
       if ((a.rank == null) != (b.rank == null)) return a.rank == null ? 1 : -1;

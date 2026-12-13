@@ -63,7 +63,7 @@ class ProfileScreen extends StatefulWidget {
 //===================================================
 
 class _ProfileScreenState extends State<ProfileScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   //===================================================
   // FIREBASE
   //===================================================
@@ -188,6 +188,11 @@ class _ProfileScreenState extends State<ProfileScreen>
   // OWNER
   //===================================================
 
+  // The tabs always match the tab controller (6 for your
+  // own profile, 3 for others), even for the moment
+  // between signing out and the app closing this screen.
+  bool get _ownerTabs => (_tabController?.length ?? 3) == 6;
+
   bool get _isOwner {
     final String currentUid = _auth.currentUser?.uid ?? '';
 
@@ -221,7 +226,12 @@ class _ProfileScreenState extends State<ProfileScreen>
     super.didUpdateWidget(oldWidget);
 
     if (oldWidget.userId != widget.userId || oldWidget.uid != widget.uid) {
-      _tabController?.dispose();
+      // The tab bar still uses the old controller until it
+      // rebuilds, so it is thrown away after this frame.
+      final TabController? old = _tabController;
+      if (old != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      }
 
       _historyPrepared = false;
 
@@ -2343,7 +2353,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         //===================================================
         // SAVED
         //===================================================
-        if (_isOwner)
+        if (_ownerTabs)
           Tab(
             height: 49,
             icon: Tooltip(
@@ -2355,7 +2365,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         //===================================================
         // COMMENTS
         //===================================================
-        if (_isOwner)
+        if (_ownerTabs)
           Tab(
             height: 49,
             icon: Tooltip(
@@ -2367,7 +2377,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         //===================================================
         // LIKES
         //===================================================
-        if (_isOwner)
+        if (_ownerTabs)
           Tab(
             height: 49,
             icon: Tooltip(
@@ -2906,11 +2916,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                                         isOwner: _isOwner,
                                       ),
 
-                                      if (_isOwner) _buildSavedTab(),
+                                      if (_ownerTabs) _buildSavedTab(),
 
-                                      if (_isOwner) _buildCommentsTab(),
+                                      if (_ownerTabs) _buildCommentsTab(),
 
-                                      if (_isOwner) _buildLikesTab(),
+                                      if (_ownerTabs) _buildLikesTab(),
                                     ],
                                   ),
                           ),

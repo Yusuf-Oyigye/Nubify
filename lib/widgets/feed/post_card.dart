@@ -2869,32 +2869,40 @@ class _PostCardState extends State<PostCard> {
 
         //===================================================
         // NAME + USERNAME + TIME
+        //
+        // Only the name and the @username open the profile;
+        // the time and the empty space open the post.
         //===================================================
         Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _openAuthorProfile,
-            child: Column(
+          child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Row(
                   children: <Widget>[
                     Flexible(
-                      child: Text(
-                        widget.post.fullName.isNotEmpty
-                            ? NubifyNames.display(widget.post.fullName)
-                            : UsernameRules.at(widget.post.username),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _openAuthorProfile,
+                        child: Text(
+                          widget.post.fullName.isNotEmpty
+                              ? NubifyNames.display(widget.post.fullName)
+                              : UsernameRules.at(widget.post.username),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
                         ),
                       ),
                     ),
 
                     // Verification seal beside the name.
-                    UserVerifiedBadge(uid: widget.post.uid, size: 16),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _openAuthorProfile,
+                      child: UserVerifiedBadge(uid: widget.post.uid, size: 16),
+                    ),
 
                     const Spacer(),
 
@@ -2916,14 +2924,18 @@ class _PostCardState extends State<PostCard> {
                 Row(
                   children: <Widget>[
                     Flexible(
-                      child: Text(
-                        '@${widget.post.username}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _openAuthorProfile,
+                        child: Text(
+                          '@${widget.post.username}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -2958,7 +2970,6 @@ class _PostCardState extends State<PostCard> {
                 ),
               ],
             ),
-          ),
         ),
 
         //===================================================
@@ -3577,8 +3588,14 @@ class _PostCardState extends State<PostCard> {
                           children: <Widget>[
                             Row(
                               children: <Widget>[
+                                // Only the name itself opens the
+                                // profile; the space beside it opens
+                                // the quoted post.
                                 Expanded(
-                                  child: GestureDetector(
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    heightFactor: 1,
+                                    child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () {
                                       _openProfile(referenced.uid);
@@ -3592,6 +3609,7 @@ class _PostCardState extends State<PostCard> {
                                         fontSize: 14.5,
                                       ),
                                     ),
+                                  ),
                                   ),
                                 ),
 

@@ -23,6 +23,9 @@ class NubTrend {
     required this.uniqueUserCount,
     required this.trendScore,
     required this.lastActivityAt,
+    this.personUid = '',
+    this.commentCount = 0,
+    this.replyCount = 0,
   });
 
   factory NubTrend.fromMap(String id, Map<String, dynamic> data) {
@@ -40,6 +43,9 @@ class NubTrend {
       uniqueUserCount: whole(data['uniqueUserCount']) ?? 0,
       trendScore: data['trendScore'] is num ? (data['trendScore'] as num).toDouble() : 0,
       lastActivityAt: time(data['lastActivityAt']),
+      personUid: (data['personUid'] ?? '').toString(),
+      commentCount: whole(data['commentCount']) ?? 0,
+      replyCount: whole(data['replyCount']) ?? 0,
     );
   }
 
@@ -60,6 +66,17 @@ class NubTrend {
   final int uniqueUserCount;
   final double trendScore;
   final DateTime? lastActivityAt;
+
+  /// A trending person ("@username"): whose profile it
+  /// opens. Empty for an ordinary topic.
+  final String personUid;
+  final int commentCount;
+  final int replyCount;
+
+  bool get isPerson => personUid.isNotEmpty;
+
+  /// Posts, comments and replies that talk about it.
+  int get mentionCount => postCount + commentCount + replyCount;
 
   /// How the place changed recently (moves older than 3
   /// hours, or of a single place, count as stable).

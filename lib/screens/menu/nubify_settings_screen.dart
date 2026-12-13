@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/chat/chat_privacy_service.dart';
 import '../../widgets/profile/delete_account_dialog.dart';
 import '../chat/blocked_users_screen.dart';
 import '../../widgets/menu/nubify_menu_components.dart';
@@ -178,6 +179,16 @@ class NubifySettingsScreen extends StatelessWidget {
           const SizedBox(height: 13),
 
           //=========================================
+          // CHAT PRIVACY
+          //
+          // The same switch as Chat → Chat privacy:
+          // read receipts and online / last seen.
+          //=========================================
+          const _ChatPrivacySwitch(),
+
+          const SizedBox(height: 11),
+
+          //=========================================
           // BLOCKED USERS
           //
           // The same list as Chat → Blocked users:
@@ -213,6 +224,111 @@ class NubifySettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+//===================================================
+// CHAT PRIVACY SWITCH
+//
+// Off: nobody sees your read receipts or when you are
+// online / last seen, and you do not see theirs (the
+// same rule as in Chat).
+//===================================================
+
+class _ChatPrivacySwitch extends StatefulWidget {
+  const _ChatPrivacySwitch();
+
+  @override
+  State<_ChatPrivacySwitch> createState() => _ChatPrivacySwitchState();
+}
+
+class _ChatPrivacySwitchState extends State<_ChatPrivacySwitch> {
+  ChatPrivacyService? _privacy;
+  Stream<bool> _stream = const Stream<bool>.empty();
+  bool? _pending;
+
+  @override
+  void initState() {
+    super.initState();
+    // Never throw while the screen is being built: a widget
+    // that fails here breaks the page (Flutter's red screen).
+    try {
+      final ChatPrivacyService privacy = ChatPrivacyService();
+      _stream = privacy.ownReadReceiptsStream();
+      _privacy = privacy;
+    } catch (error) {
+      debugPrint('Chat privacy setting unavailable: $error');
+    }
+  }
+
+  Future<void> _set(bool value) async {
+    final ChatPrivacyService? privacy = _privacy;
+    if (privacy == null) return;
+    setState(() => _pending = value);
+    try {
+      await privacy.setReadReceiptsEnabled(value);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('Could not save. Check your connection and try again.'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pending = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<bool>(
+      stream: _stream,
+      builder: (BuildContext context, AsyncSnapshot<bool> snapshot) {
+        final bool on = _pending ?? snapshot.data ?? true;
+        return Material(
+          color: NubifyMenuColors.surface(context),
+          borderRadius: BorderRadius.circular(19),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 10, 6, 10),
+            child: Row(
+              children: <Widget>[
+                const NubifyIconTile(icon: Icons.visibility_outlined, color: nubifySky),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        context.tr('Read receipts and online status'),
+                        style: TextStyle(
+                          color: NubifyMenuColors.primaryText(context),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        on
+                            ? context.tr('On: people in chat can see when you read messages and when you are online.')
+                            : context.tr('Off: nobody sees your read receipts or online status, and you do not see theirs.'),
+                        style: TextStyle(
+                          color: NubifyMenuColors.secondaryText(context),
+                          fontSize: 12.5,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: on,
+                  onChanged: snapshot.hasData || _pending != null ? _set : null,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
