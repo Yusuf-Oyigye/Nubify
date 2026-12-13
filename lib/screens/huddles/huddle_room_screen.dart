@@ -433,7 +433,7 @@ class _HuddleRoomScreenState extends State<HuddleRoomScreen> {
                   children: [
                     const HuddleLivePill(small: true),
                     const SizedBox(width: 6),
-                    _LiveClock(startedAt: huddle.startedAt),
+                    _LiveClock(huddle: huddle),
                     const SizedBox(width: 6),
                     const Icon(
                       Icons.people_alt_rounded,
@@ -886,10 +886,14 @@ class _Label extends StatelessWidget {
   }
 }
 
+// The room's clock: time left until it ends (60 minutes
+// from the start), amber in the last minutes with a
+// one-time warning, or time since the start for rooms
+// made before the time limit existed.
 class _LiveClock extends StatefulWidget {
-  const _LiveClock({required this.startedAt});
+  const _LiveClock({required this.huddle});
 
-  final DateTime? startedAt;
+  final Huddle huddle;
 
   @override
   State<_LiveClock> createState() => _LiveClockState();
@@ -897,13 +901,30 @@ class _LiveClock extends StatefulWidget {
 
 class _LiveClockState extends State<_LiveClock> {
   Timer? _timer;
+  bool _warned = false;
 
   @override
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      final Huddle huddle = widget.huddle;
+      final Duration? left = huddle.timeLeft();
+      if (!_warned && left != null && left > Duration.zero && huddle.endsSoon()) {
+        _warned = true;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(
+                context.tr('This Huddle ends in {count} minutes.', <String, Object>{
+                  'count': (left.inSeconds / 60).ceil(),
+                }),
+              ),
+            ),
+          );
       }
     });
   }
@@ -916,7 +937,22 @@ class _LiveClockState extends State<_LiveClock> {
 
   @override
   Widget build(BuildContext context) {
-    final DateTime? start = widget.startedAt;
+    final Huddle huddle = widget.huddle;
+    final Duration? left = huddle.timeLeft();
+    if (left != null) {
+      final bool soon = huddle.endsSoon();
+      return Text(
+        context.tr('{time} left', <String, Object>{'time': formatHuddleDuration(left)}),
+        style: TextStyle(
+          color: soon ? HuddleColors.host : Colors.white70,
+          fontSize: 12,
+          fontWeight: soon ? FontWeight.w800 : FontWeight.w400,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      );
+    }
+
+    final DateTime? start = huddle.startedAt;
     final Duration elapsed = start == null
         ? Duration.zero
         : DateTime.now().difference(start);

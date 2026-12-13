@@ -23,6 +23,7 @@ const {
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {logger} = require("firebase-functions");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+const {nameWords, sameWords} = require("./name_words");
 
 const REGION = "europe-west1";
 
@@ -186,9 +187,17 @@ exports.nubifyUsernameBackfill = onSchedule(
 
     const writer = db().bulkWriter();
     let claimed = 0;
+    let wordsAdded = 0;
     const skipped = [];
 
     for (const doc of sorted) {
+      // Name words for NUB Trend's People tab.
+      const words = nameWords(doc.data());
+      if (!sameWords(words, doc.get("searchWords"))) {
+        writer.update(doc.ref, {searchWords: words}).catch(logWriteError);
+        wordsAdded++;
+      }
+
       const username = String(doc.get("username") || "").trim();
       const lower = username.toLowerCase();
 
@@ -217,6 +226,6 @@ exports.nubifyUsernameBackfill = onSchedule(
     }
 
     await writer.close();
-    logger.info("Username backfill finished", {claimed, skipped});
+    logger.info("Username backfill finished", {claimed, wordsAdded, skipped});
   },
 );

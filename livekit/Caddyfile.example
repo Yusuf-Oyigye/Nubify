@@ -1,0 +1,8 @@
+# Rename to "Caddyfile" on the server and put YOUR DuckDNS
+# name on the first line. Caddy then gets a free HTTPS
+# certificate automatically and passes the app's secure
+# connections (wss://) to LiveKit on port 7880.
+
+nubify-live.duckdns.org {
+	reverse_proxy 127.0.0.1:7880
+}

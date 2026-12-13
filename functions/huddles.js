@@ -8,22 +8,24 @@
 // no camera and no screen sharing.
 //===================================================
 
+const crypto = require("node:crypto");
 const {onCall, onRequest, HttpsError} =
   require("firebase-functions/v2/https");
-const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {defineSecret, defineString} = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
-const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+const {getFirestore, FieldValue, Timestamp} = require("firebase-admin/firestore");
 const {
   AccessToken,
   RoomServiceClient,
   TrackSource,
   WebhookReceiver,
 } = require("livekit-server-sdk");
+const R = require("./live_spaces_rules");
 
 const REGION = "europe-west1";
 
-// wss://your-project.livekit.cloud (set in functions/.env)
+// wss://live.your-name.duckdns.org (your own LiveKit server
+// on Oracle Cloud; set in functions/.env)
 const LIVEKIT_URL = defineString("LIVEKIT_URL");
 const LIVEKIT_API_KEY = defineSecret("LIVEKIT_API_KEY");
 const LIVEKIT_API_SECRET = defineSecret("LIVEKIT_API_SECRET");
@@ -33,12 +35,20 @@ const OPTIONS = {
   timeoutSeconds: 30,
   memory: "256MiB",
   secrets: [LIVEKIT_API_KEY, LIVEKIT_API_SECRET],
+  enforceAppCheck: true,
 };
 
+// A host who drops out gets this long to come back before
+// a co-host or speaker takes over. The room itself never
+// ends just because the host is away while others remain.
 const HOST_GRACE_MS = 3 * 60 * 1000;
-const HOST_GIVE_UP_MS = 10 * 60 * 1000;
 const START_NOTIFY_GAP_MS = 30 * 60 * 1000;
 const MAX_START_NOTIFICATIONS = 300;
+
+// Room categories (the app shows them translated).
+const CATEGORIES = ["general", "study", "campus", "sports", "music", "tech", "faith", "fun"];
+
+const BUSY_MESSAGE = "The Live Spaces server is currently busy. Please try again shortly.";
 
 //===================================================
 // SMALL HELPERS
@@ -85,6 +95,109 @@ function rooms() {
       LIVEKIT_API_KEY.value(),
       LIVEKIT_API_SECRET.value(),
   );
+}
+
+//===================================================
+// SETTINGS, ACTIVITY LOG AND SERVER LOAD
+//===================================================
+
+let configCache = null;
+let configReadAt = 0;
+
+// platformConfig/liveSpaces (read at most once a minute).
+async function liveConfig() {
+  if (configCache && Date.now() - configReadAt < R.MINUTE) {
+    return configCache;
+  }
+  let data = null;
+  try {
+    const snap = await db().doc("platformConfig/liveSpaces").get();
+    data = snap.exists ? snap.data() : null;
+  } catch (error) {
+    logger.warn("live spaces: settings not read, using defaults", error);
+  }
+  configCache = R.configFrom(data);
+  configReadAt = Date.now();
+  return configCache;
+}
+
+const COUNTERS = {
+  created: "created",
+  createFailed: "createFailed",
+  limit: "limitRejected",
+  capacity: "capacityRejected",
+  disconnect: "disconnects",
+  ended: "ended",
+};
+
+// One line in liveSpacesEvents (kept 30 days) and a
+// counter in liveSpacesStats/{UTC day}, for the admin
+// dashboard. Never stops the action it describes.
+async function logEvent(type, fields = {}) {
+  try {
+    const now = Date.now();
+    const day = R.utcDay(now);
+    await Promise.all([
+      db().collection("liveSpacesEvents").add({
+        type,
+        day,
+        ...fields,
+        at: FieldValue.serverTimestamp(),
+      }),
+      db().doc(`liveSpacesStats/${day}`).set({
+        day,
+        [COUNTERS[type] || type]: FieldValue.increment(1),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, {merge: true}),
+    ]);
+  } catch (error) {
+    logger.warn("live spaces: event not logged", {type, error: String(error)});
+  }
+}
+
+// What the server looks like right now, for the capacity
+// check before a new room starts.
+async function capacityNow() {
+  const [live, health] = await Promise.all([
+    db().collection("huddles").where("status", "==", "live").get(),
+    db().doc("liveSpacesServer/health").get(),
+  ]);
+  const h = health.exists ? health.data() : null;
+  return {
+    activeRooms: live.size,
+    totalParticipants: live.docs.reduce(
+        (n, d) => n + (Number(d.data().participantCount) || 0), 0),
+    health: h ? {
+      ...h,
+      reportedAtMs: h.reportedAt && h.reportedAt.toMillis ? h.reportedAt.toMillis() : NaN,
+    } : null,
+  };
+}
+
+function busyError(reason) {
+  return new HttpsError("resource-exhausted", BUSY_MESSAGE, {busy: true, reason});
+}
+
+function allowanceReply(a) {
+  return {
+    limit: a.limit,
+    used: a.used,
+    remaining: a.remaining,
+    resetsAt: new Date(a.resetsAtMs).toISOString(),
+  };
+}
+
+// Join passes last until a little after the room ends.
+function ttlSeconds(huddle) {
+  const ends = huddle && huddle.expiresAt && huddle.expiresAt.toMillis ?
+    huddle.expiresAt.toMillis() :
+    Date.now() + 60 * R.MINUTE;
+  return Math.max(5 * 60, Math.round((ends - Date.now()) / 1000) + 120);
+}
+
+function expired(huddle) {
+  return Boolean(huddle && huddle.expiresAt && huddle.expiresAt.toMillis &&
+    huddle.expiresAt.toMillis() <= Date.now());
 }
 
 async function profileOf(uid) {
@@ -144,10 +257,13 @@ function permissionFor(role) {
 
 async function tokenFor(huddleId, huddle, uid, name, role) {
   const permission = permissionFor(role);
+  // identity = the Firebase UID, so nobody can join as
+  // someone else, and a second phone replaces the first
+  // (one seat per person, never two).
   const token = new AccessToken(
       LIVEKIT_API_KEY.value(),
       LIVEKIT_API_SECRET.value(),
-      {identity: uid, name, ttl: "6h"},
+      {identity: uid, name, ttl: ttlSeconds(huddle)},
   );
 
   token.addGrant({
@@ -221,21 +337,41 @@ async function refreshCounts(huddleId) {
 // ROLE CHANGES
 //===================================================
 
-async function setRole(huddleId, huddle, uid, role) {
+// The stage (host, co-hosts and speakers) holds at most
+// maxSpeakers people. The count and the move happen in
+// one transaction, so two approvals at the same moment
+// can never make it 8.
+async function setRole(huddleId, huddle, uid, role, config) {
   const ref = huddleRef(huddleId);
+  const people = ref.collection("participants");
+  const limits = config || await liveConfig();
 
-  await ref.collection("participants").doc(uid).update({
-    role,
-    handRaisedAt: null,
-    speakerInviteBy: "",
-    speakerInviteByName: "",
+  await db().runTransaction(async (tx) => {
+    const [person, stage] = await Promise.all([
+      tx.get(people.doc(uid)),
+      tx.get(people.where("role", "in", R.STAGE_ROLES)),
+    ]);
+    if (!person.exists) {
+      throw new HttpsError("not-found", "That person has left the Huddle.");
+    }
+    if (!R.stageHasRoom(person.data().role, role, stage.size, limits)) {
+      throw new HttpsError(
+          "resource-exhausted",
+          `The stage is full (${limits.maxSpeakers} speakers). Someone has to step down first.`,
+          {stageFull: true},
+      );
+    }
+    tx.update(people.doc(uid), {
+      role,
+      handRaisedAt: null,
+      speakerInviteBy: "",
+      speakerInviteByName: "",
+    });
+    tx.update(ref, role === "cohost" ?
+      {coHostIds: FieldValue.arrayUnion(uid)} :
+      {coHostIds: FieldValue.arrayRemove(uid)});
   });
 
-  const patch = role === "cohost" ?
-    {coHostIds: FieldValue.arrayUnion(uid)} :
-    {coHostIds: FieldValue.arrayRemove(uid)};
-
-  await ref.update(patch);
   await applyLiveRole(huddleId, huddle, uid, role);
 }
 
@@ -328,12 +464,15 @@ async function endHuddle(huddleId, reason) {
     speakerCount: 0,
   });
 
+  // Everyone still inside is disconnected by closing the
+  // media room.
   try {
     await rooms().deleteRoom(huddleId);
   } catch (error) {
     // Already closed.
   }
 
+  await logEvent("ended", {huddleId, reason});
   await deleteCollection(ref.collection("participants"));
   await deleteCollection(ref.collection("chat"));
   await deleteCollection(ref.collection("invites"));
@@ -445,17 +584,38 @@ exports.huddleCreate = onCall(OPTIONS, async (request) => {
     );
   }
 
+  const config = await liveConfig();
+  const quotaRef = db().collection("huddleQuota").doc(uid);
+
+  // 1. Quick checks (nothing is used up yet).
+  const before = R.allowance((await quotaRef.get()).data(), config, Date.now());
+  if (before.remaining <= 0) {
+    await logEvent("limit", {uid});
+    throw new HttpsError(
+        "resource-exhausted",
+        `You have reached your daily limit of ${before.limit} rooms. Try again tomorrow.`,
+        {limitReached: true, ...allowanceReply(before)},
+    );
+  }
+  const problem = R.capacityProblem({...await capacityNow(), config, nowMs: Date.now()});
+  if (problem) {
+    await logEvent("capacity", {uid, reason: problem});
+    throw busyError(problem);
+  }
+
   const profile = await profileOf(uid);
   const ref = db().collection("huddles").doc();
   const privacy = ["everyone", "followers", "invite"].includes(data.privacy) ?
     data.privacy :
     "everyone";
+  const now = Date.now();
 
   const huddle = {
     huddleId: ref.id,
     title,
     description: cleanText(data.description, 300),
     topic: cleanText(data.topic, 40),
+    category: CATEGORIES.includes(data.category) ? data.category : "general",
     privacy,
     hostId: uid,
     hostName: profile.name,
@@ -471,26 +631,76 @@ exports.huddleCreate = onCall(OPTIONS, async (request) => {
     peakParticipants: 1,
     previewPhotos: profile.photoUrl ? [profile.photoUrl] : [],
     hostAwaySince: null,
+    emptySince: null,
     recording: false,
+    // This room's limits, fixed when it starts.
+    maxSpeakers: config.maxSpeakers,
+    maxListeners: config.maxListeners,
+    warnMinutesBeforeEnd: config.warnMinutesBeforeEnd,
     createdAt: FieldValue.serverTimestamp(),
     startedAt: FieldValue.serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(now + config.maxMinutes * R.MINUTE),
     endedAt: null,
   };
 
-  await rooms().createRoom({
-    name: ref.id,
-    emptyTimeout: 10 * 60,
-    departureTimeout: 60,
-    maxParticipants: 500,
-  });
+  // 2. The media room. If this fails, nothing is used up.
+  try {
+    await rooms().createRoom({
+      name: ref.id,
+      emptyTimeout: config.emptyCloseMinutes * 60,
+      departureTimeout: config.emptyCloseMinutes * 60,
+      maxParticipants: config.maxSpeakers + config.maxListeners,
+    });
+  } catch (error) {
+    logger.warn("live spaces: media room not created", error);
+    await logEvent("createFailed", {uid, reason: "livekit"});
+    throw busyError("livekit");
+  }
 
-  const batch = db().batch();
-  batch.set(ref, huddle);
-  batch.set(
-      ref.collection("participants").doc(uid),
-      participantDoc(uid, profile, "host"),
-  );
-  await batch.commit();
+  // 3. Use one of today's rooms and save the room, all at
+  //    once. Two taps at the same moment are counted one
+  //    after the other, so nobody gets a 4th room.
+  let after;
+  try {
+    after = await db().runTransaction(async (tx) => {
+      const [quota, live] = await Promise.all([
+        tx.get(quotaRef),
+        tx.get(db().collection("huddles").where("status", "==", "live")),
+      ]);
+      const a = R.allowance(quota.data(), config, Date.now());
+      if (a.remaining <= 0) {
+        throw new HttpsError(
+            "resource-exhausted",
+            `You have reached your daily limit of ${a.limit} rooms. Try again tomorrow.`,
+            {limitReached: true, ...allowanceReply(a)},
+        );
+      }
+      if (live.size >= config.maxActiveRooms) {
+        throw busyError("rooms");
+      }
+      tx.set(quotaRef, {
+        uid,
+        day: a.day,
+        count: a.used + 1,
+        lastCreatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.set(ref, huddle);
+      tx.set(ref.collection("participants").doc(uid), participantDoc(uid, profile, "host"));
+      return {...a, used: a.used + 1, remaining: a.remaining - 1};
+    });
+  } catch (error) {
+    await rooms().deleteRoom(ref.id).catch(() => null);
+    const details = error && error.details ? error.details : {};
+    await logEvent(details.limitReached ? "limit" : details.busy ? "capacity" : "createFailed", {
+      uid,
+      reason: details.reason || (details.limitReached ? "daily" : String(error.message || error)).slice(0, 120),
+    });
+    throw error instanceof HttpsError ?
+      error :
+      new HttpsError("internal", "Could not start the room. Please try again.");
+  }
+
+  await logEvent("created", {uid, huddleId: ref.id});
 
   try {
     await notifyFollowersOfStart(ref.id, uid, profile, title, privacy);
@@ -503,6 +713,32 @@ exports.huddleCreate = onCall(OPTIONS, async (request) => {
     url: LIVEKIT_URL.value(),
     token: await tokenFor(ref.id, huddle, uid, profile.name, "host"),
     role: "host",
+    allowance: allowanceReply(after),
+  };
+});
+
+//===================================================
+// HOW MANY ROOMS CAN I START TODAY?
+//===================================================
+
+exports.huddleAllowance = onCall(OPTIONS, async (request) => {
+  const uid = requireUid(request);
+  const config = await liveConfig();
+  const quota = await db().collection("huddleQuota").doc(uid).get();
+  const a = R.allowance(quota.data(), config, Date.now());
+  let busy = false;
+  try {
+    busy = Boolean(R.capacityProblem({...await capacityNow(), config, nowMs: Date.now()}));
+  } catch (error) {
+    logger.warn("live spaces: capacity not checked", error);
+  }
+  return {
+    ...allowanceReply(a),
+    busy,
+    enabled: config.enabled,
+    maxSpeakers: config.maxSpeakers,
+    maxListeners: config.maxListeners,
+    maxMinutes: config.maxMinutes,
   };
 });
 
@@ -531,6 +767,11 @@ exports.huddleJoin = onCall(OPTIONS, async (request) => {
     );
   }
 
+  if (expired(huddle)) {
+    await endHuddle(huddleId, "expired");
+    throw new HttpsError("failed-precondition", "This Huddle has ended.", {ended: true});
+  }
+
   need(
       !(huddle.bannedIds || []).includes(uid),
       "You were removed from this Huddle.",
@@ -552,13 +793,34 @@ exports.huddleJoin = onCall(OPTIONS, async (request) => {
 
   if (before.exists && before.data().joinedAt) {
     doc.joinedAt = before.data().joinedAt;
+    // Coming back keeps your place on the stage.
+    if (R.onStage(before.data().role) && role === "listener") {
+      doc.role = before.data().role;
+      role = doc.role;
+    }
+  }
+
+  // Someone new needs a free listener seat. (The media
+  // server also refuses anyone past speakers + listeners.)
+  if (!before.exists && role === "listener") {
+    const limits = await liveConfig();
+    const maxListeners = Number(huddle.maxListeners) || limits.maxListeners;
+    const listeners = await ref.collection("participants")
+        .where("role", "==", "listener").count().get();
+    if (listeners.data().count >= maxListeners) {
+      throw new HttpsError(
+          "resource-exhausted",
+          "This Huddle is full. Try again when someone leaves.",
+          {roomFull: true},
+      );
+    }
   }
 
   await personRef.set(doc);
 
-  if (role === "host") {
-    await ref.update({hostAwaySince: null});
-  }
+  await ref.update(role === "host" ?
+    {hostAwaySince: null, emptySince: null} :
+    {emptySince: null});
 
   await refreshCounts(huddleId);
 
@@ -591,6 +853,12 @@ exports.huddleAction = onCall(OPTIONS, async (request) => {
   }
 
   const huddle = snap.data();
+  if (expired(huddle)) {
+    await endHuddle(huddleId, "expired");
+    throw new HttpsError("failed-precondition", "This Huddle has ended.", {ended: true});
+  }
+  const config = await liveConfig();
+  const limits = {...config, maxSpeakers: Number(huddle.maxSpeakers) || config.maxSpeakers};
   const people = ref.collection("participants");
   const meSnap = await people.doc(uid).get();
   const me = meSnap.exists ? meSnap.data() : null;
@@ -647,7 +915,7 @@ exports.huddleAction = onCall(OPTIONS, async (request) => {
       need(isManager, "Only the host or a co-host can do that.");
       needTarget();
       need(target.role === "listener", "They can already speak.");
-      await setRole(huddleId, huddle, targetUid, "speaker");
+      await setRole(huddleId, huddle, targetUid, "speaker", limits);
       break;
 
     case "declineRequest":
@@ -656,20 +924,29 @@ exports.huddleAction = onCall(OPTIONS, async (request) => {
       await targetRef.update({handRaisedAt: null});
       break;
 
-    case "inviteToSpeak":
+    case "inviteToSpeak": {
       need(isManager, "Only the host or a co-host can invite speakers.");
       needTarget();
       need(target.role === "listener", "They can already speak.");
+      const stage = await people.where("role", "in", R.STAGE_ROLES).count().get();
+      if (!R.stageHasRoom("listener", "speaker", stage.data().count, limits)) {
+        throw new HttpsError(
+            "resource-exhausted",
+            `The stage is full (${limits.maxSpeakers} speakers). Someone has to step down first.`,
+            {stageFull: true},
+        );
+      }
       await targetRef.update({
         speakerInviteBy: uid,
         speakerInviteByName: me.name || "",
       });
       break;
+    }
 
     case "acceptSpeakerInvite":
       need(Boolean(me.speakerInviteBy), "This invitation has expired.");
       need(myRole === "listener", "You can already speak.");
-      await setRole(huddleId, huddle, uid, "speaker");
+      await setRole(huddleId, huddle, uid, "speaker", limits);
       break;
 
     case "declineSpeakerInvite":
@@ -682,14 +959,14 @@ exports.huddleAction = onCall(OPTIONS, async (request) => {
     case "leaveAsSpeaker":
       need(!isHost, "As the host, hand the Huddle over or end it instead.");
       need(myRole !== "listener", "You are already listening.");
-      await setRole(huddleId, huddle, uid, "listener");
+      await setRole(huddleId, huddle, uid, "listener", limits);
       break;
 
     case "moveToListeners":
       needTarget();
       need(target.role !== "listener" && canModerate(target.role),
           "You can't move this person.");
-      await setRole(huddleId, huddle, targetUid, "listener");
+      await setRole(huddleId, huddle, targetUid, "listener", limits);
       break;
 
     case "muteSpeaker":
@@ -702,14 +979,14 @@ exports.huddleAction = onCall(OPTIONS, async (request) => {
       need(isHost, "Only the host can add co-hosts.");
       needTarget();
       need(target.role !== "host", "That's already the host.");
-      await setRole(huddleId, huddle, targetUid, "cohost");
+      await setRole(huddleId, huddle, targetUid, "cohost", limits);
       break;
 
     case "removeCoHost":
       need(isHost, "Only the host can remove co-hosts.");
       needTarget();
       need(target.role === "cohost", "They are not a co-host.");
-      await setRole(huddleId, huddle, targetUid, "speaker");
+      await setRole(huddleId, huddle, targetUid, "speaker", limits);
       break;
 
     case "makeHost":
@@ -847,6 +1124,11 @@ exports.huddleWebhook = onRequest(
           const huddle = snap.data();
           await ref.collection("participants").doc(uid).delete();
 
+          // Lost signal or the app was killed (not "Leave").
+          if (event.event === "participant_connection_aborted") {
+            await logEvent("disconnect", {huddleId, uid});
+          }
+
           if (huddle && huddle.status === "live") {
             const patch = {};
             if (uid === huddle.hostId) {
@@ -866,84 +1148,214 @@ exports.huddleWebhook = onRequest(
     },
 );
 
+
 //===================================================
 // SAFETY NET — every 2 minutes
 //
-// 1. Removes "ghost" participants whose phone died or
-//    lost signal (in case a webhook was missed).
-// 2. If the host has been gone for 3 minutes, a
-//    co-host (or the longest speaker) takes over.
-// 3. Ends Huddles whose host never came back and
-//    nobody else could take over.
+// Runs inside nubifyGameSweep (games.js), which already
+// runs every 2 minutes, so Live Spaces needs no extra
+// paid scheduler job.
+// 1. Ends rooms that reached their time (60 minutes).
+// 2. Ends rooms nobody has been in for 5 minutes (in case
+//    the media server's own "empty" signal was missed).
+// 3. Removes "ghost" participants whose phone died or lost
+//    signal (in case a webhook was missed).
+// 4. If the host has been gone for 3 minutes, a co-host
+//    (or the longest speaker) takes over. The room never
+//    ends just because the host is away while others are
+//    still inside.
+// 5. Deletes activity log lines older than 30 days.
 //===================================================
 
-exports.huddleMaintenance = onSchedule(
-    {
-      region: REGION,
-      schedule: "every 2 minutes",
-      secrets: [LIVEKIT_API_KEY, LIVEKIT_API_SECRET],
-    },
-    async () => {
-      const live = await db().collection("huddles")
-          .where("status", "==", "live")
-          .limit(100)
-          .get();
+async function runHuddleMaintenance() {
+  const config = await liveConfig();
+  const live = await db().collection("huddles")
+      .where("status", "==", "live")
+      .limit(100)
+      .get();
 
-      for (const doc of live.docs) {
-        const huddleId = doc.id;
-        let huddle = doc.data();
+  for (const doc of live.docs) {
+    const huddleId = doc.id;
+    let huddle = doc.data();
 
-        try {
-          let inRoom;
-          try {
-            const present = await rooms().listParticipants(huddleId);
-            inRoom = new Set(present.map((p) => p.identity));
-          } catch (error) {
-            // The media room is gone, so the Huddle is over.
-            await endHuddle(huddleId, "closed");
-            continue;
+    try {
+      if (expired(huddle)) {
+        await endHuddle(huddleId, "expired");
+        continue;
+      }
+
+      let inRoom;
+      try {
+        const present = await rooms().listParticipants(huddleId);
+        inRoom = new Set(present.map((p) => p.identity));
+      } catch (error) {
+        // The media room is gone, so the Huddle is over.
+        await endHuddle(huddleId, "closed");
+        continue;
+      }
+
+      // Nobody connected: close after emptyCloseMinutes.
+      if (inRoom.size === 0) {
+        const since = huddle.emptySince && huddle.emptySince.toMillis ?
+          huddle.emptySince.toMillis() :
+          0;
+        if (!since) {
+          await doc.ref.update({emptySince: FieldValue.serverTimestamp()});
+        } else if (Date.now() - since >= config.emptyCloseMinutes * R.MINUTE) {
+          await endHuddle(huddleId, "empty");
+          continue;
+        }
+      } else if (huddle.emptySince) {
+        await doc.ref.update({emptySince: null});
+      }
+
+      const people = await doc.ref.collection("participants").get();
+      const cutoff = Date.now() - 90 * 1000;
+      let hostGone = false;
+
+      for (const person of people.docs) {
+        const joined = person.data().joinedAt ?
+          person.data().joinedAt.toMillis() :
+          0;
+        if (!inRoom.has(person.id) && joined < cutoff) {
+          await person.ref.delete();
+          if (person.id === huddle.hostId) {
+            hostGone = true;
           }
-
-          const people = await doc.ref.collection("participants").get();
-          const cutoff = Date.now() - 90 * 1000;
-          let hostGone = false;
-
-          for (const person of people.docs) {
-            const joined = person.data().joinedAt ?
-              person.data().joinedAt.toMillis() :
-              0;
-            if (!inRoom.has(person.id) && joined < cutoff) {
-              await person.ref.delete();
-              if (person.id === huddle.hostId) {
-                hostGone = true;
-              }
-            }
-          }
-
-          if (hostGone && !huddle.hostAwaySince) {
-            await doc.ref.update({hostAwaySince: FieldValue.serverTimestamp()});
-            continue;
-          }
-
-          huddle = (await doc.ref.get()).data();
-          const away = huddle.hostAwaySince ?
-            Date.now() - huddle.hostAwaySince.toMillis() :
-            0;
-
-          if (away > HOST_GRACE_MS) {
-            const next = await pickNextHost(huddleId);
-            if (next) {
-              await transferHost(huddleId, huddle, next);
-            } else if (away > HOST_GIVE_UP_MS) {
-              await endHuddle(huddleId, "host-left");
-              continue;
-            }
-          }
-
-          await refreshCounts(huddleId);
-        } catch (error) {
-          logger.warn("huddles: maintenance failed", {huddleId, error});
         }
       }
+
+      if (hostGone && !huddle.hostAwaySince) {
+        await doc.ref.update({hostAwaySince: FieldValue.serverTimestamp()});
+        continue;
+      }
+
+      huddle = (await doc.ref.get()).data();
+      const away = huddle.hostAwaySince ?
+        Date.now() - huddle.hostAwaySince.toMillis() :
+        0;
+
+      if (away > HOST_GRACE_MS) {
+        const next = await pickNextHost(huddleId);
+        if (next) {
+          await transferHost(huddleId, huddle, next);
+        }
+      }
+
+      await refreshCounts(huddleId);
+    } catch (error) {
+      logger.warn("huddles: maintenance failed", {huddleId, error: String(error)});
+    }
+  }
+
+  // Old activity log lines.
+  try {
+    const old = await db().collection("liveSpacesEvents")
+        .where("at", "<", Timestamp.fromMillis(Date.now() - 30 * 24 * 60 * R.MINUTE))
+        .limit(200)
+        .get();
+    if (!old.empty) {
+      const batch = db().batch();
+      old.docs.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+  } catch (error) {
+    logger.warn("live spaces: old events not removed", error);
+  }
+}
+
+//===================================================
+// SERVER HEALTH (from your Oracle server)
+//
+// livekit/health_report.py on the LiveKit server sends
+// its processor, memory and network use here every
+// minute. The request is signed with the LiveKit API
+// secret (HMAC-SHA256), so nobody else can send fake
+// numbers. Room and participant counts come straight
+// from LiveKit. The result is liveSpacesServer/health,
+// shown on the admin dashboard and used by the capacity
+// check before new rooms start.
+//===================================================
+
+function validSignature(rawBody, header, secret) {
+  const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
+  const given = String(header || "").replace(/^sha256=/, "");
+  return given.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+
+function num(v, min, max) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+}
+
+exports.huddleServerHealth = onRequest(
+    {region: REGION, secrets: [LIVEKIT_API_KEY, LIVEKIT_API_SECRET]},
+    async (req, res) => {
+      if (req.method !== "POST" ||
+        !validSignature(req.rawBody || Buffer.from(""), req.get("X-Nubify-Signature"), LIVEKIT_API_SECRET.value())) {
+        res.status(401).send("invalid signature");
+        return;
+      }
+      const body = req.body || {};
+      const sentAt = Number(body.sentAtMs);
+      // Old or replayed reports are ignored.
+      if (!Number.isFinite(sentAt) || Math.abs(Date.now() - sentAt) > 5 * R.MINUTE) {
+        res.status(400).send("stale");
+        return;
+      }
+
+      let rooms_ = 0;
+      let participants = 0;
+      let publishers = 0;
+      let livekitUp = true;
+      try {
+        const list = await rooms().listRooms();
+        rooms_ = list.length;
+        for (const r of list) {
+          participants += Number(r.numParticipants) || 0;
+          publishers += Number(r.numPublishers) || 0;
+        }
+      } catch (error) {
+        livekitUp = false;
+      }
+
+      const health = {
+        cpuPercent: num(body.cpuPercent, 0, 100),
+        ramPercent: num(body.ramPercent, 0, 100),
+        ramUsedMb: num(body.ramUsedMb, 0, 10000000),
+        ramTotalMb: num(body.ramTotalMb, 0, 10000000),
+        netInKbps: num(body.netInKbps, 0, 100000000),
+        netOutKbps: num(body.netOutKbps, 0, 100000000),
+        uptimeSeconds: num(body.uptimeSeconds, 0, 1e10),
+        livekitUp: livekitUp && body.livekitUp !== false,
+        rooms: rooms_,
+        participants,
+        audioTracks: publishers,
+        reportedAt: FieldValue.serverTimestamp(),
+      };
+      await db().doc("liveSpacesServer/health").set(health);
+
+      // Daily peaks for the dashboard.
+      const day = R.utcDay(Date.now());
+      const statsRef = db().doc(`liveSpacesStats/${day}`);
+      await db().runTransaction(async (tx) => {
+        const s = (await tx.get(statsRef)).data() || {};
+        tx.set(statsRef, {
+          day,
+          peakCpuPercent: Math.max(Number(s.peakCpuPercent) || 0, health.cpuPercent || 0),
+          peakRamPercent: Math.max(Number(s.peakRamPercent) || 0, health.ramPercent || 0),
+          peakNetOutKbps: Math.max(Number(s.peakNetOutKbps) || 0, health.netOutKbps || 0),
+          peakRooms: Math.max(Number(s.peakRooms) || 0, rooms_),
+          peakParticipants: Math.max(Number(s.peakParticipants) || 0, participants),
+        }, {merge: true});
+      });
+
+      res.status(200).send("ok");
     },
 );
+
+// For games.js (the shared 2-minute sweep) and tests.
+exports.runHuddleMaintenance = runHuddleMaintenance;
+exports.liveSpacesSecrets = [LIVEKIT_API_KEY, LIVEKIT_API_SECRET];
+exports._validSignature = validSignature;

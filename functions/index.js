@@ -1588,6 +1588,9 @@ exports.nubifyPostCleanup = require("./posts_cleanup").nubifyPostCleanup;
 //USERNAMES (profile sync, release, daily backfill)
 Object.assign(exports, require("./usernames"));
 
+//NAME WORDS for NUB Trend's People tab
+exports.nubifyUserWords = require("./name_words").nubifyUserWords;
+
 //PHONE NOTIFICATIONS (pop-ups for notifications, chats, groups)
 Object.assign(exports, require("./push"));
 
@@ -1604,3 +1607,18 @@ Object.assign(exports, require("./admin"));
 //NUB TREND (topics from posts, comments, replies and likes;
 //Top 50 ranked every 10 minutes)
 Object.assign(exports, require("./trends"));
+
+//LIVE SPACES (NUB Huddles: live audio rooms on your own
+//LiveKit server). Off until the LiveKit server and its keys
+//exist: then add NUBIFY_WITH_LIVE_SPACES=1 and LIVEKIT_URL to
+//functions/.env (see livekit/README.md). The 2-minute safety
+//net runs inside nubifyGameSweep (games.js).
+if (process.env.NUBIFY_WITH_LIVE_SPACES === "1") {
+  const live = require("./huddles");
+  exports.huddleCreate = live.huddleCreate;
+  exports.huddleJoin = live.huddleJoin;
+  exports.huddleAction = live.huddleAction;
+  exports.huddleAllowance = live.huddleAllowance;
+  exports.huddleWebhook = live.huddleWebhook;
+  exports.huddleServerHealth = live.huddleServerHealth;
+}

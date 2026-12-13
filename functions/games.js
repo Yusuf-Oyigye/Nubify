@@ -238,15 +238,27 @@ async function sweepWaiting(now) {
   return closed;
 }
 
+// Live Spaces' safety net shares this 2-minute job (no
+// extra paid scheduler job), once it is switched on.
+const liveSpaces = process.env.NUBIFY_WITH_LIVE_SPACES === "1" ? require("./huddles") : null;
+
 exports.nubifyGameSweep = onSchedule(
     {
       schedule: "every 2 minutes",
       region: REGION,
       timeoutSeconds: 120,
       memory: "256MiB",
+      ...(liveSpaces ? {secrets: liveSpaces.liveSpacesSecrets} : {}),
     },
     async () => {
       const now = Date.now();
+      if (liveSpaces) {
+        try {
+          await liveSpaces.runHuddleMaintenance();
+        } catch (error) {
+          logger.warn("Live Spaces sweep failed", error);
+        }
+      }
       const removed = await sweepPlaying(now);
       const closed = await sweepWaiting(now);
       if (removed || closed) {

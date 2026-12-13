@@ -37,10 +37,45 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
   final TextEditingController _description = TextEditingController();
 
   String _topic = '';
+  String _category = 'general';
   HuddlePrivacy _privacy = HuddlePrivacy.everyone;
   bool _speakerRequests = true;
   bool _chat = true;
   bool _starting = false;
+
+  // Rooms you can still start today (from the server).
+  HuddleAllowance? _allowance;
+  bool _allowanceLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAllowance();
+  }
+
+  Future<void> _loadAllowance() async {
+    final HuddleAllowance? a = await HuddleService.instance.allowance();
+    if (mounted) {
+      setState(() {
+        _allowance = a;
+        _allowanceLoaded = true;
+      });
+    }
+  }
+
+  // "You have 2 rooms remaining today." and friends.
+  String? _allowanceText(BuildContext context) {
+    final HuddleAllowance? a = _allowance;
+    if (a == null) return null;
+    if (!a.enabled) return context.tr('Starting new rooms is paused for now.');
+    if (a.remaining <= 0) {
+      return context.tr('You have reached your daily limit of {count} rooms. Try again tomorrow.', <String, Object>{'count': a.limit});
+    }
+    if (a.busy) return context.tr('The Live Spaces server is currently busy. Please try again shortly.');
+    return a.remaining == 1
+        ? context.tr('You have 1 room remaining today.')
+        : context.tr('You have {count} rooms remaining today.', <String, Object>{'count': a.remaining});
+  }
 
   @override
   void dispose() {
@@ -62,6 +97,7 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
         title: title,
         description: _description.text.trim(),
         topic: _topic,
+        category: _category,
         privacy: _privacy,
         allowSpeakerRequests: _speakerRequests,
         chatEnabled: _chat,
@@ -89,7 +125,9 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
         await openHuddle(context, existing);
         return;
       }
-      _snack(error.message);
+      _snack(context.tr(error.message));
+      // The limit or the server may have changed.
+      _loadAllowance();
     } catch (_) {
       if (mounted) {
         setState(() => _starting = false);
@@ -142,6 +180,20 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
               ),
             ),
             const SizedBox(height: 6),
+            _Title(context.tr('Category'), colors),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (String value, String label) in huddleCategories)
+                  ChoiceChip(
+                    label: Text(context.tr(label)),
+                    selected: _category == value,
+                    onSelected: (_) => setState(() => _category = value),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
             _Title(context.tr('Topic (optional)'), colors),
             Wrap(
               spacing: 8,
@@ -188,13 +240,40 @@ class _CreateHuddleScreenState extends State<CreateHuddleScreen> {
               title: Text(context.tr('Live chat')),
             ),
             const SizedBox(height: 16),
+            // Rooms left today (checked again by the server).
+            if (_allowanceText(context) case final String note)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      (_allowance?.remaining ?? 1) > 0 && !(_allowance?.busy ?? false)
+                          ? Icons.event_available_rounded
+                          : Icons.hourglass_top_rounded,
+                      size: 18,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        note,
+                        style: TextStyle(color: colors.onSurfaceVariant, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor: HuddleColors.sky,
                 foregroundColor: HuddleColors.stage,
                 minimumSize: const Size.fromHeight(54),
               ),
-              onPressed: _starting ? null : _start,
+              onPressed: _starting ||
+                      (_allowanceLoaded && _allowance != null &&
+                          (_allowance!.remaining <= 0 || !_allowance!.enabled))
+                  ? null
+                  : _start,
               icon: _starting
                   ? const SizedBox.square(
                 dimension: 18,

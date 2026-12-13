@@ -1,0 +1,49 @@
+# Rename to "livekit.yaml" on the server and fill in the
+# three places marked <...>. Never put this file in Git
+# once it has your real secret in it.
+
+# Signalling (the app connects here through Caddy, wss://).
+port: 7880
+
+rtc:
+  # Audio travels on these ports (open them in Oracle's
+  # Security List and in the server's firewall).
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 60000
+  # Oracle servers sit behind a public IP: LiveKit finds it.
+  use_external_ip: true
+
+# Your API key and secret (from: sudo docker run --rm
+# livekit/livekit-server generate-keys). The same pair goes
+# into Firebase as LIVEKIT_API_KEY / LIVEKIT_API_SECRET.
+keys:
+  <API_KEY>: <API_SECRET>
+
+room:
+  # Rooms are created only by Nubify's backend (never by
+  # someone guessing a room name).
+  auto_create: false
+  # A room nobody joins, or that everyone left, closes
+  # after 5 minutes.
+  empty_timeout: 300
+  departure_timeout: 300
+  # 7 speakers + 100 listeners.
+  max_participants: 107
+
+# Built-in TURN relay over UDP for phones on strict
+# networks (port 3478). TCP 7881 is the second fallback.
+turn:
+  enabled: true
+  udp_port: 3478
+
+# Tells Nubify the moment people join or drop (presence,
+# "unexpected disconnections" on the dashboard).
+webhook:
+  api_key: <API_KEY>
+  urls:
+    - <huddleWebhook URL from the Firebase deploy output>
+
+# Quiet logs: less disk and CPU.
+logging:
+  level: warn

@@ -649,7 +649,7 @@ match /calls/{callId} {
       return !request.resource.data
           .diff(resource.data)
           .affectedKeys()
-          .hasAny(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId']);
+          .hasAny(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId', 'searchWords']);
     }
 
     // Badge and account-status changes: server only
@@ -1914,7 +1914,7 @@ match /calls/{callId} {
         uid
       ) &&
           nubifyHoldsUsername(uid) &&
-          !request.resource.data.keys().hasAny(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId']);
+          !request.resource.data.keys().hasAny(['verifiedBadge', 'accountStatus', 'accountStatusReason', 'adminActionId', 'searchWords']);
 
       //===================================================
       // PROFILE OWNER CAN UPDATE OWN PROFILE.
@@ -2697,6 +2697,38 @@ match /calls/{callId} {
         allow delete: if false;
       }
     }
+    //===================================================
+    // LIVE SPACES: DAILY ROOMS, SERVER HEALTH, ACTIVITY
+    //
+    // huddleQuota/{uid}: rooms started today (UTC). You
+    // can read your own; only the server writes it, so
+    // nobody can give themselves more rooms.
+    // liveSpacesServer, liveSpacesStats, liveSpacesEvents:
+    // the admin dashboard (staff who can see moderation).
+    // The limits live in platformConfig/liveSpaces
+    // (server-only writes, see above).
+    //===================================================
+
+    match /huddleQuota/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /liveSpacesServer/{docId} {
+      allow read: if hasAdminPermission('moderation.view');
+      allow write: if false;
+    }
+
+    match /liveSpacesStats/{day} {
+      allow read: if hasAdminPermission('moderation.view');
+      allow write: if false;
+    }
+
+    match /liveSpacesEvents/{eventId} {
+      allow read: if hasAdminPermission('moderation.view');
+      allow write: if false;
+    }
+
     //===================================================
     // GAMES: TABLES (gameTables/{tableId})
     //

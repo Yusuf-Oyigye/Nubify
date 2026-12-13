@@ -80,6 +80,11 @@ class Huddle {
     required this.startedAt,
     required this.endedAt,
     required this.durationSeconds,
+    this.category = 'general',
+    this.expiresAt,
+    this.maxSpeakers = 7,
+    this.maxListeners = 100,
+    this.warnMinutesBeforeEnd = 5,
   });
 
   factory Huddle.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -107,6 +112,11 @@ class Huddle {
       startedAt: _date(data['startedAt']),
       endedAt: _date(data['endedAt']),
       durationSeconds: (data['durationSeconds'] as num?)?.toInt(),
+      category: _text(data['category']).isEmpty ? 'general' : _text(data['category']),
+      expiresAt: _date(data['expiresAt']),
+      maxSpeakers: (data['maxSpeakers'] as num?)?.toInt() ?? 7,
+      maxListeners: (data['maxListeners'] as num?)?.toInt() ?? 100,
+      warnMinutesBeforeEnd: (data['warnMinutesBeforeEnd'] as num?)?.toInt() ?? 5,
     );
   }
 
@@ -130,7 +140,31 @@ class Huddle {
   final DateTime? endedAt;
   final int? durationSeconds;
 
+  /// One of [huddleCategories].
+  final String category;
+
+  /// When the room ends on its own (60 minutes after it
+  /// started, set by the server).
+  final DateTime? expiresAt;
+  final int maxSpeakers;
+  final int maxListeners;
+  final int warnMinutesBeforeEnd;
+
   bool get isLive => status == 'live';
+
+  /// Time left before the room ends (null when unknown).
+  Duration? timeLeft([DateTime? now]) {
+    final DateTime? end = expiresAt;
+    if (end == null) return null;
+    final Duration left = end.difference(now ?? DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// True in the last few minutes (the warning time).
+  bool endsSoon([DateTime? now]) {
+    final Duration? left = timeLeft(now);
+    return left != null && left <= Duration(minutes: warnMinutesBeforeEnd);
+  }
 
   int get listenerCount =>
       (participantCount - speakerCount).clamp(0, participantCount);
@@ -277,4 +311,57 @@ class HuddleTicket {
   final String url;
   final String token;
   final HuddleRole role;
+}
+//===================================================
+// CATEGORIES (the server accepts these only)
+//===================================================
+
+const List<(String, String)> huddleCategories = <(String, String)>[
+  ('general', 'General'),
+  ('study', 'Study'),
+  ('campus', 'Campus life'),
+  ('sports', 'Sports'),
+  ('music', 'Music'),
+  ('tech', 'Tech'),
+  ('faith', 'Faith'),
+  ('fun', 'Fun'),
+];
+
+String huddleCategoryLabel(String value) {
+  for (final (String v, String label) in huddleCategories) {
+    if (v == value) return label;
+  }
+  return 'General';
+}
+
+//===================================================
+// ROOMS YOU CAN START TODAY (UTC day)
+//===================================================
+
+class HuddleAllowance {
+  const HuddleAllowance({
+    required this.limit,
+    required this.remaining,
+    required this.resetsAt,
+    required this.busy,
+    required this.enabled,
+  });
+
+  factory HuddleAllowance.fromMap(Map<String, dynamic> data) => HuddleAllowance(
+    limit: (data['limit'] as num?)?.toInt() ?? 3,
+    remaining: (data['remaining'] as num?)?.toInt() ?? 0,
+    resetsAt: DateTime.tryParse(_text(data['resetsAt']))?.toLocal(),
+    busy: data['busy'] == true,
+    enabled: data['enabled'] != false,
+  );
+
+  final int limit;
+  final int remaining;
+
+  /// Midnight UTC, shown in the phone's own time.
+  final DateTime? resetsAt;
+
+  /// The server is full right now (new rooms wait).
+  final bool busy;
+  final bool enabled;
 }

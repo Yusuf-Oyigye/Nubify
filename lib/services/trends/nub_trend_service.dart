@@ -61,20 +61,6 @@ class NubTrendService {
     final List<NubTrend> found =
         snap.docs.map((QueryDocumentSnapshot<Map<String, dynamic>> d) => NubTrend.fromMap(d.id, d.data())).toList();
 
-    // People ("@username"): "@digi" and "digi" both find
-    // @digitaldoc.
-    final String person = '@${text.trim().replaceFirst('@', '').toLowerCase().replaceAll(RegExp(r'[^a-z0-9_.]'), '')}';
-    if (person.length >= 3) {
-      final QuerySnapshot<Map<String, dynamic>> people = await _topics
-          .where('normalizedName', isGreaterThanOrEqualTo: person)
-          .where('normalizedName', isLessThan: '$person')
-          .orderBy('normalizedName')
-          .limit(10)
-          .get();
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> d in people.docs) {
-        if (!found.any((NubTrend t) => t.topicId == d.id)) found.add(NubTrend.fromMap(d.id, d.data()));
-      }
-    }
     // Ranked topics first, then by activity.
     found.sort((NubTrend a, NubTrend b) {
       if ((a.rank == null) != (b.rank == null)) return a.rank == null ? 1 : -1;
@@ -84,88 +70,67 @@ class NubTrendService {
     return found;
   }
 
-  /// People on Nubify the topic is about: the account of an
-  /// "@username" topic, or accounts whose full name or
-  /// username is exactly the topic ("Yusuf Oyigye",
-  /// "#YusufOyigye", "@digitaldoc"). Empty for ordinary
-  /// topics. Two small lookups, never a scan of all users.
+  /// People on Nubify a topic is about, like Twitter's
+  /// People tab: everyone whose name or username has all
+  /// the topic's words ("Oyigye", "Yusuf Oyigye" and
+  /// "#YusufOyigye" all find Yusuf Oyigye), plus an exact
+  /// username ("#digitaldoc"). Empty for ordinary topics.
+  /// One small query on the server-made name words
+  /// (users.searchWords), never a scan of all users.
   Future<List<NubTrendPerson>> peopleFor(NubTrend topic) async {
-    final Set<String> uids = <String>{
-      if (topic.personUid.isNotEmpty) topic.personUid,
-    };
+    final List<String> spellings = <String>[topic.displayName, ...topic.keywords];
+    final Map<String, NubTrendPerson> found = <String, NubTrendPerson>{};
 
-    final List<String> spellings = <String>[
-      topic.displayName,
-      ...topic.keywords,
-    ];
-
-    // Usernames: "@digitaldoc", "#digitaldoc", "digitaldoc".
-    final Set<String> usernames = <String>{
-      for (final String s in spellings)
-        s.trim().replaceFirst(RegExp(r'^[@#]'), '').toLowerCase(),
-    }..removeWhere((String u) => !RegExp(r'^[a-z][a-z0-9_.]{2,29}$').hasMatch(u));
-    for (final String name in usernames.take(4)) {
-      try {
-        final DocumentSnapshot<Map<String, dynamic>> lock = await _db.collection('usernames').doc(name).get();
-        final String uid = (lock.data()?['uid'] ?? '').toString();
-        if (uid.isNotEmpty) uids.add(uid);
-      } catch (error) {
-        debugPrint('NUB Trend people (username): $error');
-      }
+    void keep(String uid, Map<String, dynamic>? data) {
+      if (data == null || found.containsKey(uid)) return;
+      if ((data['accountStatus'] ?? 'active').toString() != 'active') return;
+      found[uid] = NubTrendPerson(
+        uid: uid,
+        fullName: (data['fullName'] ?? '').toString(),
+        username: (data['username'] ?? '').toString(),
+        photoUrl: (data['photoUrl'] ?? '').toString(),
+      );
     }
 
-    // Full names: the spellings with hashtags split into
-    // words ("#YusufOyigye" -> "Yusuf Oyigye"), as written
-    // and in Title Case.
-    final Set<String> names = <String>{};
-    for (final String s in spellings) {
-      String words = s.trim();
-      if (words.startsWith('@')) continue;
-      if (words.startsWith('#')) {
-        words = words
-            .substring(1)
-            .replaceAll('_', ' ')
-            .replaceAllMapped(RegExp(r'(\p{Ll})(\p{Lu})', unicode: true), (Match m) => '${m[1]} ${m[2]}');
-      }
-      words = words.replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (!words.contains(' ')) continue; // A full name has 2+ words.
-      names
-        ..add(words)
-        ..add(words.split(' ').map((String w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}').join(' '));
-    }
-    if (names.isNotEmpty) {
+    // 1. Name words: every word of the topic must be in the
+    //    person's name or username.
+    final List<String> words = nubTrendNameWords(topic.displayName);
+    if (words.isNotEmpty) {
+      final List<String> longestFirst = List<String>.from(words)
+        ..sort((String a, String b) => b.length.compareTo(a.length));
       try {
-        final QuerySnapshot<Map<String, dynamic>> found = await _db
+        final QuerySnapshot<Map<String, dynamic>> snap = await _db
             .collection('users')
-            .where('fullName', whereIn: names.take(30).toList())
-            .limit(10)
+            .where('searchWords', arrayContains: longestFirst.first)
+            .limit(20)
             .get();
-        for (final QueryDocumentSnapshot<Map<String, dynamic>> d in found.docs) {
-          uids.add(d.id);
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> d in snap.docs) {
+          final Object? list = d.data()['searchWords'];
+          final Set<String> theirs = <String>{if (list is List) for (final Object? w in list) if (w is String) w};
+          if (words.every(theirs.contains)) keep(d.id, d.data());
         }
       } catch (error) {
         debugPrint('NUB Trend people (name): $error');
       }
     }
 
-    final List<NubTrendPerson> people = <NubTrendPerson>[];
-    for (final String uid in uids.take(10)) {
+    // 2. An exact username ("#digitaldoc", "yusuf.o").
+    final Set<String> usernames = <String>{
+      for (final String s in spellings) s.trim().replaceFirst(RegExp(r'^[@#]'), '').toLowerCase(),
+    }..removeWhere((String u) => !RegExp(r'^[a-z][a-z0-9_.]{2,29}$').hasMatch(u));
+    for (final String name in usernames.take(3)) {
       try {
+        final DocumentSnapshot<Map<String, dynamic>> lock = await _db.collection('usernames').doc(name).get();
+        final String uid = (lock.data()?['uid'] ?? '').toString();
+        if (uid.isEmpty || found.containsKey(uid)) continue;
         final DocumentSnapshot<Map<String, dynamic>> user = await _db.collection('users').doc(uid).get();
-        final Map<String, dynamic>? data = user.data();
-        if (data == null) continue;
-        if ((data['accountStatus'] ?? 'active').toString() != 'active') continue;
-        people.add(NubTrendPerson(
-          uid: uid,
-          fullName: (data['fullName'] ?? '').toString(),
-          username: (data['username'] ?? '').toString(),
-          photoUrl: (data['photoUrl'] ?? '').toString(),
-        ));
+        keep(uid, user.data());
       } catch (error) {
-        debugPrint('NUB Trend people (profile): $error');
+        debugPrint('NUB Trend people (username): $error');
       }
     }
-    return people;
+
+    return found.values.take(20).toList();
   }
 
   /// Asks the server to rank now (pull to refresh). It

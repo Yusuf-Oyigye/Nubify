@@ -23,7 +23,6 @@ class NubTrend {
     required this.uniqueUserCount,
     required this.trendScore,
     required this.lastActivityAt,
-    this.personUid = '',
     this.commentCount = 0,
     this.replyCount = 0,
     this.keywords = const <String>[],
@@ -44,7 +43,6 @@ class NubTrend {
       uniqueUserCount: whole(data['uniqueUserCount']) ?? 0,
       trendScore: data['trendScore'] is num ? (data['trendScore'] as num).toDouble() : 0,
       lastActivityAt: time(data['lastActivityAt']),
-      personUid: (data['personUid'] ?? '').toString(),
       commentCount: whole(data['commentCount']) ?? 0,
       replyCount: whole(data['replyCount']) ?? 0,
       keywords: data['keywords'] is List
@@ -71,9 +69,6 @@ class NubTrend {
   final double trendScore;
   final DateTime? lastActivityAt;
 
-  /// For "@username" topics: that person's account. Empty
-  /// for other topics.
-  final String personUid;
   final int commentCount;
   final int replyCount;
 
@@ -146,4 +141,21 @@ String nubTrendCount(int n) {
   if (n >= 10000) return '${(n / 1000).toStringAsFixed(0)}K';
   if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
   return '$n';
+}
+
+/// The name words of a topic, the same way the server
+/// makes a person's (functions/name_words.js): lower case,
+/// hashtags split into words ("#YusufOyigye" -> yusuf,
+/// oyigye), one-letter pieces dropped.
+List<String> nubTrendNameWords(String topic) {
+  String text = topic.trim();
+  if (text.startsWith('#') || text.startsWith('@')) {
+    text = text
+        .substring(1)
+        .replaceAllMapped(RegExp(r'(\p{Ll})(\p{Lu})', unicode: true), (Match m) => '${m[1]} ${m[2]}');
+  }
+  return <String>{
+    for (final Match m in RegExp(r'[\p{L}\p{N}]+', unicode: true).allMatches(text.toLowerCase()))
+      if (m[0]!.length >= 2) m[0]!,
+  }.toList();
 }

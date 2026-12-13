@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -47,15 +49,15 @@ class AppGuide {
     ],
     'arabic': <AppGuideStep>[
       AppGuideStep('Learn Egyptian Arabic a little every day.', emoji: '🇪🇬'),
-      AppGuideStep('Tap a deck to study it part by part: 20 words in each part.', emoji: '📘'),
+      AppGuideStep('Open a course and study it part by part.', emoji: '📘'),
       AppGuideStep('Finish a part to unlock the next one.', emoji: '🔓'),
-      AppGuideStep('Ready for today brings back the words you have studied, just before you forget them.', emoji: '🧠'),
+      AppGuideStep('Review learned words brings back every word you have learned, in a random order.', emoji: '🧠'),
     ],
     'arabicParts': <AppGuideStep>[
-      AppGuideStep('Each part has 20 words. Start with Part 1.', emoji: '1️⃣'),
+      AppGuideStep('Each part has up to 20 flashcards. Start with Part 1.', emoji: '1️⃣'),
       AppGuideStep('Tap Show Answer, then say how well you knew it: Again, Hard, Good or Easy.', emoji: '🃏'),
       AppGuideStep('Study every word of a part to open the next part.', emoji: '🔓'),
-      AppGuideStep('Come back every day: Ready for today brings back the words you learned.', emoji: '📅'),
+      AppGuideStep('Come back every day: Review learned words brings back what you learned.', emoji: '📅'),
     ],
     'menu': <AppGuideStep>[
       AppGuideStep('The Menu has everything else: the Game Hub, NUB Map, NUB Trend, Huddles and more.', emoji: '☰'),
@@ -92,11 +94,12 @@ class AppGuide {
     ],
     'trend': <AppGuideStep>[
       AppGuideStep('NUB Trend shows what everyone on campus is talking about.', emoji: '🔥'),
-      AppGuideStep('Tap a topic to see its posts.', emoji: '👆'),
+      AppGuideStep('Tap a topic to see its posts, and the people it is about.', emoji: '👆'),
     ],
     'huddles': <AppGuideStep>[
       AppGuideStep('NUB Huddles: live audio rooms.', emoji: '🎙️'),
       AppGuideStep('Join a room to listen, raise your hand to speak, or start your own.', emoji: '✋'),
+      AppGuideStep('A room lasts up to 60 minutes, with up to 7 people speaking at once.', emoji: '⏱️'),
     ],
     'createPost': <AppGuideStep>[
       AppGuideStep('Write your post, then add photos, videos or a poll.', emoji: '📝'),
@@ -106,20 +109,49 @@ class AppGuide {
 
   static const String _prefix = 'appGuideSeen_';
 
+  // New accounts only: older accounts never see the
+  // guides (unless they ask again in Settings).
+  static const Duration newAccountWindow = Duration(days: 7);
+
   static bool _showing = false;
 
-  /// Shows the guide for [id] the first time only.
+  // This session's copy of users/{uid}.guidesSeen.
+  static String? _remoteUid;
+  static Set<String>? _remoteSeen;
+
+  /// Shows the guide for [id] once per account: only to
+  /// new accounts, and never again after it was shown,
+  /// even after signing out and in, reinstalling the app
+  /// or using another phone (the list is kept on the
+  /// profile too).
   static Future<void> showOnce(BuildContext context, String id) async {
     final List<AppGuideStep> steps = guides[id] ?? const <AppGuideStep>[];
-    if (steps.isEmpty || _showing) {
+    final User? user = _currentUser();
+    if (steps.isEmpty || _showing || user == null) {
       return;
     }
+    final String seenKey = '$_prefix${user.uid}_$id';
     SharedPreferences prefs;
     try {
       prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool('$_prefix$id') ?? false) {
+      // Seen on this phone (also the older, phone-wide mark).
+      if ((prefs.getBool(seenKey) ?? false) || (prefs.getBool('$_prefix$id') ?? false)) {
         return;
       }
+      final bool askedAgain = prefs.getBool('${_prefix}again_${user.uid}') ?? false;
+      final DateTime? created = user.metadata.creationTime;
+      final bool isNew = created != null && DateTime.now().difference(created) < newAccountWindow;
+      if (!isNew && !askedAgain) {
+        return;
+      }
+      if (!askedAgain && (await _seenOnProfile(user.uid)).contains(id)) {
+        await prefs.setBool(seenKey, true);
+        return;
+      }
+      // Marked before it shows, so it can never show twice
+      // (closing the app while it is open counts as seen).
+      await prefs.setBool(seenKey, true);
+      _markOnProfile(user.uid, id);
     } catch (_) {
       return;
     }
@@ -137,15 +169,50 @@ class AppGuide {
         transitionBuilder: (_, Animation<double> a, _, Widget child) =>
             FadeTransition(opacity: a, child: child),
       );
-      await prefs.setBool('$_prefix$id', true);
     } catch (_) {
-      // Shown again next time.
+      // Already marked as seen.
     } finally {
       _showing = false;
     }
   }
 
-  /// Every app and game guide shows again.
+  static User? _currentUser() {
+    try {
+      return FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return null; // Firebase not started (tests).
+    }
+  }
+
+  static Future<Set<String>> _seenOnProfile(String uid) async {
+    if (_remoteUid == uid && _remoteSeen != null) return _remoteSeen!;
+    Set<String> seen = <String>{};
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> doc =
+          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final Object? list = doc.data()?['guidesSeen'];
+      if (list is List) {
+        seen = <String>{for (final Object? v in list) if (v is String) v};
+      }
+    } catch (_) {
+      // Offline: this phone's own marks decide.
+    }
+    _remoteUid = uid;
+    _remoteSeen = seen;
+    return seen;
+  }
+
+  static void _markOnProfile(String uid, String id) {
+    if (_remoteUid == uid) _remoteSeen?.add(id);
+    FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .update(<String, Object>{'guidesSeen': FieldValue.arrayUnion(<String>[id])})
+        .catchError((Object error) => debugPrint('Guide seen not saved: $error'));
+  }
+
+  /// Settings -> "Show the guides again": every app and
+  /// game guide shows again for this account.
   static Future<void> resetAll() async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -153,6 +220,15 @@ class AppGuide {
         if (key.startsWith(_prefix) || key.startsWith('gameGuideSeen_')) {
           await prefs.remove(key);
         }
+      }
+      final User? user = _currentUser();
+      if (user != null) {
+        await prefs.setBool('${_prefix}again_${user.uid}', true);
+        if (_remoteUid == user.uid) _remoteSeen = <String>{};
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .update(<String, Object>{'guidesSeen': FieldValue.delete()});
       }
     } catch (_) {
       // Nothing saved yet.

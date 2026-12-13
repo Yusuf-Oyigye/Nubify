@@ -1,0 +1,30 @@
+# Nubify Live Spaces: your own LiveKit server.
+# Copy this folder to the Oracle server (~/livekit) and run:
+#   sudo docker compose up -d
+#
+# livekit: the audio server (free, open-source software).
+# caddy:   gets a free HTTPS certificate (Let's Encrypt) for
+#          your DuckDNS name and passes secure connections
+#          (wss://) to LiveKit.
+# Both use the server's own network ("host"), so the audio
+# ports (UDP 50000-60000, 3478, TCP 7881) work directly.
+
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --config /etc/livekit.yaml
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+
+  caddy:
+    image: caddy:2
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+volumes:
+  caddy_data: {}

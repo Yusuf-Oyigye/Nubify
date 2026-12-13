@@ -102,9 +102,18 @@ class HuddleSession extends ChangeNotifier {
 
     final Room room = Room(
       roomOptions: const RoomOptions(
-        // Silence costs no data (dtx); lost sound is
-        // recovered on weak networks (red).
-        defaultAudioPublishOptions: AudioPublishOptions(dtx: true, red: true),
+        // Voice only, at most 24 kbps (the "speech" preset),
+        // so the server and everyone's data plan carry as
+        // little as possible. Silence costs no data (dtx);
+        // lost sound is recovered on weak networks (red).
+        // No camera, no video settings, nothing recorded.
+        defaultAudioPublishOptions: AudioPublishOptions(
+          encoding: AudioEncoding.presetSpeech,
+          dtx: true,
+          red: true,
+        ),
+        // Leaving the stage really stops the microphone.
+        stopLocalTrackOnUnpublish: true,
       ),
     );
     _room = room;

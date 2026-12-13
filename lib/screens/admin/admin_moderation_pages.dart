@@ -913,9 +913,13 @@ class AdminSpacesPage extends StatelessWidget {
         const AdminPanel(
           title: 'Live Spaces',
           child: Text(
-            'Live Spaces needs its audio server (LiveKit) before rooms can run. Until then these numbers stay at zero. Audio and room settings are not changed from here.',
+            'Live audio rooms run on your own LiveKit server (Oracle Cloud). The limits below are in Firestore at platformConfig/liveSpaces: change them there (Firebase console) and the server uses them within a minute. Nothing is recorded.',
           ),
         ),
+        _LiveServerHealth(db: db),
+        _LiveSpacesToday(db: db),
+        _LiveSpacesLimits(db: db),
+        _LiveSpacesEvents(db: db),
         AdminGroup(
           title: 'Rooms',
           children: <Widget>[
@@ -951,6 +955,201 @@ class AdminSpacesPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+//===================================================
+// LIVE SPACES: SERVER HEALTH, TODAY, LIMITS, EVENTS
+//
+// liveSpacesServer/health comes from the Oracle server
+// every minute (livekit/health_report.py), with room and
+// participant counts from LiveKit itself.
+//===================================================
+
+String _liveUtcDay(DateTime now) => now.toUtc().toIso8601String().substring(0, 10);
+
+Widget _liveRow(String label, String value, {Color? color}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: <Widget>[
+        Expanded(child: Text(label)),
+        Text(value, style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+      ],
+    ),
+  );
+}
+
+String _liveNum(Object? v, {String unit = '', int digits = 0}) {
+  if (v is! num) return '—';
+  return '${v.toStringAsFixed(digits)}$unit';
+}
+
+String _liveUptime(Object? seconds) {
+  if (seconds is! num) return '—';
+  final Duration d = Duration(seconds: seconds.round());
+  if (d.inDays > 0) return '${d.inDays}d ${d.inHours % 24}h';
+  if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
+  return '${d.inMinutes}m';
+}
+
+class _LiveServerHealth extends StatelessWidget {
+  const _LiveServerHealth({required this.db});
+
+  final FirebaseFirestore db;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: db.doc('liveSpacesServer/health').snapshots(),
+      builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
+        final Map<String, dynamic>? h = snap.data?.data();
+        final DateTime? at = h?['reportedAt'] is Timestamp ? (h!['reportedAt'] as Timestamp).toDate() : null;
+        final bool fresh = at != null && DateTime.now().difference(at) < const Duration(minutes: 5);
+        final bool up = fresh && h?['livekitUp'] != false;
+        final num speakers = h?['audioTracks'] is num ? h!['audioTracks'] as num : 0;
+        final num people = h?['participants'] is num ? h!['participants'] as num : 0;
+        return AdminPanel(
+          title: 'Server health',
+          subtitle: at == null ? 'No report yet' : 'Last report ${adminDate(at, withTime: true)}',
+          child: h == null
+              ? const Text('No report from the LiveKit server yet. Set up livekit/health_report.py on the Oracle server (see livekit/README.md).')
+              : Column(
+                  children: <Widget>[
+                    _liveRow(
+                      'Status',
+                      !fresh ? 'No recent report' : (up ? 'Running' : 'LiveKit not answering'),
+                      color: up ? AdminColors.green : AdminColors.red,
+                    ),
+                    _liveRow('Active rooms', _liveNum(h['rooms'])),
+                    _liveRow('Connected participants', _liveNum(people)),
+                    _liveRow('Speakers (audio tracks)', _liveNum(speakers)),
+                    _liveRow('Listeners', '${(people - speakers).clamp(0, people)}'),
+                    _liveRow('Processor (CPU)', _liveNum(h['cpuPercent'], unit: '%')),
+                    _liveRow(
+                      'Memory (RAM)',
+                      '${_liveNum(h['ramPercent'], unit: '%')} · ${_liveNum(h['ramUsedMb'], unit: ' MB')} of ${_liveNum(h['ramTotalMb'], unit: ' MB')}',
+                    ),
+                    _liveRow('Network in', _liveNum(h['netInKbps'], unit: ' kbps')),
+                    _liveRow('Network out', _liveNum(h['netOutKbps'], unit: ' kbps')),
+                    _liveRow('Server uptime', _liveUptime(h['uptimeSeconds'])),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _LiveSpacesToday extends StatelessWidget {
+  const _LiveSpacesToday({required this.db});
+
+  final FirebaseFirestore db;
+
+  @override
+  Widget build(BuildContext context) {
+    final String day = _liveUtcDay(DateTime.now());
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: db.doc('liveSpacesStats/$day').snapshots(),
+      builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
+        final Map<String, dynamic> s = snap.data?.data() ?? const <String, dynamic>{};
+        return AdminPanel(
+          title: 'Today (UTC $day)',
+          child: Column(
+            children: <Widget>[
+              _liveRow('Rooms created', _liveNum(s['created'] ?? 0)),
+              _liveRow('Rooms ended', _liveNum(s['ended'] ?? 0)),
+              _liveRow('Failed room creations', _liveNum(s['createFailed'] ?? 0), color: AdminColors.red),
+              _liveRow('Daily limit reached', _liveNum(s['limitRejected'] ?? 0)),
+              _liveRow('Server busy (capacity)', _liveNum(s['capacityRejected'] ?? 0), color: AdminColors.red),
+              _liveRow('Unexpected disconnections', _liveNum(s['disconnects'] ?? 0)),
+              _liveRow('Peak rooms', _liveNum(s['peakRooms'])),
+              _liveRow('Peak participants', _liveNum(s['peakParticipants'])),
+              _liveRow('Peak CPU', _liveNum(s['peakCpuPercent'], unit: '%')),
+              _liveRow('Peak RAM', _liveNum(s['peakRamPercent'], unit: '%')),
+              _liveRow('Peak network out', _liveNum(s['peakNetOutKbps'], unit: ' kbps')),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _LiveSpacesLimits extends StatelessWidget {
+  const _LiveSpacesLimits({required this.db});
+
+  final FirebaseFirestore db;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: db.doc('platformConfig/liveSpaces').snapshots(),
+      builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
+        final Map<String, dynamic> c = snap.data?.data() ?? const <String, dynamic>{};
+        // The same defaults as the server (live_spaces_rules.js).
+        String v(String key, Object fallback, [String unit = '']) => '${c[key] ?? fallback}$unit';
+        return AdminPanel(
+          title: 'Limits',
+          subtitle: c.isEmpty ? 'Using the defaults' : 'From platformConfig/liveSpaces',
+          child: Column(
+            children: <Widget>[
+              _liveRow('New rooms allowed', c['enabled'] == false ? 'Paused' : 'Yes'),
+              _liveRow('Rooms per person per day (UTC)', v('dailyRoomsPerUser', 3)),
+              _liveRow('Rooms live at once', v('maxActiveRooms', 2)),
+              _liveRow('Speakers per room', v('maxSpeakers', 7)),
+              _liveRow('Listeners per room', v('maxListeners', 100)),
+              _liveRow('Room length', v('maxMinutes', 60, ' min')),
+              _liveRow('Empty room closes after', v('emptyCloseMinutes', 5, ' min')),
+              _liveRow('Warning before the end', v('warnMinutesBeforeEnd', 5, ' min')),
+              _liveRow('New rooms wait above CPU', v('maxCpuPercent', 70, '%')),
+              _liveRow('New rooms wait above RAM', v('maxRamPercent', 75, '%')),
+              _liveRow('Network limit (0 = off)', v('maxNetworkMbps', 0, ' Mbps')),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _LiveSpacesEvents extends StatelessWidget {
+  const _LiveSpacesEvents({required this.db});
+
+  final FirebaseFirestore db;
+
+  static const Map<String, String> _labels = <String, String>{
+    'created': 'Room created',
+    'ended': 'Room ended',
+    'createFailed': 'Room creation failed',
+    'limit': 'Daily limit reached',
+    'capacity': 'Server busy: room refused',
+    'disconnect': 'Unexpected disconnection',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: db.collection('liveSpacesEvents').orderBy('at', descending: true).limit(20).snapshots(),
+      builder: (BuildContext context, AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap) {
+        final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs =
+            snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+        return AdminPanel(
+          title: 'Recent activity',
+          child: docs.isEmpty
+              ? const Text('Nothing yet.')
+              : Column(
+                  children: <Widget>[
+                    for (final QueryDocumentSnapshot<Map<String, dynamic>> d in docs)
+                      _liveRow(
+                        '${_labels[d.data()['type']] ?? d.data()['type']}${d.data()['reason'] != null ? ' (${d.data()['reason']})' : ''}',
+                        adminDate((d.data()['at'] as Timestamp?)?.toDate(), withTime: true),
+                      ),
+                  ],
+                ),
+        );
+      },
     );
   }
 }

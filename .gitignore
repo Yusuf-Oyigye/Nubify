@@ -56,3 +56,7 @@ functions/*.backup-*
 
 # Preview written by tool/icons/make_icons_test.dart
 tool/icons/preview.png
+
+# LiveKit server files with real keys (keep them on the server only)
+livekit/livekit.yaml
+livekit/Caddyfile

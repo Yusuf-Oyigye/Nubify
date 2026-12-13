@@ -111,16 +111,29 @@ class HuddleService {
     required HuddlePrivacy privacy,
     required bool allowSpeakerRequests,
     required bool chatEnabled,
+    String category = 'general',
   }) async {
     final Map<String, dynamic> result = await _call('huddleCreate', {
       'title': title,
       'description': description,
       'topic': topic,
+      'category': category,
       'privacy': privacy.value,
       'allowSpeakerRequests': allowSpeakerRequests,
       'chatEnabled': chatEnabled,
     });
     return HuddleTicket.fromMap(result);
+  }
+
+  /// How many rooms you can still start today (the server
+  /// counts them per UTC day), and whether the server is
+  /// busy. Null when Live Spaces is not switched on yet.
+  Future<HuddleAllowance?> allowance() async {
+    try {
+      return HuddleAllowance.fromMap(await _call('huddleAllowance', const <String, Object?>{}));
+    } on HuddleException {
+      return null;
+    }
   }
 
   Future<HuddleTicket> join(String huddleId) async {
