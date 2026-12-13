@@ -84,6 +84,90 @@ class NubTrendService {
     return found;
   }
 
+  /// People on Nubify the topic is about: the account of an
+  /// "@username" topic, or accounts whose full name or
+  /// username is exactly the topic ("Yusuf Oyigye",
+  /// "#YusufOyigye", "@digitaldoc"). Empty for ordinary
+  /// topics. Two small lookups, never a scan of all users.
+  Future<List<NubTrendPerson>> peopleFor(NubTrend topic) async {
+    final Set<String> uids = <String>{
+      if (topic.personUid.isNotEmpty) topic.personUid,
+    };
+
+    final List<String> spellings = <String>[
+      topic.displayName,
+      ...topic.keywords,
+    ];
+
+    // Usernames: "@digitaldoc", "#digitaldoc", "digitaldoc".
+    final Set<String> usernames = <String>{
+      for (final String s in spellings)
+        s.trim().replaceFirst(RegExp(r'^[@#]'), '').toLowerCase(),
+    }..removeWhere((String u) => !RegExp(r'^[a-z][a-z0-9_.]{2,29}$').hasMatch(u));
+    for (final String name in usernames.take(4)) {
+      try {
+        final DocumentSnapshot<Map<String, dynamic>> lock = await _db.collection('usernames').doc(name).get();
+        final String uid = (lock.data()?['uid'] ?? '').toString();
+        if (uid.isNotEmpty) uids.add(uid);
+      } catch (error) {
+        debugPrint('NUB Trend people (username): $error');
+      }
+    }
+
+    // Full names: the spellings with hashtags split into
+    // words ("#YusufOyigye" -> "Yusuf Oyigye"), as written
+    // and in Title Case.
+    final Set<String> names = <String>{};
+    for (final String s in spellings) {
+      String words = s.trim();
+      if (words.startsWith('@')) continue;
+      if (words.startsWith('#')) {
+        words = words
+            .substring(1)
+            .replaceAll('_', ' ')
+            .replaceAllMapped(RegExp(r'(\p{Ll})(\p{Lu})', unicode: true), (Match m) => '${m[1]} ${m[2]}');
+      }
+      words = words.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (!words.contains(' ')) continue; // A full name has 2+ words.
+      names
+        ..add(words)
+        ..add(words.split(' ').map((String w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}').join(' '));
+    }
+    if (names.isNotEmpty) {
+      try {
+        final QuerySnapshot<Map<String, dynamic>> found = await _db
+            .collection('users')
+            .where('fullName', whereIn: names.take(30).toList())
+            .limit(10)
+            .get();
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> d in found.docs) {
+          uids.add(d.id);
+        }
+      } catch (error) {
+        debugPrint('NUB Trend people (name): $error');
+      }
+    }
+
+    final List<NubTrendPerson> people = <NubTrendPerson>[];
+    for (final String uid in uids.take(10)) {
+      try {
+        final DocumentSnapshot<Map<String, dynamic>> user = await _db.collection('users').doc(uid).get();
+        final Map<String, dynamic>? data = user.data();
+        if (data == null) continue;
+        if ((data['accountStatus'] ?? 'active').toString() != 'active') continue;
+        people.add(NubTrendPerson(
+          uid: uid,
+          fullName: (data['fullName'] ?? '').toString(),
+          username: (data['username'] ?? '').toString(),
+          photoUrl: (data['photoUrl'] ?? '').toString(),
+        ));
+      } catch (error) {
+        debugPrint('NUB Trend people (profile): $error');
+      }
+    }
+    return people;
+  }
+
   /// Asks the server to rank now (pull to refresh). It
   /// does nothing if the ranking is less than a minute old.
   Future<void> refresh() async {
@@ -129,6 +213,16 @@ class NubTrendService {
       hasMore: refs.docs.length == limit,
     );
   }
+}
+
+/// Someone on Nubify a topic is about (the People tab).
+class NubTrendPerson {
+  const NubTrendPerson({required this.uid, required this.fullName, required this.username, required this.photoUrl});
+
+  final String uid;
+  final String fullName;
+  final String username;
+  final String photoUrl;
 }
 
 class NubTrendPage {

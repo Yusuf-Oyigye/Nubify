@@ -26,6 +26,7 @@ class NubTrend {
     this.personUid = '',
     this.commentCount = 0,
     this.replyCount = 0,
+    this.keywords = const <String>[],
   });
 
   factory NubTrend.fromMap(String id, Map<String, dynamic> data) {
@@ -46,6 +47,9 @@ class NubTrend {
       personUid: (data['personUid'] ?? '').toString(),
       commentCount: whole(data['commentCount']) ?? 0,
       replyCount: whole(data['replyCount']) ?? 0,
+      keywords: data['keywords'] is List
+          ? <String>[for (final Object? k in data['keywords'] as List<dynamic>) if (k is String && k.trim().isNotEmpty) k.trim()]
+          : const <String>[],
     );
   }
 
@@ -67,16 +71,15 @@ class NubTrend {
   final double trendScore;
   final DateTime? lastActivityAt;
 
-  /// A trending person ("@username"): whose profile it
-  /// opens. Empty for an ordinary topic.
+  /// For "@username" topics: that person's account. Empty
+  /// for other topics.
   final String personUid;
   final int commentCount;
   final int replyCount;
 
-  bool get isPerson => personUid.isNotEmpty;
-
-  /// Posts, comments and replies that talk about it.
-  int get mentionCount => postCount + commentCount + replyCount;
+  /// The ways people wrote it ("Yusuf Oyigye", "#YusufOyigye"),
+  /// used to find matching people on Nubify.
+  final List<String> keywords;
 
   /// How the place changed recently (moves older than 3
   /// hours, or of a single place, count as stable).

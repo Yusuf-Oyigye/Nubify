@@ -7,7 +7,6 @@ import '../../models/trends/nub_trend.dart';
 import '../../services/trends/nub_trend_service.dart';
 import 'nub_trend_details_screen.dart';
 import '../../widgets/common/app_guide.dart';
-import '../../widgets/profile/person_picture.dart';
 
 //===================================================
 // NUB TREND: the Top 50 on campus
@@ -111,11 +110,6 @@ class _NubTrendScreenState extends State<NubTrendScreen> {
   }
 
   void _open(NubTrend trend) {
-    // A trending person opens their profile.
-    if (trend.isPerson) {
-      Navigator.of(context).pushNamed('/profile', arguments: trend.personUid);
-      return;
-    }
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -297,12 +291,6 @@ class _TrendRow extends StatelessWidget {
                 ),
               ),
             ),
-            // A trending person: their picture.
-            if (trend.isPerson)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 10),
-                child: PersonCircle(uid: trend.personUid, radius: 20),
-              ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,9 +305,7 @@ class _TrendRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    trend.isPerson
-                        ? context.tr('{count} mentions', <String, Object>{'count': nubTrendCount(trend.mentionCount)})
-                        : context.tr('{count} posts', <String, Object>{'count': nubTrendCount(trend.postCount)}),
+                    context.tr('{count} posts', <String, Object>{'count': nubTrendCount(trend.postCount)}),
                     style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12.5),
                   ),
                 ],

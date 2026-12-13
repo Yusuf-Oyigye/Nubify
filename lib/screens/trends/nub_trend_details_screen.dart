@@ -7,7 +7,11 @@ import '../../l10n/nubify_text.dart';
 import '../../models/feed/post.dart';
 import '../../models/trends/nub_trend.dart';
 import '../../services/trends/nub_trend_service.dart';
+import '../../utils/profile/name_transliteration.dart';
+import '../../utils/profile/username_rules.dart';
+import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../widgets/feed/post_card.dart';
+import '../../widgets/profile/person_picture.dart';
 
 //===================================================
 // NUB TREND: one topic's posts
@@ -17,8 +21,10 @@ import '../../widgets/feed/post_card.dart';
 // with the normal post card, so liking, commenting,
 // replying, reposting, saving, sharing and opening
 // profiles all work as everywhere else.
-// "Top" puts the most discussed recent posts first;
-// "Latest" is newest first.
+// "Top" puts the most discussed recent posts first.
+// "People" (like Twitter) appears only when the topic is
+// someone on Nubify, by full name or username; tapping a
+// person opens their profile.
 //===================================================
 
 class NubTrendDetailsScreen extends StatefulWidget {
@@ -39,7 +45,8 @@ class _NubTrendDetailsScreenState extends State<NubTrendDetailsScreen> {
   NubTrend? _topic;
   bool _loading = false;
   bool _more = true;
-  bool _top = true;
+  bool _people = false;
+  List<NubTrendPerson> _matches = const <NubTrendPerson>[];
   String? _error;
   int _generation = 0;
 
@@ -58,9 +65,16 @@ class _NubTrendDetailsScreenState extends State<NubTrendDetailsScreen> {
       _error = null;
       _loading = false;
     });
-    _service.getTopic(widget.topicId).then((NubTrend? t) {
-      if (mounted) setState(() => _topic = t);
-    }).catchError((Object _) {});
+    _service.getTopic(widget.topicId).then((NubTrend? t) async {
+      if (!mounted) return;
+      setState(() => _topic = t);
+      final List<NubTrendPerson> people = await _service.peopleFor(
+        t ?? NubTrend.fromMap(widget.topicId, <String, dynamic>{'displayName': widget.displayName}),
+      );
+      if (mounted) setState(() => _matches = people);
+    }).catchError((Object error) {
+      debugPrint('NUB Trend topic: $error');
+    });
     await _loadMore();
   }
 
@@ -96,7 +110,8 @@ class _NubTrendDetailsScreenState extends State<NubTrendDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final List<QueryDocumentSnapshot<Map<String, dynamic>>> posts = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(_posts);
-    if (_top) posts.sort((a, b) => _heat(b.data()).compareTo(_heat(a.data())));
+    posts.sort((a, b) => _heat(b.data()).compareTo(_heat(a.data())));
+    final bool showPeople = _people && _matches.isNotEmpty;
     final NubTrend? topic = _topic;
     final ColorScheme colors = Theme.of(context).colorScheme;
 
@@ -119,21 +134,52 @@ class _NubTrendDetailsScreenState extends State<NubTrendDetailsScreen> {
               style: TextStyle(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
-            SegmentedButton<bool>(
-              segments: <ButtonSegment<bool>>[
-                ButtonSegment<bool>(value: true, label: Text(context.tr('Top')), icon: const Icon(Icons.local_fire_department_rounded)),
-                ButtonSegment<bool>(value: false, label: Text(context.tr('Latest')), icon: const Icon(Icons.schedule_rounded)),
-              ],
-              selected: <bool>{_top},
-              onSelectionChanged: (Set<bool> v) => setState(() => _top = v.first),
-            ),
+            // Top only, or Top and People when the topic is
+            // someone on Nubify.
+            if (_matches.isEmpty)
+              Row(
+                children: <Widget>[
+                  const Icon(Icons.local_fire_department_rounded, size: 18, color: Color(0xFF29B6F6)),
+                  const SizedBox(width: 6),
+                  Text(context.tr('Top'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ],
+              )
+            else
+              SegmentedButton<bool>(
+                segments: <ButtonSegment<bool>>[
+                  ButtonSegment<bool>(value: false, label: Text(context.tr('Top')), icon: const Icon(Icons.local_fire_department_rounded)),
+                  ButtonSegment<bool>(value: true, label: Text(context.tr('People')), icon: const Icon(Icons.people_alt_rounded)),
+                ],
+                selected: <bool>{showPeople},
+                onSelectionChanged: (Set<bool> v) => setState(() => _people = v.first),
+              ),
           ],
         ),
       ),
       const Divider(),
     ];
 
-    if (_error != null && posts.isEmpty) {
+    if (showPeople) {
+      for (final NubTrendPerson person in _matches) {
+        final String name = person.fullName.trim().isNotEmpty
+            ? NubifyNames.display(person.fullName.trim())
+            : UsernameRules.at(person.username);
+        children.add(
+          ListTile(
+            leading: PersonCircle(uid: person.uid, photoUrl: person.photoUrl, radius: 22),
+            title: NameWithBadge(
+              uid: person.uid,
+              text: name,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: person.username.trim().isEmpty ? null : Text(UsernameRules.at(person.username)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).pushNamed('/profile', arguments: person.uid),
+          ),
+        );
+        children.add(const Divider(height: 1));
+      }
+    } else if (_error != null && posts.isEmpty) {
       children.add(
         Padding(
           padding: const EdgeInsets.all(32),

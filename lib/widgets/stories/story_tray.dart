@@ -16,6 +16,14 @@ import '../profile/person_picture.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../admin/nubify_verification_badge.dart';
 
+/// A name under a story: the first 12 characters, then
+/// "..." ("Yusuf Oyigye" stays whole; "Yusuf Muhammad
+/// Oyigye" -> "Yusuf Muhamm...").
+String storyTrayName(String name) {
+  if (name.characters.length <= 12) return name;
+  return '${name.characters.take(12).toString().trimRight()}...';
+}
+
 //===================================================
 // STORY TRAY
 //
@@ -835,18 +843,23 @@ class _StoryTrayState extends State<StoryTray> {
             const EdgeInsets
                 .symmetric(
               horizontal:
-              3,
+              1,
             ),
             child:
             // Full name (the @username only when there is no
-            // name), with their badge.
-            NameWithBadge(
+            // name), with their badge: the first 12 characters
+            // in full ("Yusuf Muhammad Oyigye" -> "Yusuf Muhamm..."),
+            // shrunk a little to fit instead of cut shorter.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: NameWithBadge(
               uid: group.owner.uid,
               center: true,
+              bounded: false,
               badgeSize: 11.5,
-              text: group.owner.fullName.trim().isNotEmpty
+              text: storyTrayName(group.owner.fullName.trim().isNotEmpty
                   ? NubifyNames.display(group.owner.fullName.trim())
-                  : UsernameRules.at(group.owner.username),
+                  : UsernameRules.at(group.owner.username)),
               textAlign:
               TextAlign.center,
               style:
@@ -858,6 +871,7 @@ class _StoryTrayState extends State<StoryTray> {
                     ? FontWeight.w700
                     : FontWeight.w500,
               ),
+            ),
             ),
           ),
         ],
