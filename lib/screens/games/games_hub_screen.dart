@@ -14,6 +14,7 @@ import 'game_leaderboard_screen.dart';
 import 'game_table_screen.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../widgets/common/app_guide.dart';
+import '../../widgets/common/guide_target.dart';
 
 //===================================================
 // GAME HUB (Menu → Game Hub)
@@ -409,7 +410,9 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
               padding: const EdgeInsets.only(right: 8),
               child: Tooltip(
                 message: context.tr('All games'),
-                child: InkWell(
+                child: GuideTarget(
+                  id: 'games.grid',
+                  child: InkWell(
                   key: const ValueKey<String>('all-games-button'),
                   borderRadius: BorderRadius.circular(999),
                   onTap: _showAllGames,
@@ -422,6 +425,7 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                     ),
                     child: const Icon(Icons.grid_view_rounded, color: GamesColors.goldSoft, size: 20),
                   ),
+                ),
                 ),
               ),
             ),

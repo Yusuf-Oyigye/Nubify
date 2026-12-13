@@ -38,6 +38,7 @@ import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../utils/common/cairo_time.dart';
 import 'profile_views_screen.dart';
 import '../../widgets/common/app_guide.dart';
+import '../../widgets/common/guide_target.dart';
 
 //===================================================
 // PROFILE SCREEN
@@ -1607,7 +1608,9 @@ class _ProfileScreenState extends State<ProfileScreen>
             Row(
               children: <Widget>[
                 Expanded(
-                  child: FilledButton.icon(
+                  child: GuideTarget(
+                    id: 'profile.edit',
+                    child: FilledButton.icon(
                     onPressed: _openEditProfile,
 
                     icon: const Icon(Icons.edit_outlined, size: 17),
@@ -1619,6 +1622,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     ),
 
                     style: _primaryButtonStyle(),
+                  ),
                   ),
                 ),
 
@@ -1847,7 +1851,9 @@ class _ProfileScreenState extends State<ProfileScreen>
 
                       const SizedBox(width: 8),
 
-                      _ProfileBarButton(
+                      GuideTarget(
+                        id: 'profile.menu',
+                        child: _ProfileBarButton(
                         icon: Icons.more_vert_rounded,
                         tooltip: context.tr('More options'),
                         color: ink,
@@ -1857,6 +1863,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             : () {
                                 _showProfileMenu(data);
                               },
+                      ),
                       ),
                     ],
                   ),

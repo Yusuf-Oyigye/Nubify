@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nubify Developer Manual</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  :root { --ink: #0d2238; --muted: #52647a; --sky: #29b6f6; --deep: #1565c0; --line: #d9e3ec; --soft: #f2f7fb; --code: #0b3d5c; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 30pt; margin: 0 0 6pt; letter-spacing: -0.5pt; }
+  h2 { font-size: 17pt; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 2.5pt solid var(--sky); page-break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 14pt 0 4pt; color: var(--deep); page-break-after: avoid; }
+  p { margin: 4pt 0 6pt; }
+  code, .path { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9.2pt; color: var(--code); background: var(--soft); padding: 0 3pt; border-radius: 3pt; }
+  pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f2233; color: #e8f2fb; padding: 8pt 10pt; border-radius: 6pt; white-space: pre-wrap; page-break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; font-size: 9.4pt; page-break-inside: auto; }
+  th { text-align: left; background: var(--soft); border-bottom: 1.5pt solid var(--line); padding: 4pt 6pt; }
+  td { border-bottom: 1pt solid var(--line); padding: 4pt 6pt; vertical-align: top; }
+  tr { page-break-inside: avoid; }
+  ul { margin: 4pt 0 8pt 16pt; padding: 0; }
+  li { margin: 1.5pt 0; }
+  .section { page-break-before: always; }
+  .cover { height: 245mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .brand { font-size: 13pt; font-weight: 700; color: var(--sky); letter-spacing: 2pt; text-transform: uppercase; }
+  .cover p { font-size: 12pt; color: var(--muted); max-width: 140mm; }
+  .meta { margin-top: 18pt; font-size: 10pt; color: var(--muted); }
+  .box { border: 1pt solid var(--line); border-left: 4pt solid var(--sky); background: #fbfdff; padding: 7pt 10pt; border-radius: 4pt; margin: 8pt 0; page-break-inside: avoid; }
+  .feature { page-break-inside: avoid; margin-bottom: 8pt; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; background: #e3f4fd; color: var(--deep); border-radius: 8pt; padding: 0 6pt; margin-right: 4pt; }
+  .arch { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8pt; margin: 10pt 0; }
+  .arch div { border: 1.2pt solid var(--line); border-radius: 6pt; padding: 8pt; background: var(--soft); page-break-inside: avoid; }
+  .arch b { display: block; color: var(--deep); margin-bottom: 2pt; }
+  .toc li { margin: 2pt 0; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="brand">Nubify</div>
+  <h1>Developer Manual</h1>
+  <p>Where every feature lives in the code, how it works, what runs on the server, what is stored in the database, and how to run, test and deploy it.</p>
+  <div class="meta">App version 1.0.0 (build 1) · Package <code>com.nubify.app</code> · Firebase project <code>nubify-af91b</code> · Server region europe-west1<br>Prepared December 2026</div>
+</section>
+
+<section class="section">
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li>How Nubify is built</li>
+    <li>The project folders</li>
+    <li>Inside <code>lib/</code>: how the app starts</li>
+    <li>Features, one by one</li>
+    <li>Server functions (Cloud Functions)</li>
+    <li>The database (Firestore collections)</li>
+    <li>Everyday tasks: run, test, deploy</li>
+    <li>Costs, limits and keys</li>
+    <li>Troubleshooting</li>
+  </ol>
+
+  <h2 style="margin-top:18pt">1. How Nubify is built</h2>
+  <div class="arch">
+    <div><b>The app (Flutter)</b>All screens, written in Dart in <code>lib/</code>. One code base for Android and iOS. Talks to Firebase directly for reading and for simple writes.</div>
+    <div><b>Firebase</b>Sign-in (Authentication), the database (Cloud Firestore), files (Storage), phone notifications (Cloud Messaging) and App Check, which lets only the real app call the server.</div>
+    <div><b>Server code (Cloud Functions)</b>Node.js in <code>functions/</code>, region europe-west1. Everything that must be trusted: admin actions, AI, limits, counters, clean-up, push notifications.</div>
+    <div><b>NUBi AI (Groq)</b>The study assistant uses Groq's <code>openai/gpt-oss-20b</code> model, called only from the server. The key is a Firebase secret (<code>GROQ_API_KEY</code>).</div>
+    <div><b>Live Spaces (LiveKit)</b>Live audio rooms run on your own LiveKit server on Oracle Cloud. Set up with <code>livekit/README.md</code>.</div>
+    <div><b>Security rules</b><code>firestore.rules</code> and <code>storage.rules</code> decide who may read or write each thing. Anything sensitive is server-only.</div>
+  </div>
+  <div class="box">Rule of thumb: the app shows things and makes simple changes; anything that involves money, limits, other people's data, admin power or AI goes through a Cloud Function, and the security rules block the app from doing it directly.</div>
+</section>
+
+<section class="section">
+  <h2>2. The project folders</h2>
+  <table>
+    <tr><th style="width:28%">Folder / file</th><th>What is in it</th></tr>
+    <tr><td><code>lib/</code></td><td>The whole app (Dart). Explained in sections 3 and 4.</td></tr>
+    <tr><td><code>assets/</code></td><td>Pictures, icons, splash images, menu emoji icons (with their licence file), fonts used by the app.</td></tr>
+    <tr><td><code>android/</code>, <code>ios/</code></td><td>Platform projects. <code>android/app/build.gradle.kts</code> sets the package name, versions and release signing; <code>AndroidManifest.xml</code> lists permissions.</td></tr>
+    <tr><td><code>functions/</code></td><td>Server code (Cloud Functions, Node.js 24). <code>index.js</code> registers everything; one file per area (see section 5). <code>test/</code> holds the server tests.</td></tr>
+    <tr><td><code>test/</code></td><td>App tests (widget and unit tests), run with <code>flutter test</code>.</td></tr>
+    <tr><td><code>livekit/</code></td><td>Files for your own LiveKit audio server on Oracle Cloud and a beginner setup guide (<code>README.md</code>).</td></tr>
+    <tr><td><code>play_store/</code></td><td>Google Play images: 512 × 512 icon and 1024 × 500 feature graphic.</td></tr>
+    <tr><td><code>docs/</code></td><td>This manual and other notes (<code>USERNAME_SYSTEM.md</code>).</td></tr>
+    <tr><td><code>tool/</code></td><td>Helper scripts: translation tools (<code>tool/l10n</code>), icon and splash generators.</td></tr>
+    <tr><td><code>firestore.rules</code></td><td>Database security rules.</td></tr>
+    <tr><td><code>firestore.indexes.json</code></td><td>Database indexes needed by the app's queries.</td></tr>
+    <tr><td><code>storage.rules</code></td><td>File storage security rules.</td></tr>
+    <tr><td><code>firebase.json</code></td><td>Tells the Firebase command-line tool what to deploy.</td></tr>
+    <tr><td><code>pubspec.yaml</code></td><td>App name, version (<code>1.0.0+1</code>), packages and assets.</td></tr>
+  </table>
+
+  <h2 style="margin-top:14pt">3. Inside <code>lib/</code>: how the app starts</h2>
+  <ul>
+    <li><b><code>lib/main.dart</code></b>: starts Firebase and App Check, chooses light or dark look and the language, and watches sign-in. Signed out: <code>LoginScreen</code>. Signed in: the onboarding gate, push-notification gate, incoming-call listener and then the main layout. It also holds the named routes (<code>/profile</code>, <code>/home</code>, links to posts, stories, groups and listings).</li>
+    <li><b><code>lib/responsive/mobile_screen_layout.dart</code></b>: the main frame. Top bar (Market, Chat, Notifications, Profile) and the bottom tabs: Home, NUBi, NUBuzz, EGY Arabic, Menu. Also starts presence (online / last seen) and reads your admin access.</li>
+    <li><b>Folders by kind</b>: <code>screens/</code> (pages), <code>widgets/</code> (pieces used on pages), <code>services/</code> (talking to Firebase and the server), <code>models/</code> (data shapes), <code>utils/</code> (helpers), <code>l10n/</code> (translations). Inside each, one folder per feature, e.g. <code>screens/feed</code>, <code>services/feed</code>, <code>models/feed</code>.</li>
+    <li><b>Translations</b>: <code>lib/l10n/nubify_text.dart</code> plus <code>lib/l10n/translations/*.dart</code>. Every visible English text goes through <code>context.tr('English text')</code>; the six languages are English, Arabic, French, Hausa, Yoruba and Hindi.</li>
+    <li><b>Look and theme</b>: light, dark or system, from <code>services/common/nubify_appearance_controller.dart</code>. The strip under the phone's buttons: <code>widgets/common/system_nav_inset.dart</code>.</li>
+  </ul>
+</section>
+
+<section class="section">
+  <h2>4. Features, one by one</h2>
+
+  <div class="feature">
+    <h3>Sign up, log in and usernames</h3>
+    <p>Email sign-up with a unique username, full name, faculty and profile picture. Usernames are locked in <code>usernames/{name}</code> so two people can never share one.</p>
+    <p><span class="tag">App</span><code>screens/auth/login_screen.dart</code>, <code>signup_screen.dart</code>, <code>services/auth/auth_method.dart</code>, <code>services/profile/username_service.dart</code>, <code>utils/profile/username_rules.dart</code>, <code>full_name_rules.dart</code>, <code>screens/onboarding/nubify_onboarding.dart</code> (first steps after sign-up).<br>
+    <span class="tag">Server</span><code>usernames.js</code>: keeps copies of names and pictures up to date everywhere, frees a name when an account is deleted, and fills missing locks and name words every night at 03:00 (Cairo).<br>
+    <span class="tag">Data</span><code>users</code>, <code>userPrivate</code>, <code>usernames</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>Home feed and posts</h3>
+    <p>Posts with words, photos, videos and polls; reactions, comments and replies, reposts and quote reposts, saving, hiding, sharing and Translate. The last 24 hours come first; older posts are shuffled, with the developer's posts favoured. Up to three posts can be pinned for everyone. Tapping a post opens it; only the picture, name and @username open the profile.</p>
+    <p><span class="tag">App</span><code>screens/feed/home_screen.dart</code>, <code>widgets/feed/feed_post_list.dart</code> (ordering), <code>widgets/feed/post_card.dart</code> (one post), <code>screens/feed/create_post_screen.dart</code>, <code>comment_screen.dart</code> (post page with comments), <code>post_engagements_screen.dart</code>, <code>hidden_posts_screen.dart</code>, <code>services/feed/*</code>, <code>services/common/translation_service.dart</code> (on-phone translation).<br>
+    <span class="tag">Server</span><code>posts_cleanup.js</code> (a deleted post takes its likes, comments, saves, notifications and plain reposts with it), <code>push.js</code> (pop-ups).<br>
+    <span class="tag">Data</span><code>posts</code> (with <code>likes</code>, <code>comments</code>, <code>replies</code> under each post), <code>globalPins</code>, <code>notifications</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>Stories and highlights</h3>
+    <p>24-hour stories with text, drawing, stickers, tags, links and shared posts; viewers and likes; highlights on profiles; heart-shaped avatars with a ring only when there is a story. Followers get a notification when someone they follow adds a story (everyone does for the developer's), at most once an hour. Story names in the bar show 12 characters.</p>
+    <p><span class="tag">App</span><code>screens/stories/*</code> (create, viewer, archive, highlights, share a post), <code>widgets/stories/story_tray.dart</code> (the bar on Home), <code>heart_story_avatar.dart</code>, <code>services/stories/*</code>.<br>
+    <span class="tag">Server</span><code>stories_notify.js</code> (<code>nubifySuperAdminStory</code>).<br>
+    <span class="tag">Data</span><code>stories</code>, <code>storyNotices</code>, highlights under <code>users</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>NUBuzz (short videos)</h3>
+    <p>Full-screen vertical videos: swipe up for the next one, tap to pause, like, comment, repost and share on the side.</p>
+    <p><span class="tag">App</span><code>screens/nubuzz/nubuzz_screen.dart</code>, <code>widgets/nubuzz/nubuzz_card.dart</code>, <code>services/nubuzz/nubuzz_service.dart</code>, <code>models/nubuzz/nubuzz_post.dart</code>. NUBuzz videos are posts with <code>isNUBuzz: true</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>Chat, groups and calls</h3>
+    <p>One-to-one and group chats with photos, files, voice notes, reactions, replies, forwarding, shared posts and stories, read receipts and online status (one switch, also in Settings), blocking, group invites by link, and audio calls.</p>
+    <p><span class="tag">App</span><code>screens/chat/*</code> (chat list, conversation, new chat, media, contact info, forward, catalogue, groups, calls), <code>widgets/chat/*</code>, <code>services/chat/*</code> (note: the main service file is spelled <code>chat_sevice.dart</code>), <code>models/chat/*</code>.<br>
+    <span class="tag">Server</span><code>index.js</code>: <code>getGroupInvitePreview</code>, <code>joinGroupByInvite</code>; <code>push.js</code>: <code>nubifyPushDirectMessage</code>, <code>nubifyPushGroupMessage</code>.<br>
+    <span class="tag">Data</span>chats and groups with their messages; <code>users/{uid}/chatSettings/privacy</code>; <code>users/{uid}/blockedUsers</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>Notifications and phone pop-ups</h3>
+    <p>Likes, comments, mentions, follows, invites, story and game notices in the app, and phone pop-ups in the reader's language.</p>
+    <p><span class="tag">App</span><code>screens/notifications/notifications_screen.dart</code>, <code>announcement_screen.dart</code>, <code>services/notifications/*</code>, <code>widgets/notifications/nubify_push_gate.dart</code>.<br>
+    <span class="tag">Server</span><code>push.js</code> and <code>push_words.js</code> (texts in six languages), <code>reminders.js</code> (daily Egyptian Arabic reminder at 18:00 Cairo).<br>
+    <span class="tag">Data</span><code>notifications</code>, <code>pushTokens</code>, <code>announcements</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>Profile</h3>
+    <p>Cover, picture, bio, faculty, interests, badges; tabs for Posts, Reposts, Market and (for you) Saved, Comments, Likes; followers and following; profile visits; edit profile; delete account.</p>
+    <p><span class="tag">App</span><code>screens/profile/profile_screen.dart</code>, <code>edit_profile_screen.dart</code>, <code>user_connections_screen.dart</code> (followers, following, Find Friends), <code>profile_views_screen.dart</code>, <code>widgets/profile/*</code>, <code>services/profile/*</code>.<br>
+    <span class="tag">Data</span><code>users</code>, <code>profileVisits</code>, <code>verificationRequests</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>NUBi (AI study assistant)</h3>
+    <p>Students upload lectures (files or photos). The server reads the text once, splits it into sections and answers questions only from that lecture; outside questions get a fixed reply with no AI cost. Daily limits per student (questions, files, photos) and a monthly budget are set in the admin dashboard. "Describe picture" reads a photo with Groq's picture model when a student taps it. "Mark section as done" tracks progress.</p>
+    <p><span class="tag">App</span><code>screens/nubi/nub_ai_tutor_screen.dart</code> (NUBi tab), <code>nubi_learning_screens.dart</code> (My Deck, tutor chat), <code>services/nubi/nubi_service.dart</code>.<br>
+    <span class="tag">Server</span><code>nubi_learning.js</code> (<code>nubiProcessSource</code>, <code>nubiAsk</code>, <code>nubiCompleteSection</code>, <code>nubiDescribeImage</code>, <code>nubiDeleteSource</code>), <code>nubi_core.js</code> (Groq calls, limits, budget, spending), <code>nubi_text.js</code> (sections and search), <code>nubi_verify.js</code> (answer check).<br>
+    <span class="tag">Data</span><code>users/{uid}/learningSources</code>, <code>users/{uid}/tutorSessions</code>, <code>nubiUsage</code>, <code>nubiSpend</code>, <code>platformConfig</code> (AI settings).</p>
+  </div>
+
+  <div class="feature">
+    <h3>Egyptian Arabic</h3>
+    <p>Courses split into parts of up to 20 flashcards, studied with spaced repetition (FSRS, like Anki): Again, Hard, Good, Easy. Finishing a part opens the next. "Review learned words" shows every learned word in a random order. Only educational managers and the developer create courses, parts and cards.</p>
+    <p><span class="tag">App</span><code>screens/egyptian_arabic/egyptian_arabic_screen.dart</code> (home, parts, review, add card), <code>services/egyptian_arabic/ea_service.dart</code>, <code>models/egyptian_arabic/ea_models.dart</code>.<br>
+    <span class="tag">Data</span><code>egyptianArabicShared/library/{decks, notes, cards, parts}</code> (shared course content), <code>egyptianArabicProgress/{uid}</code> (each student's progress).</p>
+  </div>
+
+  <div class="feature">
+    <h3>NUB Trend</h3>
+    <p>The campus Top 50. Topics are hashtags or phrases of 2–3 meaningful words in posts, comments, replies and likes; single ordinary words never trend. Each action adds points (post 3, NUBuzz 3.5, quote 3, repost 2, comment 2, reply 2, like 0.6; hashtags +20%). Points fade (fast score: half every hour; slow score: half every 8 hours). A topic needs at least 2 different people, and one person's repeats count less and less (1, ¼, 1/9…). The list is re-ranked every 10 minutes (pull down to rank now). A topic page shows Top posts, and People when the topic matches someone on Nubify by name words or username.</p>
+    <p><span class="tag">App</span><code>screens/trends/nub_trend_screen.dart</code>, <code>nub_trend_details_screen.dart</code>, <code>services/trends/nub_trend_service.dart</code>, <code>models/trends/nub_trend.dart</code>.<br>
+    <span class="tag">Server</span><code>trends.js</code> (triggers and ranking), <code>trend_topics.js</code> (finding topics), <code>trend_scoring.js</code> (points), <code>name_words.js</code> (people's name words).<br>
+    <span class="tag">Data</span><code>trending_topics</code> (the list), <code>trend_post_topics</code>, <code>trend_events</code>, <code>trend_topic_state</code>, <code>trend_state</code>, <code>users.searchWords</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>NUB Huddles / Live Spaces (live audio rooms)</h3>
+    <p>Audio-only rooms like Twitter Spaces: host, co-hosts, speakers and listeners, raise hand, invite to speak, mute, move, remove, live chat, reactions, invites. Rules (changeable in <code>platformConfig/liveSpaces</code>): 3 rooms per person per UTC day, 2 rooms live at once, 7 speakers, 100 listeners, 60 minutes with a warning at 55, empty rooms close after 5 minutes, new rooms wait when the server is busy. Switched on with <code>NUBIFY_WITH_LIVE_SPACES=1</code> once the LiveKit server exists.</p>
+    <p><span class="tag">App</span><code>screens/huddles/*</code> (list, create, room, people, chat, invites, ended), <code>widgets/huddles/*</code> (mini bar, styles), <code>services/huddles/huddle_service.dart</code>, <code>huddle_session.dart</code> (LiveKit connection), <code>models/huddles/huddle.dart</code>.<br>
+    <span class="tag">Server</span><code>huddles.js</code> (<code>huddleCreate</code>, <code>huddleAllowance</code>, <code>huddleJoin</code>, <code>huddleAction</code>, <code>huddleWebhook</code>, <code>huddleServerHealth</code>; safety net inside <code>nubifyGameSweep</code>), <code>live_spaces_rules.js</code> (limits).<br>
+    <span class="tag">Data</span><code>huddles</code> (with <code>participants</code>, <code>chat</code>, <code>invites</code>), <code>huddleQuota</code>, <code>liveSpacesServer</code>, <code>liveSpacesStats</code>, <code>liveSpacesEvents</code>.<br>
+    <span class="tag">Server box</span><code>livekit/</code>: <code>docker-compose.yaml</code>, <code>livekit.yaml.example</code>, <code>Caddyfile.example</code>, <code>health_report.py</code>, <code>README.md</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>NUB Marketplace</h3>
+    <p>Buy and sell on campus: listings with photos and prices, categories, search and filters, saved items, seller stores, contact the seller in chat, reports and staff review, safety warning.</p>
+    <p><span class="tag">App</span><code>screens/marketplace/*</code>, <code>widgets/marketplace/*</code>, <code>services/marketplace/*</code>, <code>models/marketplace/*</code>, <code>utils/marketplace/*</code>.<br>
+    <span class="tag">Server</span><code>marketplace.js</code> (publish, status, seller contact, staff roles, reports, ownership, discovery stats).<br>
+    <span class="tag">Data</span><code>marketplaceProducts</code>, <code>marketplaceReports</code>, <code>marketplaceAdminAudit</code>, <code>marketplaceSellerStats</code>, <code>marketplaceCategoryStats</code>, <code>marketplaceSystem</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>Game Hub</h3>
+    <p>Twelve games with tables (invite, open seats, watching): Ludo, Whot, Pool, Dominoes, Ayo, Dots, Chess, Draughts, Senet, Dara, Carrom, XO. Turn timers, leaderboards, ranks (Bronze to Legend), a "how to play" guide with arrows the first time you play each game.</p>
+    <p><span class="tag">App</span><code>screens/games/*</code> (hub, table, create table, leaderboard, turn view), <code>widgets/games/*</code> (boards, guide, styles), <code>services/games/*</code> (<code>game_catalog.dart</code> lists the games), <code>models/games/game_table.dart</code>.<br>
+    <span class="tag">Server</span><code>games.js</code> (records finished games; every 2 minutes removes players away for 5 minutes and closes tables nobody starts), <code>game_rules.js</code>, <code>push.js</code> (<code>nubifyGameTurnPush</code>).<br>
+    <span class="tag">Data</span><code>gameTables</code>, <code>gameStats</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>NUB Map, Explore NUB, Faculties, The University</h3>
+    <p>A satellite campus map with places and walking directions (only the developer and map staff add places); a photo gallery of the campus; the faculties and programmes.</p>
+    <p><span class="tag">App</span><code>screens/map/nub_map_screen.dart</code>, <code>screens/menu/explore_nub_screen.dart</code>, <code>screens/faculties/*</code>, <code>utils/faculties/faculty_catalog.dart</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>Menu, Settings, legal and support</h3>
+    <p>Shortcuts to every feature, language, light/dark look, "Show the guides again", chat privacy switch, blocked users, delete account, About the App, About the Developer, Honorary Recognition, Verification Badges, Terms, Privacy Policy, Help and Support.</p>
+    <p><span class="tag">App</span><code>screens/menu/menu_screen.dart</code>, <code>nubify_settings_screen.dart</code>, <code>nubify_information_screens.dart</code>, <code>legal/*</code>, <code>nubify_support_screen.dart</code>, <code>honorary_recognition_screen.dart</code>, <code>verification_badges_screen.dart</code>, <code>about_developer_screen.dart</code>.</p>
+  </div>
+
+  <div class="feature">
+    <h3>First-visit guides (with arrows)</h3>
+    <p>A short guide the first time a new account opens a main screen, and a "how to play" guide for each game. Each tip lights up and points an arrow at the exact button it talks about. Screen guides show once per account and only in the account's first 7 days.</p>
+    <p><span class="tag">App</span><code>widgets/common/app_guide.dart</code> (screen guides and their texts), <code>widgets/games/game_guide.dart</code> (game guides), <code>widgets/common/guide_target.dart</code> (the tags and the spotlight). To point a tip at something: wrap it in <code>GuideTarget(id: 'feature.thing', child: ...)</code> and add <code>target: 'feature.thing'</code> to the step.</p>
+  </div>
+
+  <div class="feature">
+    <h3>Admin dashboard (staff only)</h3>
+    <p>Overview, users, moderation, reports, content, announcements, pins, badges, AI (NUBi settings and spending), Live Spaces (server health, today's numbers, limits, activity), messaging counts, team roles and the audit log. Every admin change goes through the server and is recorded.</p>
+    <p><span class="tag">App</span><code>screens/admin/*</code>, <code>services/admin/admin_service.dart</code>, <code>admin_catalog.dart</code> (sections and permissions), <code>widgets/admin/*</code>.<br>
+    <span class="tag">Server</span><code>admin.js</code> (<code>nubifyAdminAction</code>, roles, daily stats, announcement sweep).<br>
+    <span class="tag">Data</span><code>adminRoles</code>, <code>adminAppointments</code>, <code>adminAudit</code>, <code>adminDailyStats</code>, <code>reports</code>, <code>userWarnings</code>, <code>adminRemovedContent</code>, <code>honoraryRecipients</code>, <code>announcements</code>.</p>
+  </div>
+</section>
+
+<section class="section">
+  <h2>5. Server functions (Cloud Functions)</h2>
+  <p>All in <code>functions/</code>, region europe-west1, registered in <code>functions/index.js</code>. "Callable" means the app calls it; "trigger" means it runs when something changes in the database; "scheduled" runs on a timer.</p>
+  <table>
+    <tr><th style="width:22%">File</th><th style="width:38%">Functions</th><th>What they do</th></tr>
+    <tr><td><code>admin.js</code></td><td>nubifyAdminAction, nubifyAdminSetupRoles (callable); nubifyAdminDailyStats, nubifyAnnouncementSweep (scheduled)</td><td>Every admin action with permission checks and an audit record; daily numbers; publishing and ending announcements.</td></tr>
+    <tr><td><code>nubi_learning.js</code> (+ <code>nubi_core.js</code>, <code>nubi_text.js</code>, <code>nubi_verify.js</code>)</td><td>nubiProcessSource, nubiAsk, nubiCompleteSection, nubiDescribeImage, nubiDeleteSource (callable)</td><td>NUBi: reading lectures, answering from them, progress, pictures, deleting. Limits, budget and Groq calls.</td></tr>
+    <tr><td><code>trends.js</code></td><td>nubifyTrendPost, nubifyTrendComment, nubifyTrendReply, nubifyTrendLike (triggers); nubifyTrendRank (every 10 min); nubifyTrendRefresh (callable)</td><td>NUB Trend: noting each action's topics and ranking the Top 50.</td></tr>
+    <tr><td><code>name_words.js</code></td><td>nubifyUserWords (trigger)</td><td>Keeps each person's name words for the People tab.</td></tr>
+    <tr><td><code>usernames.js</code></td><td>nubifyProfileSync, nubifyUsernameRelease (triggers); nubifyUsernameBackfill (daily 03:00)</td><td>Name and picture copies, freeing usernames, nightly fixes.</td></tr>
+    <tr><td><code>push.js</code></td><td>nubifyPushNotification, nubifyPushDirectMessage, nubifyPushGroupMessage, nubifyGameTurnPush (triggers)</td><td>Phone pop-ups in the reader's language.</td></tr>
+    <tr><td><code>reminders.js</code></td><td>nubifyArabicReminder (daily 18:00)</td><td>Egyptian Arabic study reminder.</td></tr>
+    <tr><td><code>games.js</code></td><td>nubifyGameFinished (trigger), nubifyGameSweep (every 2 min)</td><td>Game results and leaderboards; removing away players; also runs the Live Spaces safety net when switched on.</td></tr>
+    <tr><td><code>marketplace.js</code></td><td>publishMarketplaceListing, updateMarketplaceListingStatus, getMarketplaceSellerContact, reviewMarketplaceReport, setMarketplaceStaffRole, transferMarketplaceOwnership, findMarketplaceUserByEmail, getMyMarketplaceListingCounts (callable); syncMarketplaceDiscoveryStats (trigger)</td><td>Marketplace actions that must be trusted.</td></tr>
+    <tr><td><code>posts_cleanup.js</code></td><td>nubifyPostCleanup (trigger)</td><td>Clean-up after a post is deleted.</td></tr>
+    <tr><td><code>stories_notify.js</code></td><td>nubifySuperAdminStory (trigger)</td><td>New-story notifications.</td></tr>
+    <tr><td><code>huddles.js</code> (+ <code>live_spaces_rules.js</code>)</td><td>huddleCreate, huddleAllowance, huddleJoin, huddleAction (callable); huddleWebhook, huddleServerHealth (web endpoints)</td><td>Live Spaces. Loaded only when <code>NUBIFY_WITH_LIVE_SPACES=1</code>.</td></tr>
+    <tr><td><code>index.js</code></td><td>getLinkPreview, getGroupInvitePreview, joinGroupByInvite</td><td>Link previews and group invites.</td></tr>
+  </table>
+
+  <h2 style="margin-top:14pt">6. The database (Firestore collections)</h2>
+  <table>
+    <tr><th style="width:30%">Collection</th><th>Holds</th><th style="width:22%">Written by</th></tr>
+    <tr><td><code>users</code></td><td>Public profile, followers/following, settings; sub-collections for saved posts, liked posts, NUBi lectures and sessions, chat privacy, blocked users</td><td>Owner (except badges, account status, name words)</td></tr>
+    <tr><td><code>userPrivate</code></td><td>Private details (email, phone)</td><td>Owner only</td></tr>
+    <tr><td><code>usernames</code></td><td>Username locks</td><td>Owner at sign-up, server</td></tr>
+    <tr><td><code>posts</code></td><td>Posts, reposts, NUBuzz videos; likes, comments and replies under each</td><td>Owner; others like/comment</td></tr>
+    <tr><td><code>stories</code></td><td>Stories (24 hours)</td><td>Owner</td></tr>
+    <tr><td><code>notifications</code>, <code>pushTokens</code></td><td>In-app notifications, phone tokens</td><td>App and server</td></tr>
+    <tr><td><code>trending_topics</code> and <code>trend_*</code></td><td>NUB Trend list and its working data</td><td>Server only</td></tr>
+    <tr><td><code>huddles</code>, <code>huddleQuota</code>, <code>liveSpaces*</code></td><td>Live Spaces rooms, daily counts, server health, stats, activity</td><td>Server only (chat and invites by people in the room)</td></tr>
+    <tr><td><code>gameTables</code>, <code>gameStats</code></td><td>Game tables and results</td><td>Players; server</td></tr>
+    <tr><td><code>marketplace*</code></td><td>Listings, reports, stats, audit</td><td>Server (and owners for drafts)</td></tr>
+    <tr><td><code>egyptianArabicShared</code>, <code>egyptianArabicProgress</code></td><td>Courses; each student's progress</td><td>Educational managers; owner</td></tr>
+    <tr><td><code>nubiUsage</code>, <code>nubiSpend</code>, <code>nubiDocText</code>, <code>nubiAnswerCache</code>, <code>nubiQuotas</code></td><td>NUBi usage, spending, lecture text, cached answers, limits</td><td>Server only</td></tr>
+    <tr><td><code>admin*</code>, <code>reports</code>, <code>userWarnings</code>, <code>announcements</code>, <code>globalPins</code>, <code>honoraryRecipients</code>, <code>verificationRequests</code></td><td>Administration</td><td>Server (reports by anyone)</td></tr>
+    <tr><td><code>platformConfig</code></td><td>Settings documents: AI, Live Spaces limits, notices</td><td>Server / Firebase console</td></tr>
+  </table>
+</section>
+
+<section class="section">
+  <h2>7. Everyday tasks</h2>
+  <h3>Run the app</h3>
+  <p>In Android Studio press Run, or in a terminal in the project folder:</p>
+  <pre>flutter run</pre>
+  <p>To judge real speed, use a real phone and a release build: <code>flutter run --release</code>. Debug builds on the emulator are much slower.</p>
+
+  <h3>Check and test</h3>
+  <pre>flutter analyze
+flutter test
+cd functions
+npm test</pre>
+
+  <h3>Deploy database rules and indexes</h3>
+  <pre>firebase deploy --only firestore:rules,firestore:indexes --non-interactive</pre>
+
+  <h3>Deploy server functions (only the ones you changed)</h3>
+  <p>This PC is slow to load the functions, so give it two minutes first (PowerShell):</p>
+  <pre>$env:FUNCTIONS_DISCOVERY_TIMEOUT = '120'
+firebase deploy --only functions:nubiAsk,functions:nubifyAdminAction --non-interactive</pre>
+
+  <h3>Secrets (keys)</h3>
+  <p>Keys are never written in code. Set them once, typing the value yourself:</p>
+  <pre>firebase functions:secrets:set GROQ_API_KEY
+firebase functions:secrets:set LIVEKIT_API_KEY
+firebase functions:secrets:set LIVEKIT_API_SECRET</pre>
+
+  <h3>Add or change a translation</h3>
+  <p>Wrap the English text in <code>context.tr('…')</code> and add a row with the five other languages to a file in <code>lib/l10n/translations/</code> (the helper scripts are in <code>tool/l10n/</code>). Missing translations fall back to English.</p>
+
+  <h3>Change limits without code</h3>
+  <ul>
+    <li><b>NUBi</b>: Admin dashboard → AI: questions per student per day, files and photos per day, monthly budget and what happens when it is reached, model and prices.</li>
+    <li><b>Live Spaces</b>: Firebase console → Firestore → <code>platformConfig/liveSpaces</code> (see <code>livekit/README.md</code> for every setting).</li>
+  </ul>
+
+  <h3>Build for Google Play</h3>
+  <pre>flutter build appbundle --release</pre>
+  <p>The file is <code>build/app/outputs/bundle/release/app-release.aab</code>. It is signed with your upload key when <code>android/key.properties</code> exists (see the Play Store kit). Raise <code>version:</code> in <code>pubspec.yaml</code> (e.g. <code>1.0.1+2</code>) before every new upload: the number after <code>+</code> must always go up.</p>
+
+  <h2 style="margin-top:14pt">8. Costs, limits and keys</h2>
+  <ul>
+    <li><b>Firebase</b> is on the Blaze plan (pay for what you use beyond the free amounts). At your size usage stays inside the free amounts. Scheduled jobs: 3 are free per billing account, each extra one costs about $0.10 a month; the project has 6 (about $0.30 a month).</li>
+    <li><b>Groq (NUBi)</b>: about $0.075 per million input tokens and $0.30 per million output tokens for the main model; the free Groq plan is too small for real students. Spending shows on the admin AI page.</li>
+    <li><b>LiveKit</b> is free software; hosting it on Oracle Always Free is free within Oracle's limits. Measure capacity before raising room limits.</li>
+    <li><b>Keys</b>: <code>GROQ_API_KEY</code>, <code>LIVEKIT_API_KEY</code>, <code>LIVEKIT_API_SECRET</code> are Firebase secrets; the Android upload key stays on your PC (<code>android/key.properties</code> and the <code>.jks</code> file are never in Git). Back up the upload key: losing it means asking Google to reset it.</li>
+  </ul>
+
+  <h2 style="margin-top:14pt">9. Troubleshooting</h2>
+  <ul>
+    <li><b>"Unauthenticated" in NUBi on the emulator</b>: App Check. Register the emulator's debug token in Firebase console → App Check.</li>
+    <li><b>Red error screen in debug</b>: scroll up in Android Studio's Run tab to the first "EXCEPTION CAUGHT BY…" block; that is the real cause. "_dependents.isEmpty" is usually a follow-on error.</li>
+    <li><b>Android Studio shows errors after outside edits</b>: File → Reload All from Disk, or restart the Dart analysis server.</li>
+    <li><b>A functions deploy times out</b>: set <code>FUNCTIONS_DISCOVERY_TIMEOUT</code> to 120 (above) and deploy only the functions you changed.</li>
+    <li><b>Live Spaces says "not switched on yet"</b>: the LiveKit server, secrets and <code>NUBIFY_WITH_LIVE_SPACES=1</code> are not set up yet (<code>livekit/README.md</code>).</li>
+  </ul>
+</section>
+
+</body>
+</html>

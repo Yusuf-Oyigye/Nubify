@@ -15,6 +15,7 @@ import '../../services/egyptian_arabic/ea_service.dart';
 import '../../widgets/common/dispose_when_closed.dart';
 import '../../l10n/nubify_text.dart';
 import '../../widgets/common/app_guide.dart';
+import '../../widgets/common/guide_target.dart';
 
 //===================================================
 // NUBIFY EGYPTIAN ARABIC — APP STYLING
@@ -374,7 +375,9 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                             style: TextStyle(color: _EAStyle.ivory),
                           ),
                           const SizedBox(height: 19),
-                          SizedBox(
+                          GuideTarget(
+                            id: 'arabic.review',
+                            child: SizedBox(
                             width: double.infinity,
                             child: FilledButton.icon(
                               // Every word you have learned comes back in
@@ -394,6 +397,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                                     : context.tr('Review learned words'),
                               ),
                             ),
+                          ),
                           ),
                         ],
                       ),
@@ -474,7 +478,10 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                     for (final deck in decks)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 11),
-                        child: _EAPanel(
+                        // The first course is what the guide points at.
+                        child: GuideTarget(
+                          id: deck == decks.first ? 'arabic.courses' : 'arabic.course.${deck.id}',
+                          child: _EAPanel(
                           child: InkWell(
                             onTap: () => _openParts(deck),
                             onLongPress: (deck.published ? EaLearningService.can('edu.unpublish') : EaLearningService.can('edu.publish'))
@@ -516,6 +523,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                               ],
                             ),
                           ),
+                        ),
                         ),
                       ),
                   ],
@@ -899,7 +907,10 @@ class _EAPartTile extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
-                Container(
+                // Part 1's number is what the guide points at.
+                GuideTarget(
+                  id: number == 1 ? 'arabicParts.first' : 'arabicParts.$number',
+                  child: Container(
                   width: 56,
                   height: 56,
                   alignment: Alignment.center,
@@ -918,6 +929,7 @@ class _EAPartTile extends StatelessWidget {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
+                ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

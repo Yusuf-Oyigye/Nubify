@@ -4,6 +4,7 @@ import '../../../l10n/nubify_text.dart';
 import '../../../services/games/turn/dominoes_game.dart';
 import '../../../services/games/turn/turn_game.dart';
 import '../games_style.dart';
+import '../../common/guide_target.dart';
 
 //===================================================
 // DOMINOES TABLE
@@ -311,7 +312,9 @@ class _DominoesTableViewState extends State<DominoesTableView> {
             ),
           ),
         if (seated)
-          SizedBox(
+          GuideTarget(
+            id: 'game.hand',
+            child: SizedBox(
             height: 108,
             child: hand.isEmpty
                 ? const SizedBox.shrink()
@@ -337,6 +340,7 @@ class _DominoesTableViewState extends State<DominoesTableView> {
                       );
                     },
                   ),
+          ),
           ),
       ],
     );

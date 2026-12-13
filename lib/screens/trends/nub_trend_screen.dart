@@ -7,6 +7,7 @@ import '../../models/trends/nub_trend.dart';
 import '../../services/trends/nub_trend_service.dart';
 import 'nub_trend_details_screen.dart';
 import '../../widgets/common/app_guide.dart';
+import '../../widgets/common/guide_target.dart';
 
 //===================================================
 // NUB TREND: the Top 50 on campus
@@ -221,7 +222,14 @@ class _NubTrendScreenState extends State<NubTrendScreen> {
           ),
         );
       } else {
-        rows.addAll(<Widget>[for (final NubTrend t in shown) _TrendRow(trend: t, onTap: () => _open(t))]);
+        rows.addAll(<Widget>[
+          for (final NubTrend t in shown)
+            // The first topic is what the guide points at.
+            GuideTarget(
+              id: identical(t, shown.first) ? 'trend.firstTopic' : 'trend.${t.topicId}',
+              child: _TrendRow(trend: t, onTap: () => _open(t)),
+            ),
+        ]);
       }
     }
 

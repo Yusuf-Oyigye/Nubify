@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nubify Google Play Kit</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  :root { --ink: #0d2238; --muted: #52647a; --sky: #29b6f6; --deep: #1565c0; --line: #d9e3ec; --soft: #f2f7fb; --code: #0b3d5c; --warn: #b26a00; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 30pt; margin: 0 0 6pt; letter-spacing: -0.5pt; }
+  h2 { font-size: 17pt; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 2.5pt solid var(--sky); page-break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 14pt 0 4pt; color: var(--deep); page-break-after: avoid; }
+  p { margin: 4pt 0 6pt; }
+  code { font-family: Consolas, monospace; font-size: 9.2pt; color: var(--code); background: var(--soft); padding: 0 3pt; border-radius: 3pt; }
+  pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f2233; color: #e8f2fb; padding: 8pt 10pt; border-radius: 6pt; white-space: pre-wrap; page-break-inside: avoid; }
+  .copy { border: 1.2pt dashed var(--sky); background: #fbfdff; border-radius: 6pt; padding: 8pt 11pt; margin: 6pt 0 10pt; white-space: pre-wrap; font-size: 10pt; page-break-inside: avoid; }
+  .copy .label { display: block; font-size: 8.5pt; font-weight: 700; color: var(--deep); text-transform: uppercase; letter-spacing: .6pt; margin-bottom: 3pt; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; font-size: 9.4pt; }
+  th { text-align: left; background: var(--soft); border-bottom: 1.5pt solid var(--line); padding: 4pt 6pt; }
+  td { border-bottom: 1pt solid var(--line); padding: 4pt 6pt; vertical-align: top; }
+  tr { page-break-inside: avoid; }
+  ul, ol { margin: 4pt 0 8pt 16pt; padding: 0; }
+  li { margin: 1.5pt 0; }
+  .section { page-break-before: always; }
+  .cover { height: 245mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .brand { font-size: 13pt; font-weight: 700; color: var(--sky); letter-spacing: 2pt; text-transform: uppercase; }
+  .cover p { font-size: 12pt; color: var(--muted); max-width: 140mm; }
+  .box { border: 1pt solid var(--line); border-left: 4pt solid var(--sky); background: #fbfdff; padding: 7pt 10pt; border-radius: 4pt; margin: 8pt 0; page-break-inside: avoid; }
+  .warn { border-left-color: var(--warn); background: #fffaf2; }
+  .imgs { display: flex; gap: 12pt; align-items: flex-start; margin: 8pt 0; }
+  .imgs figure { margin: 0; font-size: 9pt; color: var(--muted); }
+  .imgs img { border: 1pt solid var(--line); border-radius: 6pt; display: block; margin-bottom: 3pt; }
+  .check li { list-style: none; margin-left: -14pt; }
+  .check li::before { content: "☐  "; color: var(--deep); }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="brand">Nubify</div>
+  <h1>Google Play Kit</h1>
+  <p>Everything you paste into Google Play Console to publish Nubify: the store texts, the images, the signing key steps, the answers to Google's forms and the release checklist. Only the screenshots are yours to add.</p>
+  <p style="font-size:10pt">Package <code>com.nubify.app</code> · Version 1.0.0 (build 1) · Prepared December 2026</p>
+</section>
+
+<section class="section">
+  <h2>1. The checklist</h2>
+  <ul class="check">
+    <li>Google Play developer account (one-time US$25 fee; identity check).</li>
+    <li>Upload key made and <code>android/key.properties</code> filled (section 4).</li>
+    <li>Public pages online: privacy policy and account deletion (section 5).</li>
+    <li>App bundle built: <code>flutter build appbundle --release</code>.</li>
+    <li>Store listing texts (section 2) and images (section 3) added, plus your screenshots.</li>
+    <li>App content forms answered (section 6).</li>
+    <li>A reviewer test account (section 6, "App access").</li>
+    <li>Firebase App Check and fingerprints set for the Play version (section 7).</li>
+    <li>Upload to Internal testing first, then Closed testing, then Production (section 8).</li>
+  </ul>
+  <div class="box warn"><b>New personal developer accounts:</b> Google requires a closed test with at least 12 testers who stay opted in for 14 days in a row before you can apply for Production. Start the closed test early (classmates are ideal). Organisation accounts don't have this rule.</div>
+
+  <h2 style="margin-top:16pt">2. Store listing texts</h2>
+  <div class="copy"><span class="label">App name (max 30)</span>Nubify</div>
+  <div class="copy"><span class="label">Short description (max 80)</span>The campus social app for Nahda University Beni Suef students.</div>
+  <div class="copy"><span class="label">Full description (max 4000)</span>Nubify is the campus social app built for the students of Nahda University Beni Suef (NUB). Everything campus life needs, in one place.
+
+HOME AND STORIES
+Share posts with words, photos, videos and polls. React, comment, reply, repost and save. Add 24-hour stories with text, drawings and stickers, and keep the best ones as highlights on your profile.
+
+NUBUZZ
+Short videos from campus life. Swipe up for the next one.
+
+CHATS AND GROUPS
+Private chats and groups for your class, team or club, with photos, files, voice notes and calls. Turn read receipts and online status on or off whenever you like.
+
+NUB HUDDLES
+Live audio rooms: listen, raise your hand to speak, or host your own room for a study session, a debate or a chat.
+
+NUBI, YOUR AI STUDY PARTNER
+Upload a lecture and ask NUBi about it. NUBi answers from your own lecture, step by step, and tracks the sections you have finished.
+
+LEARN EGYPTIAN ARABIC
+Short courses split into parts, with flashcards that come back just before you forget them.
+
+NUB TREND
+See what everyone on campus is talking about right now, and the people behind the topics.
+
+NUB MARKETPLACE
+Buy and sell on campus: books, electronics, clothes and more. Chat with the seller and meet safely on campus.
+
+GAME HUB
+Play Ludo, Whot, Pool, Chess, Dominoes, Ayo and more with your friends, and climb from Bronze to Legend.
+
+AND MORE
+A campus map with walking directions, Explore NUB photos, faculties and programmes, verification badges and six languages: English, Arabic, French, Hausa, Yoruba and Hindi.
+
+SAFE AND PRIVATE
+Your email, phone number and password never show on your profile. Messages are private. Block or report anything, and delete your account at any time.</div>
+
+  <table>
+    <tr><th style="width:35%">Field</th><th>What to choose</th></tr>
+    <tr><td>App or game</td><td>App</td></tr>
+    <tr><td>Free or paid</td><td>Free</td></tr>
+    <tr><td>Category</td><td>Social</td></tr>
+    <tr><td>Tags (up to 5)</td><td>Social network, Education, Messaging, Students, Community</td></tr>
+    <tr><td>Contact email</td><td>yusufoyigye@gmail.com</td></tr>
+    <tr><td>Website</td><td>https://nubify-af91b.web.app (after the pages are online)</td></tr>
+    <tr><td>Privacy policy URL</td><td>https://nubify-af91b.web.app/privacy</td></tr>
+  </table>
+</section>
+
+<section class="section">
+  <h2>3. Images</h2>
+  <div class="imgs">
+    <figure><img src="../../play_store/nubify_play_icon_512.png" width="150" alt="App icon"><code>play_store/nubify_play_icon_512.png</code><br>App icon · 512 × 512 PNG</figure>
+    <figure><img src="../../play_store/nubify_feature_graphic_1024x500.png" width="306" alt="Feature graphic"><code>play_store/nubify_feature_graphic_1024x500.png</code><br>Feature graphic · 1024 × 500</figure>
+  </div>
+  <h3>Your screenshots: the rules</h3>
+  <ul>
+    <li>Phone: at least 2, up to 8. PNG or JPEG, each side between 320 and 3840 pixels.</li>
+    <li><b>The long side may be at most twice the short side.</b> The emulator's 1080 × 2400 is too tall (2.2×); crop to <b>1080 × 1920</b> or <b>1080 × 2160</b>.</li>
+    <li>Good order: Home feed, NUBi, Live audio room, Egyptian Arabic, NUB Trend, Chat, Marketplace, Game Hub.</li>
+    <li>Tablet screenshots are optional; skip them unless you want the tablet listing.</li>
+  </ul>
+
+  <h2 style="margin-top:16pt">4. Your upload key (signing)</h2>
+  <p>Google Play only accepts apps signed with your own key. The project is ready: release builds use your key as soon as <code>android/key.properties</code> exists.</p>
+  <h3>Step 1: make the key (once)</h3>
+  <p>In PowerShell. It asks for a password and your name: type them yourself and write the password down.</p>
+  <pre>&amp; "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkey -v -keystore C:\Users\yusuf\nubify-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload</pre>
+  <h3>Step 2: tell the project where it is</h3>
+  <p>Create <code>android/key.properties</code> (it is never added to Git) with:</p>
+  <pre>storePassword=YOUR_PASSWORD
+keyPassword=YOUR_PASSWORD
+keyAlias=upload
+storeFile=C:/Users/yusuf/nubify-upload.jks</pre>
+  <h3>Step 3: build the bundle</h3>
+  <pre>flutter build appbundle --release</pre>
+  <p>Upload <code>build/app/outputs/bundle/release/app-release.aab</code>. Keep Google's <b>Play App Signing</b> on (the default).</p>
+  <div class="box warn"><b>Back up the <code>.jks</code> file and its password</b> (for example on a USB stick and in your email). If you lose them, you'll have to ask Google to reset your upload key before you can update the app.</div>
+  <h3>Every update</h3>
+  <p>Raise the version in <code>pubspec.yaml</code> before each upload: <code>1.0.0+1</code> → <code>1.0.1+2</code>. The number after <code>+</code> must always go up.</p>
+</section>
+
+<section class="section">
+  <h2>5. Public pages (privacy and account deletion)</h2>
+  <p>Google Play needs a public privacy policy link and a public page explaining how to delete an account. They're made from the app's own texts and are ready in <code>public/</code>:</p>
+  <ul>
+    <li><code>public/privacy.html</code>: the Privacy Policy</li>
+    <li><code>public/terms.html</code>: the Terms and Conditions</li>
+    <li><code>public/delete-account.html</code>: how to delete an account, and what is deleted</li>
+    <li><code>public/index.html</code>: a small home page linking them</li>
+  </ul>
+  <p>They go online for free with Firebase Hosting (already set up in <code>firebase.json</code>). When you say "deploy the pages", they'll appear at:</p>
+  <table>
+    <tr><td>Privacy policy</td><td>https://nubify-af91b.web.app/privacy</td></tr>
+    <tr><td>Delete account</td><td>https://nubify-af91b.web.app/delete-account</td></tr>
+    <tr><td>Terms</td><td>https://nubify-af91b.web.app/terms</td></tr>
+  </table>
+  <p>If you change the legal text in the app, run <code>node tool/legal/make_legal_pages.js</code> and deploy again so the website matches.</p>
+
+  <h2 style="margin-top:16pt">6. App content forms (Policy → App content)</h2>
+  <table>
+    <tr><th style="width:30%">Form</th><th>Answer</th></tr>
+    <tr><td>Privacy policy</td><td>https://nubify-af91b.web.app/privacy</td></tr>
+    <tr><td>Ads</td><td>No, the app does not contain ads.</td></tr>
+    <tr><td>App access</td><td>All or some functionality is restricted → add instructions: "Sign in with this test account" plus an email and password of a test account you create for reviewers (don't use your own).</td></tr>
+    <tr><td>Target audience and content</td><td>18 and over (university students). This keeps Nubify out of the Families programme.</td></tr>
+    <tr><td>Content rating</td><td>Category: Social / communication. Users can interact and share content (posts, chats, audio rooms): Yes. Users can share their location with others: No (the map only shows your own position on your phone). Digital purchases: No. Gambling: No. Violence, sexual content, drugs: No (user content is moderated and can be reported).</td></tr>
+    <tr><td>News app</td><td>No</td></tr>
+    <tr><td>Government app</td><td>No</td></tr>
+    <tr><td>Financial features</td><td>None (the Marketplace has no payments in the app; buyers and sellers meet in person).</td></tr>
+    <tr><td>Health</td><td>No health features</td></tr>
+    <tr><td>Account deletion</td><td>Users can delete their account in the app (Menu → Settings → Delete Account) and on the web: https://nubify-af91b.web.app/delete-account</td></tr>
+    <tr><td>Photo and video permissions</td><td>The app asks for <code>READ_MEDIA_IMAGES</code> / <code>READ_MEDIA_VIDEO</code>. Google asks why: "Users choose photos and videos to post, send in chats, add to stories, sell in the Marketplace and upload lectures to NUBi." If Google rejects it, those permissions can be removed so the app uses Android's photo picker only.</td></tr>
+  </table>
+
+  <h3>Data safety form</h3>
+  <table>
+    <tr><th style="width:28%">Data type</th><th style="width:16%">Collected</th><th>Why (purpose)</th></tr>
+    <tr><td>Name, email address, user IDs</td><td>Yes</td><td>Account management, app functionality</td></tr>
+    <tr><td>Phone number</td><td>Yes (optional)</td><td>App functionality (Marketplace calls when the user allows)</td></tr>
+    <tr><td>Photos and videos</td><td>Yes</td><td>App functionality (posts, stories, chats, listings)</td></tr>
+    <tr><td>Audio</td><td>Yes</td><td>App functionality (voice notes; live rooms are never recorded)</td></tr>
+    <tr><td>Messages</td><td>Yes</td><td>App functionality (chats and groups)</td></tr>
+    <tr><td>Other user-generated content (posts, comments)</td><td>Yes</td><td>App functionality</td></tr>
+    <tr><td>App interactions (likes, follows, views)</td><td>Yes</td><td>App functionality, analytics within the app</td></tr>
+    <tr><td>Files and docs (NUBi lectures)</td><td>Yes</td><td>App functionality (processed by an AI service to answer questions)</td></tr>
+    <tr><td>Device or other IDs (notification token)</td><td>Yes</td><td>App functionality (push notifications)</td></tr>
+    <tr><td>Location</td><td>No</td><td>The map shows your position on your phone only; it is not saved or sent.</td></tr>
+  </table>
+  <p>Also answer: data is encrypted in transit (Yes); users can ask for their data to be deleted (Yes); data is not sold; data is not shared with third parties for their own use. Firebase (Google) and the AI provider process data on Nubify's behalf, which counts as processing, not sharing.</p>
+</section>
+
+<section class="section">
+  <h2>7. Firebase settings for the Play version</h2>
+  <p>The Play version is signed by Google, so Firebase must know Google's key, or NUBi and other protected features will answer "Unauthenticated".</p>
+  <ol>
+    <li>After your first upload: Play Console → your app → <b>Test and release → App integrity → App signing</b>. Copy the <b>SHA-256</b> and <b>SHA-1</b> of the <b>App signing key certificate</b>.</li>
+    <li>Firebase console → Project settings → Your apps → Android app <code>com.nubify.app</code> → <b>Add fingerprint</b> → paste both.</li>
+    <li>Firebase console → <b>App Check</b> → Apps → the Android app → <b>Play Integrity</b> → make sure it's registered (with the SHA-256 above).</li>
+    <li>Play Console → App integrity → <b>Play Integrity API</b> → link the Google Cloud project <code>nubify-af91b</code>.</li>
+  </ol>
+
+  <h2 style="margin-top:16pt">8. Release steps in Play Console</h2>
+  <ol>
+    <li><b>Create app</b>: name Nubify, default language English (United States), App, Free; accept the declarations.</li>
+    <li><b>Store listing</b>: texts from section 2, icon and feature graphic from section 3, your screenshots.</li>
+    <li><b>App content</b>: every form in section 6.</li>
+    <li><b>Internal testing</b> → Create release → upload <code>app-release.aab</code> → release notes below → Roll out. Install from the testing link and check sign-in, NUBi, posting and chat.</li>
+    <li><b>Closed testing</b> with 12+ testers for 14 days (if your account needs it), then <b>Apply for production</b>.</li>
+    <li><b>Production</b> → Create release → roll out. Google's review usually takes a few days.</li>
+  </ol>
+  <div class="copy"><span class="label">Release notes (first version)</span>Welcome to Nubify, the campus social app for Nahda University Beni Suef: posts and stories, chats and groups, live audio rooms, NUBi study help, Egyptian Arabic lessons, NUB Trend, the Marketplace, games and more.</div>
+
+  <h2 style="margin-top:16pt">9. Before every release</h2>
+  <ul class="check">
+    <li>Version raised in <code>pubspec.yaml</code>.</li>
+    <li><code>flutter analyze</code> and <code>flutter test</code> pass.</li>
+    <li>Tried on a real phone with <code>flutter run --release</code>.</li>
+    <li>Server functions and rules deployed if they changed.</li>
+    <li>Release notes written.</li>
+  </ul>
+</section>
+
+</body>
+</html>

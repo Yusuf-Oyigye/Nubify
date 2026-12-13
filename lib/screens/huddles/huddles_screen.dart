@@ -11,6 +11,7 @@ import 'create_huddle_screen.dart';
 import 'huddle_launcher.dart';
 import '../../l10n/nubify_text.dart';
 import '../../widgets/common/app_guide.dart';
+import '../../widgets/common/guide_target.dart';
 
 //===================================================
 // NUB HUDDLES — HOME (live now)
@@ -211,7 +212,9 @@ class _HuddlesScreenState extends State<HuddlesScreen> {
                 const SizedBox(height: 18),
                 Padding(
                   padding: const EdgeInsets.only(left: 12),
-                  child: FilledButton.icon(
+                  child: GuideTarget(
+                    id: 'huddles.start',
+                    child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: HuddleColors.sky,
                       foregroundColor: HuddleColors.stage,
@@ -230,6 +233,7 @@ class _HuddlesScreenState extends State<HuddlesScreen> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                  ),
                   ),
                 ),
               ],

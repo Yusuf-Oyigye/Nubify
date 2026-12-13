@@ -6,6 +6,7 @@ import '../../../l10n/nubify_text.dart';
 import '../../../services/games/turn/turn_game.dart';
 import '../../../services/games/turn/whot_game.dart';
 import '../games_style.dart';
+import '../../common/guide_target.dart';
 
 //===================================================
 // WHOT! TABLE
@@ -360,7 +361,9 @@ class WhotTableView extends StatelessWidget {
           ),
         ),
         if (seated)
-          SizedBox(
+          GuideTarget(
+            id: 'game.hand',
+            child: SizedBox(
             height: 150,
             child: hand.isEmpty
                 ? const SizedBox.shrink()
@@ -383,6 +386,7 @@ class WhotTableView extends StatelessWidget {
                       );
                     },
                   ),
+          ),
           ),
       ],
     );

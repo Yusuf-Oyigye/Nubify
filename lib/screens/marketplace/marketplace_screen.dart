@@ -24,6 +24,7 @@ import '../notifications/notifications_screen.dart';
 import 'saved_marketplace_listings_screen.dart';
 import '../../l10n/nubify_text.dart';
 import '../../widgets/common/app_guide.dart';
+import '../../widgets/common/guide_target.dart';
 
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key, this.initialProductId = ''});
@@ -523,13 +524,16 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _startSelling,
-        backgroundColor: MarketplaceTheme.sky,
-        foregroundColor: MarketplaceTheme.midnight,
-        icon: const Icon(Icons.shopping_cart_rounded),
-        label: Text(context.tr('Sell'),
-          style: TextStyle(fontWeight: FontWeight.w900),
+      floatingActionButton: GuideTarget(
+        id: 'market.sell',
+        child: FloatingActionButton.extended(
+          onPressed: _startSelling,
+          backgroundColor: MarketplaceTheme.sky,
+          foregroundColor: MarketplaceTheme.midnight,
+          icon: const Icon(Icons.shopping_cart_rounded),
+          label: Text(context.tr('Sell'),
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
         ),
       ),
     );

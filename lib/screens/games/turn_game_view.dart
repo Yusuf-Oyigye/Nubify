@@ -36,6 +36,7 @@ import '../../widgets/games/games_style.dart';
 import '../../widgets/games/player_game_profile.dart';
 import 'game_table_screen.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
+import '../../widgets/common/guide_target.dart';
 
 //===================================================
 // A TURN GAME IN PLAY (X & O, Ludo, Naija Whot, Draughts, Chess,
@@ -196,9 +197,9 @@ class _TurnGameViewState extends State<TurnGameView> {
                   onPressed: _pass,
                 ),
               ),
-            Expanded(child: _board(table, s, myTurn)),
-            if (table.game == 'ludo') _ludoBar(table, s, myTurn),
-            if (table.isPlaying) _turnBar(table, s, player),
+            Expanded(child: GuideTarget(id: 'game.board', child: _board(table, s, myTurn))),
+            if (table.game == 'ludo') GuideTarget(id: 'game.dice', child: _ludoBar(table, s, myTurn)),
+            if (table.isPlaying) GuideTarget(id: 'game.timer', child: _turnBar(table, s, player)),
             const SizedBox(height: 10),
           ],
         ),

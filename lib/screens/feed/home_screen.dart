@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:nubify/widgets/feed/feed_post_list.dart';
 
+import '../../widgets/common/guide_target.dart';
 import '../../widgets/stories/story_tray.dart';
 import 'create_post_screen.dart';
 
@@ -60,7 +61,7 @@ class HomeScreenState
           // NUBIFY STORIES
           //=====================================================
 
-          const StoryTray(),
+          const GuideTarget(id: 'home.stories', child: StoryTray()),
 
           const Divider(
             height:
@@ -100,7 +101,7 @@ class HomeScreenState
       //=========================================================
 
       floatingActionButton:
-      FloatingActionButton(
+      GuideTarget(id: 'home.newPost', child: FloatingActionButton(
         backgroundColor:
         const Color(
           0xFF29B6F6,
@@ -146,6 +147,7 @@ class HomeScreenState
           size:
           30,
         ),
+      ),
       ),
     );
   }

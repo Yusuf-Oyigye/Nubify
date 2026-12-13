@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../l10n/nubify_text.dart';
+import '../common/guide_target.dart';
 import 'games_style.dart';
 
 //===================================================
@@ -15,12 +16,17 @@ import 'games_style.dart';
 //===================================================
 
 class GameGuideStep {
-  const GameGuideStep(this.text, {this.emoji = '👆'});
+  const GameGuideStep(this.text, {this.emoji = '👆', this.target});
 
   /// English (translated when shown).
   final String text;
 
   final String emoji;
+
+  /// What the arrow points at: 'game.board', 'game.hand',
+  /// 'game.dice', 'game.power' or 'game.timer' (picked
+  /// from the words when not given).
+  final String? target;
 }
 
 class GameGuides {
@@ -30,7 +36,7 @@ class GameGuides {
 
   static const Map<String, List<GameGuideStep>> steps = <String, List<GameGuideStep>>{
     'ludo': <GameGuideStep>[
-      GameGuideStep('Tap the dice to roll when it is your turn.', emoji: '🎲'),
+      GameGuideStep('Tap the dice to roll when it is your turn.', emoji: '🎲', target: 'game.dice'),
       GameGuideStep('Roll a 6 to bring a token out, then tap a glowing token to move it.'),
       GameGuideStep('Land on an opponent to send them home. Get all four tokens home to win!', emoji: '🏠'),
       GameGuideStep(_timer, emoji: '⏱️'),
@@ -44,7 +50,7 @@ class GameGuides {
     ],
     'pool': <GameGuideStep>[
       GameGuideStep('Drag on the table to aim the cue.'),
-      GameGuideStep('Pull the power bar and let go to shoot.', emoji: '💥'),
+      GameGuideStep('Pull the power bar and let go to shoot.', emoji: '💥', target: 'game.power'),
       GameGuideStep('8-Ball: pot all your solids or stripes, then the black 8 to win.', emoji: '🎱'),
       GameGuideStep(_timer, emoji: '⏱️'),
     ],
@@ -115,6 +121,20 @@ class GameGuides {
   static bool pointsAtHand(String game) =>
       game == 'whot' || game == 'dominoes' || game == 'senet' || game == 'carrom';
 
+  /// Where a tip's arrow points.
+  static String targetFor(String game, GameGuideStep step) {
+    if (step.target != null) return step.target!;
+    if (step.text == _timer) return 'game.timer';
+    final String t = step.text.toLowerCase();
+    final bool aboutHand = t.contains('your cards') ||
+        t.contains('your tiles') ||
+        t.contains('tap a tile') ||
+        t.contains('cards first') ||
+        t.contains('last tile') ||
+        t.contains('tap draw');
+    return aboutHand ? 'game.hand' : 'game.board';
+  }
+
   static String _key(String game) => 'gameGuideSeen_$game';
 
   static Future<bool> seen(String game) async {
@@ -147,20 +167,8 @@ class GameGuideOverlay extends StatefulWidget {
   State<GameGuideOverlay> createState() => _GameGuideOverlayState();
 }
 
-class _GameGuideOverlayState extends State<GameGuideOverlay>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _bounce = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 700),
-  )..repeat(reverse: true);
-
+class _GameGuideOverlayState extends State<GameGuideOverlay> {
   int _step = 0;
-
-  @override
-  void dispose() {
-    _bounce.dispose();
-    super.dispose();
-  }
 
   void _next() {
     final int count = GameGuides.of(widget.game).length;
@@ -179,20 +187,18 @@ class _GameGuideOverlayState extends State<GameGuideOverlay>
     }
     final GameGuideStep step = steps[_step.clamp(0, steps.length - 1)];
     final bool last = _step == steps.length - 1;
-    final bool down = GameGuides.pointsAtHand(widget.game);
 
-    final Widget hand = AnimatedBuilder(
-      animation: _bounce,
-      builder: (BuildContext context, Widget? child) => Transform.translate(
-        offset: Offset(0, (down ? 1 : -1) * 10 * Curves.easeInOut.transform(_bounce.value)),
-        child: child,
-      ),
-      child: Text(down ? '👇' : '👆', style: const TextStyle(fontSize: 44)),
-    );
+    // What this tip is about, or the board when that part
+    // is not on screen (e.g. you are watching, no hand).
+    final String wanted = GameGuides.targetFor(widget.game, step);
+    final String? target = GuideTargets.isShowing(wanted)
+        ? wanted
+        : GuideTargets.isShowing('game.board')
+        ? 'game.board'
+        : null;
 
     final Widget bubble = Container(
-      key: const ValueKey<String>('game-guide-bubble'),
-      margin: const EdgeInsets.symmetric(horizontal: 22),
+      key: ValueKey<int>(_step),
       padding: const EdgeInsets.fromLTRB(18, 14, 14, 10),
       decoration: BoxDecoration(
         color: const Color(0xFFEAF8D8),
@@ -258,11 +264,19 @@ class _GameGuideOverlayState extends State<GameGuideOverlay>
 
     return Stack(
       children: <Widget>[
+        // Dims the table, lights up what the tip is about and
+        // points a bouncing arrow at it.
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _next,
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
+          child: GuideSpotlight(
+            key: const ValueKey<String>('game-guide-bubble'),
+            targetId: target,
+            onTapOutside: _next,
+            scrim: const Color(0x73000000),
+            ring: const Color(0xFF7BD23F),
+            card: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: bubble,
+            ),
           ),
         ),
         Positioned(
@@ -281,20 +295,6 @@ class _GameGuideOverlayState extends State<GameGuideOverlay>
               context.tr('Skip'),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
             ),
-          ),
-        ),
-        Align(
-          alignment: down ? const Alignment(0, 0.55) : const Alignment(0, 0.15),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (!down) hand,
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: KeyedSubtree(key: ValueKey<int>(_step), child: bubble),
-              ),
-              if (down) hand,
-            ],
           ),
         ),
       ],

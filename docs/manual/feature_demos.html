@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nubify Feature Demos</title>
+<style>
+  @page { size: A4; margin: 12mm 11mm 12mm; }
+  :root { --sky: #29b6f6; --blue: #1e88e5; --ink: #0d2238; --muted: #6b7c8f; --line: #e3eaf1; --bg: #f5f8fb; --navy: #0f2233; --gold: #f2b01e; --green: #22b567; --red: #e5484d; --amber: #f59e0b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); font-size: 9pt; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  header.top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6mm; }
+  header.top h1 { margin: 0; font-size: 20pt; }
+  header.top span { color: var(--muted); font-size: 9pt; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm 6mm; }
+  figure { margin: 0; page-break-inside: avoid; }
+  figcaption { margin-top: 2.5mm; }
+  figcaption b { display: block; font-size: 10.5pt; }
+  figcaption span { color: var(--muted); font-size: 8.4pt; line-height: 1.35; display: block; }
+  .phone { width: 100%; height: 106mm; border: 2.2mm solid #101a24; border-radius: 6mm; overflow: hidden; background: #fff; position: relative; display: flex; flex-direction: column; }
+  .phone.dark { background: #0b1520; color: #e8f0f8; }
+  .status { height: 5mm; font-size: 6.5pt; display: flex; justify-content: space-between; padding: 1mm 3mm 0; color: inherit; opacity: .8; }
+  .bar { display: flex; align-items: center; gap: 2mm; padding: 1.5mm 3mm; border-bottom: .3mm solid var(--line); }
+  .dark .bar { border-color: #1e3044; }
+  .bar .t { font-weight: 800; font-size: 10.5pt; flex: 1; }
+  .logo { color: var(--sky); font-weight: 900; font-size: 12pt; line-height: 1; }
+  .logo small { display: block; font-size: 6pt; font-weight: 600; }
+  .icons { display: flex; gap: 2.2mm; font-size: 9pt; }
+  .body { flex: 1; overflow: hidden; padding: 2mm 3mm; display: flex; flex-direction: column; gap: 2mm; }
+  .nav { display: flex; justify-content: space-around; border-top: .3mm solid var(--line); padding: 1.3mm 0 1.6mm; font-size: 6pt; color: var(--muted); text-align: center; }
+  .nav b { color: var(--blue); }
+  .nav i { display: block; font-style: normal; font-size: 9pt; }
+  .av { width: 7mm; height: 7mm; border-radius: 50%; background: linear-gradient(135deg, #5c7a99, #2a3e52); flex: none; }
+  .av.s { width: 5.5mm; height: 5.5mm; }
+  .av.l { width: 13mm; height: 13mm; }
+  .av.ring { box-shadow: 0 0 0 .6mm #fff, 0 0 0 1.2mm var(--sky); }
+  .row { display: flex; align-items: center; gap: 2mm; }
+  .col { display: flex; flex-direction: column; gap: 1mm; min-width: 0; }
+  .name { font-weight: 700; font-size: 8pt; }
+  .sub { color: var(--muted); font-size: 6.8pt; }
+  .dark .sub { color: #9fb2c6; }
+  .badge { color: var(--gold); font-size: 7pt; }
+  .media { border-radius: 2mm; height: 26mm; background: linear-gradient(135deg, #7fc8f5, #2a73c9 55%, #173f73); }
+  .pill { display: inline-block; border-radius: 4mm; padding: .6mm 2.2mm; font-size: 6.8pt; font-weight: 700; }
+  .btn { background: var(--sky); color: var(--navy); border-radius: 2mm; text-align: center; padding: 1.6mm; font-weight: 800; font-size: 8pt; }
+  .card { border: .3mm solid var(--line); border-radius: 2mm; padding: 2mm; }
+  .dark .card { border-color: #1e3044; background: #10202f; }
+  .acts { display: flex; gap: 4mm; font-size: 7.5pt; color: var(--muted); }
+  .stories { display: flex; gap: 2.4mm; }
+  .stories .st { text-align: center; font-size: 5.8pt; width: 10mm; }
+  .stories .av { width: 9mm; height: 9mm; margin: 0 auto 0.8mm; }
+  .fab { position: absolute; right: 3mm; bottom: 12mm; width: 9mm; height: 9mm; border-radius: 50%; background: var(--sky); color: #fff; display: grid; place-items: center; font-size: 13pt; font-weight: 300; }
+  .chip { border: .3mm solid var(--line); border-radius: 4mm; padding: .7mm 2.2mm; font-size: 6.8pt; }
+  .chip.on { background: #e3f4fd; border-color: var(--sky); color: var(--blue); font-weight: 700; }
+  .seg { display: flex; border: .3mm solid var(--line); border-radius: 4mm; overflow: hidden; font-size: 7pt; }
+  .seg span { flex: 1; text-align: center; padding: 1mm; }
+  .seg .on { background: #e3f4fd; color: var(--blue); font-weight: 700; }
+  .rank { font-weight: 900; font-size: 10pt; width: 7mm; color: var(--ink); }
+  .rank.top { color: var(--sky); }
+  .bubble { border-radius: 2.5mm; padding: 1.6mm 2.2mm; font-size: 7.2pt; max-width: 78%; }
+  .me { align-self: flex-end; background: var(--sky); color: #04263a; }
+  .them { align-self: flex-start; background: #eef3f7; }
+  .dark .them { background: #1b2d3f; }
+  .stage { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; text-align: center; font-size: 6pt; }
+  .stage .av { width: 9mm; height: 9mm; margin: 0 auto .8mm; }
+  .speaking { box-shadow: 0 0 0 .6mm #0b1520, 0 0 0 1.3mm var(--green); }
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2mm; }
+  .tile { border-radius: 2mm; height: 17mm; padding: 1.5mm; color: #fff; font-weight: 800; font-size: 7.5pt; display: flex; align-items: flex-end; }
+  .listing .media { height: 15mm; }
+  .bar2 { height: 2mm; background: #e9eef3; border-radius: 1mm; overflow: hidden; }
+  .bar2 i { display: block; height: 100%; background: var(--sky); }
+  .kpi { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm; }
+  .kpi div { border: .3mm solid var(--line); border-radius: 1.6mm; padding: 1.4mm; }
+  .kpi b { display: block; font-size: 10pt; }
+  .map { flex: 1; border-radius: 2mm; background: radial-gradient(circle at 30% 40%, #8bb174 0 12%, transparent 13%), radial-gradient(circle at 70% 65%, #a3b98a 0 15%, transparent 16%), linear-gradient(160deg, #6f8f5e, #4d6b44 60%, #3c5636); position: relative; }
+  .pin { position: absolute; background: #fff; border-radius: 2mm; padding: .6mm 1.6mm; font-size: 6.4pt; font-weight: 700; box-shadow: 0 .6mm 1.6mm rgba(0,0,0,.3); }
+  .note { color: var(--muted); font-size: 8pt; margin-top: 5mm; }
+  .center { text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1 -->
+<section class="page">
+  <header class="top"><h1>Nubify · Feature demos</h1><span>Design illustrations of each feature (not screenshots) · December 2026</span></header>
+  <div class="grid">
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><div class="logo">Nubify<small>Campus Social</small></div><div style="flex:1"></div><div class="icons">🛒 💬 🔔 <span class="av s"></span></div></div>
+        <div class="body">
+          <div class="stories">
+            <div class="st"><div class="av"></div>Add Story</div>
+            <div class="st"><div class="av ring"></div>Yusuf Oyigye</div>
+            <div class="st"><div class="av ring"></div>Amira H.</div>
+            <div class="st"><div class="av"></div>Omar Sa…</div>
+          </div>
+          <div class="row"><div class="av"></div><div class="col"><div class="name">Yusuf Oyigye <span class="badge">✔</span></div><div class="sub">@digitaldoc · 2h</div></div></div>
+          <div style="font-size:7.6pt">Anatomy revision tonight in the library. Who's coming? #AnatomyExam</div>
+          <div class="media"></div>
+          <div class="acts"><span>🩵 48</span><span>💬 12</span><span>🔁 5</span><span>➤ 3</span></div>
+        </div>
+        <div class="fab">+</div>
+        <div class="nav"><span><i>⌂</i><b>Home</b></span><span><i>🤖</i>NUBi</span><span><i>▶</i>NUBuzz</span><span><i>🌍</i>EGY Arabic</span><span><i>▦</i>Menu</span></div>
+      </div>
+      <figcaption><b>Home feed</b><span>Stories on top, posts with photos, videos and polls; react, comment, repost, share and Translate.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone dark" style="background:linear-gradient(170deg,#2b5d8a,#0d1f33 70%)">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div style="display:flex;gap:1mm;padding:1mm 3mm"><i style="flex:1;height:.6mm;background:#fff;border-radius:1mm"></i><i style="flex:1;height:.6mm;background:#fff6;border-radius:1mm"></i><i style="flex:1;height:.6mm;background:#fff6;border-radius:1mm"></i></div>
+        <div class="row" style="padding:1.5mm 3mm"><div class="av s"></div><div class="name" style="color:#fff">Amira H.</div><div class="sub">3h</div></div>
+        <div class="body" style="justify-content:center;align-items:center">
+          <div style="font-size:15pt;font-weight:900;text-align:center;color:#fff;text-shadow:0 1mm 3mm #0008">Exam week 📚<br><span style="font-size:9pt;font-weight:600">good luck everyone!</span></div>
+          <div class="pill" style="background:#fff;color:#0d2238">📍 NUB Library</div>
+        </div>
+        <div class="row" style="padding:2mm 3mm 3mm"><div class="card" style="flex:1;font-size:7pt;color:#9fb2c6">Send a message…</div><span style="font-size:11pt">🩵</span></div>
+      </div>
+      <figcaption><b>Stories</b><span>24-hour stories with text, drawings, stickers, places and links; replies go to chat; highlights keep the best.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone dark" style="background:linear-gradient(200deg,#3b2a5e,#0b1520 75%)">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar" style="border:0"><span class="t" style="color:#fff">NUBuzz</span><span class="sub">For you</span></div>
+        <div class="body" style="justify-content:flex-end;position:relative">
+          <div style="position:absolute;right:3mm;bottom:8mm;display:flex;flex-direction:column;gap:3mm;text-align:center;font-size:6.5pt">
+            <div><div style="font-size:12pt">🩵</div>1.2k</div><div><div style="font-size:12pt">💬</div>84</div><div><div style="font-size:12pt">🔁</div>31</div><div><div style="font-size:12pt">➤</div>Share</div>
+          </div>
+          <div class="row"><div class="av s"></div><div class="name">Omar Saeed</div><span class="pill" style="border:.3mm solid #fff;color:#fff">Follow</span></div>
+          <div style="font-size:7.4pt;max-width:75%">Campus football final ⚽ last minute goal!</div>
+        </div>
+        <div class="nav" style="border-color:#1e3044"><span><i>⌂</i>Home</span><span><i>🤖</i>NUBi</span><span><i>▶</i><b>NUBuzz</b></span><span><i>🌍</i>EGY Arabic</span><span><i>▦</i>Menu</span></div>
+      </div>
+      <figcaption><b>NUBuzz</b><span>Short vertical videos: swipe up for the next, tap to pause; like, comment, repost and share on the side.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><span class="t" style="color:var(--sky)">NUBi tutor</span><span class="sub">Physiology L4</span></div>
+        <div class="body">
+          <div class="pill" style="background:#e3f4fd;color:var(--blue);align-self:flex-start">Section 2 of 6 · Cardiac cycle</div>
+          <div class="bubble me">Explain the cardiac cycle step by step</div>
+          <div class="bubble them">From your lecture (page 3):<br>1. Atrial systole: the atria contract…<br>2. Ventricular systole: the valves close…<br>3. Diastole: the heart relaxes and fills…</div>
+          <div class="bubble me">What does the second heart sound mean?</div>
+          <div class="bubble them">The semilunar valves closing at the start of diastole (page 4).</div>
+          <div style="flex:1"></div>
+          <div class="btn" style="background:#e8f7ee;color:var(--green)">✓ Mark section as done</div>
+          <div class="row"><div class="card" style="flex:1;font-size:7pt;color:var(--muted)">Ask about this lecture…</div><span style="color:var(--sky);font-size:11pt">➤</span></div>
+        </div>
+      </div>
+      <figcaption><b>NUBi</b><span>Upload a lecture, then ask: answers come only from your lecture, with page numbers. Track sections as you finish them.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><div class="logo">Nubify<small>Campus Social</small></div></div>
+        <div class="body">
+          <div class="sub" style="color:#2fa58e;font-weight:800;letter-spacing:.3mm">AHLAN! · WELCOME</div>
+          <div style="font-weight:800;font-size:10pt">Speak Egyptian with confidence</div>
+          <div class="card" style="background:linear-gradient(120deg,#244b67,#14283a);color:#fff;border:0">
+            <div class="sub" style="color:#7fe0c9;font-weight:800">YOUR LEARNED WORDS</div>
+            <div style="font-size:20pt;font-weight:900">124</div>
+            <div style="font-size:7pt">Words learned from the course parts</div>
+            <div class="btn" style="margin-top:2mm">⤨ Review learned words</div>
+          </div>
+          <div class="kpi" style="grid-template-columns:repeat(3,1fr)"><div><b>40</b><span class="sub">New</span></div><div><b>18</b><span class="sub">Learning</span></div><div><b>164</b><span class="sub">Total</span></div></div>
+          <div class="card row"><span style="font-size:11pt">📘</span><div class="col"><div class="name">Egyptian Arabic v1</div><div class="sub">3 of 8 parts done · 164 words</div></div></div>
+        </div>
+        <div class="nav"><span><i>⌂</i>Home</span><span><i>🤖</i>NUBi</span><span><i>▶</i>NUBuzz</span><span><i>🌍</i><b>EGY Arabic</b></span><span><i>▦</i>Menu</span></div>
+      </div>
+      <figcaption><b>Egyptian Arabic</b><span>Courses in parts of up to 20 flashcards; finish a part to open the next; review learned words in a random order.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><span class="t">Part 2</span><span class="sub">7 due</span></div>
+        <div class="body" style="justify-content:center">
+          <div class="card center" style="padding:6mm 3mm">
+            <div style="font-size:16pt;font-weight:900;direction:rtl">شكرًا</div>
+            <div class="sub">shukran</div>
+            <div style="height:.3mm;background:var(--line);margin:3mm 0"></div>
+            <div style="font-size:11pt;font-weight:800">Thank you</div>
+            <div class="sub">🔊 tap to listen</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1.5mm;text-align:center;font-size:6.8pt;font-weight:800">
+            <div class="card" style="color:var(--red)">Again<br><span class="sub">1m</span></div>
+            <div class="card" style="color:var(--amber)">Hard<br><span class="sub">6m</span></div>
+            <div class="card" style="color:var(--green)">Good<br><span class="sub">1d</span></div>
+            <div class="card" style="color:var(--blue)">Easy<br><span class="sub">4d</span></div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>Flashcard review</b><span>Spaced repetition like Anki: Again, Hard, Good or Easy decides when each word comes back.</span></figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- PAGE 2 -->
+<section class="page">
+  <div class="grid">
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><span class="t">NUB Trend</span></div>
+        <div class="body">
+          <div class="card sub">🔎 Search topics</div>
+          <div class="row" style="justify-content:space-between"><span style="font-size:7.4pt;font-weight:700">What everyone on campus is talking about.</span><span class="sub">just now</span></div>
+          <div class="row"><span class="rank top">#1</span><div class="col"><div class="sub">#1 · Rising</div><div class="name" style="font-size:9pt">#AnatomyExam</div><div class="sub">248 posts</div></div><span class="pill" style="background:#e8f7ee;color:var(--green);margin-left:auto">▲ 3</span></div>
+          <div class="row"><span class="rank top">#2</span><div class="col"><div class="sub">#2 · Trending</div><div class="name" style="font-size:9pt">Yusuf Oyigye</div><div class="sub">96 posts</div></div><span class="pill" style="background:#e3f4fd;color:var(--blue);margin-left:auto">NEW</span></div>
+          <div class="row"><span class="rank top">#3</span><div class="col"><div class="sub">#3 · Trending</div><div class="name" style="font-size:9pt">Football Final</div><div class="sub">71 posts</div></div></div>
+          <div class="row"><span class="rank">#4</span><div class="col"><div class="sub">#4 · Trending</div><div class="name" style="font-size:9pt">Ramadan Iftar</div><div class="sub">40 posts</div></div><span class="pill" style="background:#fdecec;color:var(--red);margin-left:auto">▼ 2</span></div>
+        </div>
+      </div>
+      <figcaption><b>NUB Trend</b><span>The campus Top 50, ranked every 10 minutes from posts, comments, replies and likes by at least 2 different people.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><span class="t">NUB Trend</span></div>
+        <div class="body">
+          <div style="font-size:13pt;font-weight:900">Yusuf Oyigye</div>
+          <div class="sub">#2 on NUB Trend · 96 posts</div>
+          <div class="seg"><span>🔥 Top</span><span class="on">👥 People</span></div>
+          <div class="row card"><div class="av"></div><div class="col"><div class="name">Yusuf Oyigye <span class="badge">✔</span></div><div class="sub">@digitaldoc</div></div><span class="sub" style="margin-left:auto">›</span></div>
+          <div class="row card"><div class="av"></div><div class="col"><div class="name">Yusuf Muhammad Oyigye</div><div class="sub">@yusuf.mo</div></div><span class="sub" style="margin-left:auto">›</span></div>
+          <div class="sub center" style="margin-top:2mm">Tap a person to open their profile.</div>
+        </div>
+      </div>
+      <figcaption><b>Trend topic page</b><span>Top shows the most discussed posts. People appears only when the topic is someone on Nubify (full name, partial name or username).</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone dark">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><span class="t">NUB Huddles</span><span class="pill" style="background:var(--sky);color:var(--navy)">+ Start a Huddle</span></div>
+        <div class="body">
+          <div class="sub">LIVE NOW · 2</div>
+          <div class="card"><div class="row"><span class="pill" style="background:#e5484d33;color:#ff8a8e">● LIVE</span><span class="sub">Study · 48:10 left</span></div><div class="name" style="font-size:9pt;margin:1mm 0">Anatomy revision Q&amp;A</div><div class="row"><div class="av s"></div><div class="av s" style="margin-left:-2mm"></div><div class="av s" style="margin-left:-2mm"></div><span class="sub">Yusuf + 63 listening · 4 speaking</span></div></div>
+          <div class="card"><div class="row"><span class="pill" style="background:#e5484d33;color:#ff8a8e">● LIVE</span><span class="sub">Campus life · 21:45 left</span></div><div class="name" style="font-size:9pt;margin:1mm 0">Welcome week chat</div><div class="row"><div class="av s"></div><span class="sub">Amira + 17 listening</span></div></div>
+          <div class="card sub" style="border-style:dashed">You have 2 rooms remaining today.</div>
+        </div>
+      </div>
+      <figcaption><b>NUB Huddles</b><span>Live audio rooms. 3 rooms per person a day; up to 2 rooms live at once while the server grows.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone dark">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><div class="col" style="flex:1"><span class="name" style="font-size:9pt">Anatomy revision Q&amp;A</span><span class="sub"><span style="color:#ff8a8e">● LIVE</span> · <b style="color:var(--amber)">4:58 left</b> · 67</span></div><span class="pill" style="background:#e5484d33;color:#ff8a8e">Leave</span></div>
+        <div class="body">
+          <div class="sub">STAGE · 5 of 7</div>
+          <div class="stage">
+            <div><div class="av speaking"></div>Yusuf<br><span class="badge">Host</span></div>
+            <div><div class="av"></div>Amira<br><span class="sub">Co-host</span></div>
+            <div><div class="av speaking"></div>Omar</div>
+            <div><div class="av"></div>Salma<br><span class="sub">🔇</span></div>
+            <div><div class="av"></div>Kareem</div>
+          </div>
+          <div class="sub">LISTENERS · 62 of 100</div>
+          <div class="stage" style="grid-template-columns:repeat(6,1fr)">
+            <div><div class="av s" style="margin:0 auto"></div></div><div><div class="av s" style="margin:0 auto"></div>✋</div><div><div class="av s" style="margin:0 auto"></div></div><div><div class="av s" style="margin:0 auto"></div></div><div><div class="av s" style="margin:0 auto"></div></div><div><div class="av s" style="margin:0 auto"></div></div>
+          </div>
+          <div class="card" style="background:#3a2a10;border-color:#6a4a10;color:#ffd38a;font-size:7pt">This Huddle ends in 5 minutes.</div>
+          <div style="flex:1"></div>
+          <div class="row" style="justify-content:space-around;font-size:7pt;text-align:center"><div>🎙️<br>Mute</div><div>✋<br>Raise hand</div><div>❤️<br>React</div><div>💬<br>Chat</div><div>👥<br>People</div></div>
+        </div>
+      </div>
+      <figcaption><b>Live room</b><span>Up to 7 speakers and 100 listeners; raise your hand, host approves; 60-minute rooms with a warning 5 minutes before the end.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><div class="av s"></div><div class="col" style="flex:1"><span class="name">Amira H.</span><span class="sub" style="color:var(--green)">online</span></div><span class="icons">📞 ⋮</span></div>
+        <div class="body" style="background:#f4f8fb">
+          <div class="bubble them">Are you joining the Anatomy huddle tonight?</div>
+          <div class="bubble me">Yes! I'll bring my notes 📒 <span style="font-size:6pt">✓✓</span></div>
+          <div class="bubble them">🎤 Voice note · 0:14</div>
+          <div class="bubble me" style="padding:1mm"><div class="media" style="height:14mm;width:30mm"></div></div>
+          <div class="bubble them">See you at 8 👋</div>
+          <div style="flex:1"></div>
+          <div class="row"><span style="font-size:11pt">＋</span><div class="card" style="flex:1;background:#fff;font-size:7pt;color:var(--muted)">Message</div><span style="font-size:11pt">🎙️</span></div>
+        </div>
+      </div>
+      <figcaption><b>Chats and groups</b><span>Private chats and groups with photos, files, voice notes, calls, reactions and replies; read receipts and online status are your choice.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><span class="t">🛒 NUB Marketplace</span></div>
+        <div class="body">
+          <div class="card sub">🔎 Search books, phones, clothes…</div>
+          <div class="row" style="gap:1.4mm"><span class="chip on">All</span><span class="chip">Books</span><span class="chip">Electronics</span><span class="chip">Fashion</span></div>
+          <div class="tiles listing">
+            <div class="card"><div class="media"></div><div class="name">Guyton Physiology</div><div style="color:var(--blue);font-weight:800">EGP 450</div></div>
+            <div class="card"><div class="media" style="background:linear-gradient(135deg,#ccd5de,#6c7a89)"></div><div class="name">iPhone 12, 128 GB</div><div style="color:var(--blue);font-weight:800">EGP 14,000</div></div>
+            <div class="card"><div class="media" style="background:linear-gradient(135deg,#f6d7a7,#c98d3d)"></div><div class="name">Lab coat, size M</div><div style="color:var(--blue);font-weight:800">EGP 300</div></div>
+            <div class="card"><div class="media" style="background:linear-gradient(135deg,#b7e4c7,#40916c)"></div><div class="name">Stethoscope</div><div style="color:var(--blue);font-weight:800">EGP 900</div></div>
+          </div>
+        </div>
+        <div class="fab" style="width:auto;padding:0 3mm;border-radius:4mm;font-size:8pt;font-weight:900;color:var(--navy)">🛒 Sell</div>
+      </div>
+      <figcaption><b>NUB Marketplace</b><span>Buy and sell on campus: categories, search, saved items, seller stores, chat with the seller, report and safety tips.</span></figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- PAGE 3 -->
+<section class="page">
+  <div class="grid">
+
+    <figure>
+      <div class="phone dark" style="background:#0f1d14">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar" style="border-color:#24402c"><span class="t" style="color:#f2d27a">🎮 Game Hub</span><span class="icons">🏆 ▦</span></div>
+        <div class="body">
+          <div class="sub" style="color:#c9b27a">YOUR TABLES</div>
+          <div class="card" style="background:#173322;border-color:#2c5a3c"><div class="row"><span style="font-size:11pt">🎲</span><div class="col"><div class="name">Ludo · your turn</div><div class="sub">with Omar, Salma</div></div><span class="pill" style="background:#f2b01e;color:#0f1d14;margin-left:auto">Play</span></div></div>
+          <div class="sub" style="color:#c9b27a">ALL GAMES</div>
+          <div class="tiles">
+            <div class="tile" style="background:linear-gradient(135deg,#c0392b,#7b1d14)">Ludo</div>
+            <div class="tile" style="background:linear-gradient(135deg,#1e6fb8,#0d3a66)">Whot</div>
+            <div class="tile" style="background:linear-gradient(135deg,#1b7a4b,#0c3d25)">Pool</div>
+            <div class="tile" style="background:linear-gradient(135deg,#6b4a2b,#2f2012)">Chess</div>
+            <div class="tile" style="background:linear-gradient(135deg,#8e6b2a,#4a3510)">Ayo</div>
+            <div class="tile" style="background:linear-gradient(135deg,#444,#111)">Dominoes</div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>Game Hub</b><span>Twelve games with friends: tables, open seats, turn timers, leaderboards and ranks from Bronze to Legend; a how-to-play guide with arrows.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div style="height:18mm;background:linear-gradient(120deg,#0d47a1,#29b6f6)"></div>
+        <div class="body" style="margin-top:-8mm">
+          <div class="row" style="align-items:flex-end"><div class="av l ring"></div><div class="kpi" style="grid-template-columns:repeat(3,1fr);flex:1;text-align:center"><div style="border:0"><b>182</b><span class="sub">Following</span></div><div style="border:0"><b>1.4k</b><span class="sub">Followers</span></div><div style="border:0"><b>3.2k</b><span class="sub">Likes</span></div></div></div>
+          <div class="name" style="font-size:10pt">Yusuf Oyigye <span class="badge">✔</span></div>
+          <div class="sub">@digitaldoc · Faculty of Medicine</div>
+          <div class="row"><div class="btn" style="flex:1">✎ Edit Profile</div><div class="card" style="padding:1.4mm 2.4mm">⤴</div></div>
+          <div class="row" style="justify-content:space-around;font-size:9pt;border-bottom:.3mm solid var(--line);padding-bottom:1mm"><b style="color:var(--blue)">▦</b><span>🔁</span><span>🛒</span><span>🔖</span><span>💬</span><span>♡</span></div>
+          <div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div class="media" style="height:14mm"></div><div class="media" style="height:14mm;background:linear-gradient(135deg,#f6d7a7,#c98d3d)"></div><div class="media" style="height:14mm;background:linear-gradient(135deg,#b7e4c7,#40916c)"></div></div>
+        </div>
+      </div>
+      <figcaption><b>Profile</b><span>Cover, picture, badges, followers; tabs for Posts, Reposts and Market, plus your Saved, Comments and Likes.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><span class="t">Notifications</span></div>
+        <div class="body">
+          <div class="row"><div class="av s"></div><div class="col"><div style="font-size:7.4pt"><b>Amira H.</b> reacted 🩵 to your post</div><div class="sub">2m</div></div></div>
+          <div class="row"><div class="av s"></div><div class="col"><div style="font-size:7.4pt"><b>Omar Saeed</b> started following you</div><div class="sub">10m</div></div></div>
+          <div class="row"><div class="av s ring"></div><div class="col"><div style="font-size:7.4pt"><b>Yusuf Oyigye</b> added a new story</div><div class="sub">25m</div></div></div>
+          <div class="row"><div class="av s"></div><div class="col"><div style="font-size:7.4pt"><b>Salma</b> invited you to play Ludo 🎲</div><div class="sub">1h</div></div></div>
+          <div class="row"><div class="av s"></div><div class="col"><div style="font-size:7.4pt"><b>Kareem</b> mentioned you in a comment</div><div class="sub">3h</div></div></div>
+          <div class="row"><span style="font-size:11pt">🇪🇬</span><div class="col"><div style="font-size:7.4pt"><b>Nubify</b> 12 words are waiting for you</div><div class="sub">yesterday</div></div></div>
+        </div>
+      </div>
+      <figcaption><b>Notifications</b><span>Reactions, follows, mentions, story and game invites in the app, and phone pop-ups in your language.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><div class="logo">Nubify<small>Campus Social</small></div></div>
+        <div class="body">
+          <div class="card row"><span>🌐</span><div class="col"><div class="name">Language · اللغة</div><div class="sub">English</div></div></div>
+          <div class="name">Shortcuts</div>
+          <div class="tiles" style="grid-template-columns:repeat(2,1fr)">
+            <div class="card">👥 Find Friends</div><div class="card">🎙️ NUB Huddles</div>
+            <div class="card">🚀 NUB Trend</div><div class="card">🎮 Game Hub</div>
+            <div class="card">📍 NUB Map</div><div class="card">✔ Badges</div>
+            <div class="card">🎓 Faculties</div><div class="card">🖼️ Explore NUB</div>
+            <div class="card">🏛️ University</div><div class="card">⚙️ Settings</div>
+          </div>
+        </div>
+        <div class="nav"><span><i>⌂</i>Home</span><span><i>🤖</i>NUBi</span><span><i>▶</i>NUBuzz</span><span><i>🌍</i>EGY Arabic</span><span><i>▦</i><b>Menu</b></span></div>
+      </div>
+      <figcaption><b>Menu</b><span>Every other feature in one place, plus language, Settings, Help and Support and the legal pages.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><span class="t">NUB Map</span><span class="icons">🔎</span></div>
+        <div class="body" style="padding:0">
+          <div class="map">
+            <span class="pin" style="left:12%;top:18%">🏥 Faculty of Medicine</span>
+            <span class="pin" style="left:44%;top:40%">📚 Library</span>
+            <span class="pin" style="left:18%;top:62%">🍽️ Cafeteria</span>
+            <span class="pin" style="left:52%;top:74%">⚽ Stadium</span>
+            <span style="position:absolute;left:47%;top:52%;width:3mm;height:3mm;border-radius:50%;background:#1e88e5;box-shadow:0 0 0 1mm #1e88e555"></span>
+          </div>
+          <div class="card" style="margin:2mm 3mm"><div class="name">📚 Library</div><div class="sub">4 min walk</div><div class="btn" style="margin-top:1.4mm">🚶 Walking directions</div></div>
+        </div>
+      </div>
+      <figcaption><b>NUB Map</b><span>The campus by satellite with places and walking directions; your location stays on your phone.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>▮▮▮ ◔</span></div>
+        <div class="bar"><span class="t">Admin · Live Spaces</span></div>
+        <div class="body">
+          <div class="name">Server health <span class="pill" style="background:#e8f7ee;color:var(--green)">Running</span></div>
+          <div class="kpi">
+            <div><span class="sub">CPU</span><b>23%</b><div class="bar2"><i style="width:23%"></i></div></div>
+            <div><span class="sub">RAM</span><b>41%</b><div class="bar2"><i style="width:41%"></i></div></div>
+            <div><span class="sub">Network out</span><b>2.4 Mbps</b></div>
+            <div><span class="sub">Uptime</span><b>6d 4h</b></div>
+            <div><span class="sub">Rooms</span><b>2 of 2</b></div>
+            <div><span class="sub">Participants</span><b>84</b></div>
+          </div>
+          <div class="name">Today (UTC)</div>
+          <div class="sub" style="line-height:1.6">Rooms created 9 · Failed 0<br>Daily limit reached 2 · Server busy 1<br>Unexpected disconnections 5</div>
+        </div>
+      </div>
+      <figcaption><b>Admin: Live Spaces</b><span>Server CPU, memory, network and uptime, rooms and people, today's numbers and recent activity, for staff only.</span></figcaption>
+    </figure>
+
+  </div>
+  <p class="note">These pages show how each feature looks and works, drawn as illustrations with example names and numbers. They are not screenshots of the live app.</p>
+</section>
+
+</body>
+</html>

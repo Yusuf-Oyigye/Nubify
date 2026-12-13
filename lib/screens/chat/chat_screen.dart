@@ -29,6 +29,7 @@ import '../../l10n/nubify_text.dart';
 import '../../utils/profile/name_transliteration.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../widgets/common/app_guide.dart';
+import '../../widgets/common/guide_target.dart';
 
 //===============================
 // CHAT LIST PREVIEW
@@ -965,7 +966,9 @@ class _ChatScreenState extends State<ChatScreen>
       //===============================
       // FLOATING ACTION
       //===============================
-      floatingActionButton: NubifyGradientFab(
+      floatingActionButton: GuideTarget(
+        id: 'chat.new',
+        child: NubifyGradientFab(
         tooltip: _tabIndex == 0
             ? context.tr('New message')
             : _tabIndex == 2
@@ -991,6 +994,7 @@ class _ChatScreenState extends State<ChatScreen>
             : _tabIndex == 2
             ? Icons.add_call
             : Icons.group_add_rounded,
+      ),
       ),
     );
   }

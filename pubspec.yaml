@@ -1,5 +1,5 @@
 name: nubify
-description: "A new Flutter project."
+description: "Nubify: the campus social app for Nahda University Beni Suef students."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

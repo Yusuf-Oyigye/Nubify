@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/common/guide_target.dart';
 import '../screens/chat/chat_screen.dart';
 import '../screens/egyptian_arabic/egyptian_arabic_screen.dart';
 import '../screens/feed/home_screen.dart';
@@ -438,6 +439,13 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
                     ),
 
               actions: <Widget>[
+                // One target for the guide ("the icons at the top").
+                GuideTarget(
+                  id: 'home.topIcons',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
                 //===================================================
                 // MARKET
                 //===================================================
@@ -534,6 +542,9 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
                 // PROFILE
                 //===================================================
                 _buildTopProfileButton(),
+                    ],
+                  ),
+                ),
 
                 const SizedBox(width: 12),
               ],
@@ -552,7 +563,7 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
       //===================================================
       // BOTTOM NAVIGATION
       //===================================================
-      bottomNavigationBar: BottomNavigationBar(
+      bottomNavigationBar: GuideTarget(id: 'home.bottomBar', child: BottomNavigationBar(
         currentIndex: _page,
         onTap: onPageChanged,
         type: BottomNavigationBarType.fixed,
@@ -582,6 +593,7 @@ class _MobileScreenLayoutState extends State<MobileScreenLayout> {
             label: context.tr('Menu'),
           ),
         ],
+      ),
       ),
     );
   }

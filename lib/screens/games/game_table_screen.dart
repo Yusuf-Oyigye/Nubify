@@ -22,6 +22,7 @@ import '../stories/story_people_picker_screen.dart';
 import 'turn_game_view.dart';
 import '../../widgets/admin/nubify_verification_badge.dart';
 import '../../services/notifications/push_notifications.dart';
+import '../../widgets/common/guide_target.dart';
 
 //===================================================
 // A GAME TABLE: waiting room → pool → result
@@ -1060,8 +1061,8 @@ class _GameTableScreenState extends State<GameTableScreen>
           children: <Widget>[
             _playersStrip(table, state),
             _eventBanner(table, state),
-            Expanded(child: _tableArea(state, myTurn, ballInHand)),
-            if (!table.isFinished && !_animating) _poolTurnBar(table, state, player),
+            Expanded(child: GuideTarget(id: 'game.board', child: _tableArea(state, myTurn, ballInHand))),
+            if (!table.isFinished && !_animating) GuideTarget(id: 'game.timer', child: _poolTurnBar(table, state, player)),
             if (!table.isFinished)
               myTurn
                   ? _controls(state)
@@ -1420,11 +1421,11 @@ class _GameTableScreenState extends State<GameTableScreen>
           _nudge(Icons.rotate_left_rounded, -0.0045),
           const SizedBox(width: 8),
           Expanded(
-            child: _PowerBar(
+            child: GuideTarget(id: 'game.power', child: _PowerBar(
               power: _power,
               onChanged: (double p) => setState(() => _power = p),
               onRelease: (double p) => _shoot(p),
-            ),
+            )),
           ),
           const SizedBox(width: 8),
           _nudge(Icons.rotate_right_rounded, 0.0045),
