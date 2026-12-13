@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
@@ -167,7 +168,7 @@ class _TaggedPeopleSheetState extends State<_TaggedPeopleSheet> {
       },
       leading: CircleAvatar(
         radius: 22,
-        backgroundImage: photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
+        backgroundImage: photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
         child: photoUrl.isEmpty ? const Icon(Icons.person) : null,
       ),
       title: NameWithBadge(

@@ -270,6 +270,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   Future<void> _camera(ChatGroup group) async {
     final XFile? file = await _imagePicker.pickImage(
       source: ImageSource.camera,
+      maxWidth: 1600,
       imageQuality: 90,
     );
 
@@ -287,7 +288,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   Future<void> _gallery(ChatGroup group) async {
     final XFile? file = await _imagePicker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 92,
+      maxWidth: 1600,
+      imageQuality: 90,
     );
 
     if (file == null) {

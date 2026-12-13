@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -105,7 +106,7 @@ class ChatMessageBubble extends StatelessWidget {
                   minScale: 0.8,
                   maxScale: 5,
                   child: Center(
-                    child: Image.network(message.mediaUrl, fit: BoxFit.contain),
+                    child: Image(image: CachedNetworkImageProvider(message.mediaUrl), fit: BoxFit.contain),
                   ),
                 ),
               ),
@@ -204,8 +205,8 @@ class ChatMessageBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             if (message.storyPreviewUrl.trim().isNotEmpty)
-              Image.network(
-                message.storyPreviewUrl,
+              Image(
+                image: CachedNetworkImageProvider(message.storyPreviewUrl),
                 width: double.infinity,
                 height: 140,
                 fit: BoxFit.cover,
@@ -337,8 +338,8 @@ class ChatMessageBubble extends StatelessWidget {
             ),
 
             if (message.postPreviewUrl.trim().isNotEmpty)
-              Image.network(
-                message.postPreviewUrl,
+              Image(
+                image: CachedNetworkImageProvider(message.postPreviewUrl),
                 width: double.infinity,
                 height: 145,
                 fit: BoxFit.cover,
@@ -404,8 +405,8 @@ class ChatMessageBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             if (message.productImageUrl.trim().isNotEmpty)
-              Image.network(
-                message.productImageUrl,
+              Image(
+                image: CachedNetworkImageProvider(message.productImageUrl),
                 width: double.infinity,
                 height: 145,
                 fit: BoxFit.cover,
@@ -500,8 +501,8 @@ class ChatMessageBubble extends StatelessWidget {
         },
         child: ClipRRect(
           borderRadius: BorderRadius.circular(15),
-          child: Image.network(
-            message.mediaUrl,
+          child: Image(
+            image: CachedNetworkImageProvider(message.mediaUrl),
             width: double.infinity,
             height: 230,
             fit: BoxFit.cover,

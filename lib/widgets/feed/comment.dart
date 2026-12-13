@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:nubify/widgets/links/universal_link_text.dart';
 import '../../utils/profile/username_rules.dart';
@@ -51,7 +52,7 @@ class CommentWidget extends StatelessWidget {
           CircleAvatar(
             radius: 21,
             backgroundImage: photoUrl.isNotEmpty
-                ? NetworkImage(photoUrl)
+                ? CachedNetworkImageProvider(photoUrl)
                 : null,
             child: photoUrl.isEmpty
                 ? const Icon(Icons.person)
@@ -275,7 +276,7 @@ class ReplyWidget extends StatelessWidget {
             CircleAvatar(
               radius: 18,
               backgroundImage: photoUrl.isNotEmpty
-                  ? NetworkImage(photoUrl)
+                  ? CachedNetworkImageProvider(photoUrl)
                   : null,
               child: photoUrl.isEmpty
                   ? const Icon(

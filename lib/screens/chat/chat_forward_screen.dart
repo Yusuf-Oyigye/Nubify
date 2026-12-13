@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -413,7 +414,7 @@ class _ChatForwardScreenState extends State<ChatForwardScreen> {
                 return ListTile(
                   leading: CircleAvatar(
                     backgroundImage: photoUrl.trim().isNotEmpty
-                        ? NetworkImage(photoUrl)
+                        ? CachedNetworkImageProvider(photoUrl)
                         : null,
 
                     child: photoUrl.trim().isEmpty
@@ -488,7 +489,7 @@ class _ChatForwardScreenState extends State<ChatForwardScreen> {
                 return ListTile(
                   leading: CircleAvatar(
                     backgroundImage: group.photoUrl.trim().isNotEmpty
-                        ? NetworkImage(group.photoUrl)
+                        ? CachedNetworkImageProvider(group.photoUrl)
                         : null,
 
                     child: group.photoUrl.trim().isEmpty

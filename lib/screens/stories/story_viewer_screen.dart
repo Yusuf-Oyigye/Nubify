@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -2849,8 +2850,8 @@ class _StoryImageState extends State<_StoryImage> {
 
       alignment: Alignment.center,
 
-      child: Image.network(
-        widget.url,
+      child: Image(
+        image: CachedNetworkImageProvider(widget.url),
 
         width: double.infinity,
 
@@ -3952,7 +3953,7 @@ class _NetworkAwareStoryLayoutState extends State<_NetworkAwareStoryLayout> {
     if (urls.isNotEmpty) {
       for (final String url in urls) {
         try {
-          await precacheImage(NetworkImage(url), context);
+          await precacheImage(CachedNetworkImageProvider(url), context);
         } catch (_) {
           //============================
           // EVEN IF ONE IMAGE FAILS,
@@ -4014,8 +4015,8 @@ class _StoryLayout extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
         child: url.isEmpty
             ? Container(color: Colors.black)
-            : Image.network(
-                url,
+            : Image(
+                image: CachedNetworkImageProvider(url),
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: double.infinity,
@@ -4546,8 +4547,8 @@ class _StoryReshareState extends State<_StoryReshare> {
                 padding: const EdgeInsets.only(top: 12),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(15),
-                  child: Image.network(
-                    story.sourceMediaUrl,
+                  child: Image(
+                    image: CachedNetworkImageProvider(story.sourceMediaUrl),
                     height: 300,
                     width: double.infinity,
                     fit: BoxFit.cover,

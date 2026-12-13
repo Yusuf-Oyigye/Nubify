@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -864,8 +865,8 @@ class _DirectoryAvatar extends StatelessWidget {
       ),
       child: user.photoUrl.isEmpty
           ? fallback
-          : Image.network(
-              user.photoUrl,
+          : Image(
+              image: CachedNetworkImageProvider(user.photoUrl),
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => fallback,
             ),
@@ -928,7 +929,7 @@ class _ConnectionUserTile extends StatelessWidget {
         backgroundColor: const Color(0xFF29B6F6).withValues(alpha: 0.14),
         backgroundImage: user.photoUrl.isEmpty
             ? null
-            : NetworkImage(user.photoUrl),
+            : CachedNetworkImageProvider(user.photoUrl),
         child: user.photoUrl.isEmpty
             ? const Icon(Icons.person_rounded, color: Color(0xFF29B6F6))
             : null,

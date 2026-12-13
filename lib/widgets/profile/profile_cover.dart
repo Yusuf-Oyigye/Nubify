@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -68,8 +69,8 @@ class ProfileCover extends StatelessWidget {
             gaplessPlayback: true,
           )
         else if (coverUrl.trim().isNotEmpty)
-          Image.network(
-            coverUrl.trim(),
+          Image(
+            image: CachedNetworkImageProvider(coverUrl.trim()),
             fit: BoxFit.cover,
             alignment: focus,
             gaplessPlayback: true,

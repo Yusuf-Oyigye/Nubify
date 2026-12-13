@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../utils/profile/username_rules.dart';
@@ -482,7 +483,7 @@ class _RepostedByTile extends StatelessWidget {
       //===================================================
       leading: CircleAvatar(
         radius: 24,
-        backgroundImage: photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
+        backgroundImage: photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
         child: photoUrl.isEmpty ? const Icon(Icons.person) : null,
       ),
 

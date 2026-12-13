@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -43,7 +44,7 @@ Widget _thumb(String url, {double size = 44}) {
     child: SizedBox.square(
       dimension: size,
       child: network
-          ? Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined))
+          ? Image(image: CachedNetworkImageProvider(url), fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined))
           : asset
           ? Image.asset(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.person_rounded))
           : const ColoredBox(color: Color(0x2229B6F6), child: Icon(Icons.person_rounded, color: AdminColors.sky)),

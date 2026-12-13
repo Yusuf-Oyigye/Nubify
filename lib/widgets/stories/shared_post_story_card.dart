@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -217,7 +218,7 @@ class SharedPostStoryCard extends StatelessWidget {
                       child: CircleAvatar(
                         radius: compact ? 18 : 21,
                         backgroundImage: current.photoUrl.trim().isNotEmpty
-                            ? NetworkImage(current.photoUrl)
+                            ? CachedNetworkImageProvider(current.photoUrl)
                             : null,
                         child: current.photoUrl.trim().isEmpty
                             ? Icon(Icons.person, size: compact ? 18 : 21)

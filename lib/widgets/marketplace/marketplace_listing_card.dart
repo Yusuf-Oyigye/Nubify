@@ -206,7 +206,7 @@ class _MarketplaceListingCardState extends State<MarketplaceListingCard> {
                             backgroundImage:
                                 listing.sellerPhotoUrl.trim().isEmpty
                                 ? null
-                                : NetworkImage(listing.sellerPhotoUrl),
+                                : CachedNetworkImageProvider(listing.sellerPhotoUrl),
                             child: listing.sellerPhotoUrl.trim().isEmpty
                                 ? const Icon(Icons.person_rounded, size: 12)
                                 : null,

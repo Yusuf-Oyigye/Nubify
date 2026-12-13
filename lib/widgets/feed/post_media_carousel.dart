@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/feed/post.dart';
@@ -237,8 +238,8 @@ class _PostMediaCarouselState extends State<PostMediaCarousel> {
     // IMAGE
     //===================================================
 
-    return Image.network(
-      media.url,
+    return Image(
+      image: CachedNetworkImageProvider(media.url),
 
       width: double.infinity,
 

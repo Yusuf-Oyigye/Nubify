@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -52,7 +53,7 @@ class AnnouncementScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: Image.network(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                  child: Image(image: CachedNetworkImageProvider(image), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
                 ),
               ],
               const SizedBox(height: 14),

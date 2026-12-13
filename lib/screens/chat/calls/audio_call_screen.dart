@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -1309,7 +1310,7 @@ class _PulsingAvatarState extends State<_PulsingAvatar>
               child: CircleAvatar(
                 radius: 62,
                 backgroundColor: const Color(0xFF1A2540),
-                backgroundImage: url.isNotEmpty ? NetworkImage(url) : null,
+                backgroundImage: url.isNotEmpty ? CachedNetworkImageProvider(url) : null,
                 child: url.isEmpty
                     ? const Icon(
                         Icons.person_rounded,

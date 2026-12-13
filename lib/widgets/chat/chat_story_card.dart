@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -184,7 +185,7 @@ class _ChatStoryCardState extends State<ChatStoryCard> {
                   radius: 10,
                   backgroundColor: Colors.white24,
                   backgroundImage: story.photoUrl.trim().isNotEmpty
-                      ? NetworkImage(story.photoUrl.trim())
+                      ? CachedNetworkImageProvider(story.photoUrl.trim())
                       : null,
                   child: story.photoUrl.trim().isEmpty
                       ? const Icon(Icons.person, size: 12, color: Colors.white)

@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../utils/profile/username_rules.dart';
@@ -200,7 +201,7 @@ class StoryViewersScreen
                       photoUrl
                           .trim()
                           .isNotEmpty
-                          ? NetworkImage(
+                          ? CachedNetworkImageProvider(
                         photoUrl,
                       )
                           : null,

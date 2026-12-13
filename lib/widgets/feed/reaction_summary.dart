@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -429,7 +430,7 @@ class _ReactorsSheetState extends State<_ReactorsSheet> {
         children: <Widget>[
           CircleAvatar(
             radius: 22,
-            backgroundImage: photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
+            backgroundImage: photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
             child: photoUrl.isEmpty ? const Icon(Icons.person) : null,
           ),
           // Their reaction on the corner of the photo.

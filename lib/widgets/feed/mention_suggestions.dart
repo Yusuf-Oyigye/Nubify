@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -242,7 +243,7 @@ class _MentionSuggestionPanelState extends State<MentionSuggestionPanel> {
                         leading: CircleAvatar(
                           radius: 17,
                           backgroundImage:
-                              person.photoUrl.isEmpty ? null : NetworkImage(person.photoUrl),
+                              person.photoUrl.isEmpty ? null : CachedNetworkImageProvider(person.photoUrl),
                           child: person.photoUrl.isEmpty ? const Icon(Icons.person, size: 18) : null,
                         ),
                         title: NameWithBadge(

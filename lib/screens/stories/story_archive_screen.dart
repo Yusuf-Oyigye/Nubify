@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -516,8 +517,8 @@ class StoryArchivePreview
       );
     }
 
-    return Image.network(
-      url,
+    return Image(
+      image: CachedNetworkImageProvider(url),
 
       width:
       double.infinity,
@@ -987,8 +988,8 @@ class _ArchiveLayoutThumbnail
           BuildContext context,
           int index,
           ) {
-        return Image.network(
-          urls[index],
+        return Image(
+          image: CachedNetworkImageProvider(urls[index]),
 
           fit:
           BoxFit.cover,
@@ -1217,8 +1218,8 @@ class _ArchiveSharedPostThumbnailState
 
             children:
             <Widget>[
-              Image.network(
-                media.url,
+              Image(
+                image: CachedNetworkImageProvider(media.url),
 
                 fit:
                 BoxFit.cover,

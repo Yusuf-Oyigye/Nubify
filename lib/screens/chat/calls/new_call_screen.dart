@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -195,7 +196,7 @@ class _NewCallScreenState extends State<NewCallScreen> {
                           backgroundColor: _blue.withValues(alpha: 0.13),
                           backgroundImage: photoUrl.isEmpty
                               ? null
-                              : NetworkImage(photoUrl),
+                              : CachedNetworkImageProvider(photoUrl),
                           child: photoUrl.isEmpty
                               ? const Icon(Icons.person_rounded, color: _blue)
                               : null,

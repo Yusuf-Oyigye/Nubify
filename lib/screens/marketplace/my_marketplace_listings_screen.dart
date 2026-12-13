@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/marketplace/marketplace_listing.dart';
@@ -415,7 +416,7 @@ class _OwnerListingTileState extends State<_OwnerListingTile> {
                       size: 34,
                     ),
                   )
-                : Image.network(listing.coverUrl, fit: BoxFit.cover),
+                : Image(image: CachedNetworkImageProvider(listing.coverUrl), fit: BoxFit.cover),
           ),
         ),
         title: Text(

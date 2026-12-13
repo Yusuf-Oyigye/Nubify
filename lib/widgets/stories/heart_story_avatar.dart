@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 //===========================================================
@@ -189,8 +190,8 @@ class HeartStoryAvatar
       );
     }
 
-    return Image.network(
-      photoUrl,
+    return Image(
+      image: CachedNetworkImageProvider(photoUrl),
 
       fit:
       BoxFit.cover,

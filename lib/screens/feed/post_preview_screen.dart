@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/nubify_text.dart';
@@ -182,8 +183,8 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
                             color: _sky.withValues(alpha: 0.15),
                             child: const Icon(Icons.person_rounded),
                           )
-                        : Image.network(
-                            widget.photoUrl,
+                        : Image(
+                            image: CachedNetworkImageProvider(widget.photoUrl),
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => const Icon(Icons.person_rounded),
                           ),
@@ -359,7 +360,7 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
             ),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundImage: person.photoUrl.isEmpty ? null : NetworkImage(person.photoUrl),
+                backgroundImage: person.photoUrl.isEmpty ? null : CachedNetworkImageProvider(person.photoUrl),
                 child: person.photoUrl.isEmpty ? const Icon(Icons.person) : null,
               ),
               title: NameWithBadge(

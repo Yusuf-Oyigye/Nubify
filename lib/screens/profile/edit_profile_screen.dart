@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -981,7 +982,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final ImageProvider? image = pending != null
           ? MemoryImage(pending.bytes)
           : _currentCoverUrl.isNotEmpty
-          ? NetworkImage(_currentCoverUrl)
+          ? CachedNetworkImageProvider(_currentCoverUrl)
           : null;
 
       if (image == null) {
@@ -1076,7 +1077,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_newImage != null) {
       imageProvider = MemoryImage(_newImage!);
     } else if (_currentPhotoUrl.trim().isNotEmpty) {
-      imageProvider = NetworkImage(_currentPhotoUrl.trim());
+      imageProvider = CachedNetworkImageProvider(_currentPhotoUrl.trim());
     }
 
     return Center(

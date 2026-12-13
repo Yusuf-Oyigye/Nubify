@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -180,8 +181,8 @@ class GroupMessageBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (previewUrl.trim().isNotEmpty)
-            Image.network(
-              previewUrl,
+            Image(
+              image: CachedNetworkImageProvider(previewUrl),
               width: double.infinity,
               height: 135,
               fit: BoxFit.cover,
@@ -257,8 +258,8 @@ class GroupMessageBubble extends StatelessWidget {
     if (message.isImage) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Image.network(
-          message.mediaUrl,
+        child: Image(
+          image: CachedNetworkImageProvider(message.mediaUrl),
           width: 230,
           height: 230,
           fit: BoxFit.cover,

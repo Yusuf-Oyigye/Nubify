@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -1073,7 +1074,7 @@ class _CreatePostScreenState
               avatar: CircleAvatar(
                 backgroundImage: person.photoUrl.isEmpty
                     ? null
-                    : NetworkImage(person.photoUrl),
+                    : CachedNetworkImageProvider(person.photoUrl),
                 child: person.photoUrl.isEmpty
                     ? const Icon(Icons.person, size: 14)
                     : null,

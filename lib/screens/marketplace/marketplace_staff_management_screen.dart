@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/marketplace/marketplace_admin_service.dart';
@@ -229,7 +230,7 @@ class _UserRoleCard extends StatelessWidget {
               radius: 28,
               backgroundImage: (user['photoUrl'] ?? '').toString().isEmpty
                   ? null
-                  : NetworkImage(user['photoUrl'].toString()),
+                  : CachedNetworkImageProvider(user['photoUrl'].toString()),
               child: (user['photoUrl'] ?? '').toString().isEmpty
                   ? const Icon(Icons.person_rounded)
                   : null,

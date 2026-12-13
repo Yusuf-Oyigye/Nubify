@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -1613,8 +1614,8 @@ class _CommentNetworkImage extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: 310, maxHeight: maxHeight),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          child: Image.network(
-            url,
+          child: Image(
+            image: CachedNetworkImageProvider(url),
             fit: BoxFit.cover,
             loadingBuilder:
                 (
@@ -1684,8 +1685,8 @@ class _CommentImageViewer extends StatelessWidget {
               child: InteractiveViewer(
                 minScale: 1,
                 maxScale: 5,
-                child: Image.network(
-                  imageUrl,
+                child: Image(
+                  image: CachedNetworkImageProvider(imageUrl),
                   fit: BoxFit.contain,
                   errorBuilder:
                       (

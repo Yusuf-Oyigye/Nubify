@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 //===============================
@@ -64,8 +65,8 @@ class FullPhotoViewer
           5,
 
           child:
-          Image.network(
-            photoUrl,
+          Image(
+            image: CachedNetworkImageProvider(photoUrl),
 
             fit:
             BoxFit.contain,

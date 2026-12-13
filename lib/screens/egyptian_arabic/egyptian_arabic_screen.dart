@@ -247,11 +247,9 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                     .where((card) => !card.suspended)
                     .toList();
 
-                // Ready for today: only the words you have already
-                // studied (new words are learned part by part).
-                final due = available.where((card) => !card.isNew && card.isDue).length;
-
-                final bool anyStudied = available.any((card) => !card.isNew);
+                // Learned words: every word you have already studied
+                // in a course part (new words are learned part by part).
+                final learned = available.where((card) => !card.isNew).length;
 
                 final fresh = available.where((card) => card.isNew).length;
 
@@ -355,7 +353,7 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(context.tr('READY FOR TODAY?'),
+                          Text(context.tr('YOUR LEARNED WORDS'),
                             style: TextStyle(
                               color: _EAStyle.teal,
                               fontWeight: FontWeight.bold,
@@ -365,43 +363,35 @@ class _EgyptianArabicScreenState extends State<EgyptianArabicScreen> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            '$due',
+                            '$learned',
                             style: const TextStyle(
                               color: _EAStyle.ivory,
                               fontSize: 45,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          Text(context.tr('Flashcards due for review'),
+                          Text(context.tr('Words learned from the course parts'),
                             style: TextStyle(color: _EAStyle.ivory),
                           ),
                           const SizedBox(height: 19),
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton.icon(
-                              // Words already studied that are due come
-                              // back in a random order, like Anki; with
-                              // nothing due, carry on with the next part.
-                              onPressed: available.isEmpty
+                              // Every word you have learned comes back in
+                              // a random order, like Anki. It never opens
+                              // the course parts; new words are learned there.
+                              onPressed: learned == 0
                                   ? null
-                                  : due > 0
-                                  ? () => _openReview(title: 'Ready for today', studiedOnly: true)
-                                  : decks.isEmpty
-                                  ? null
-                                  : () => _openParts(decks.first),
+                                  : () => _openReview(title: 'Learned words', studiedOnly: true),
                               style: FilledButton.styleFrom(
                                 backgroundColor: _EAStyle.sky,
                                 foregroundColor: _EAStyle.navy,
                               ),
-                              icon: const Icon(Icons.play_arrow_rounded),
+                              icon: const Icon(Icons.shuffle_rounded),
                               label: Text(
-                                available.isEmpty
-                                    ? context.tr('No Flashcards Yet')
-                                    : due > 0
-                                    ? context.tr('Review now')
-                                    : !anyStudied
-                                    ? context.tr('Start Part 1')
-                                    : context.tr('Continue Learning'),
+                                learned == 0
+                                    ? context.tr('Learn a part first')
+                                    : context.tr('Review learned words'),
                               ),
                             ),
                           ),
@@ -1036,7 +1026,7 @@ class _EAReviewScreen extends StatefulWidget {
   final String? deckId;
   final String title;
 
-  /// Ready for today: only words studied before.
+  /// Learned words: every word studied before, in a random order.
   final bool studiedOnly;
 
   /// One part of a deck.
@@ -1060,9 +1050,9 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
   int _roundCardCount = 0;
   bool _submitting = false;
 
-  // Ready for today shows due words in a random order
-  // (like Anki), new for every visit.
-  final int _shuffleSeed = math.Random().nextInt(1 << 30);
+  // Learned words come in a random order (like Anki),
+  // new for every visit and every "Study Again".
+  int _shuffleSeed = math.Random().nextInt(1 << 30);
 
   int _shuffleKey(String id) {
     int value = _shuffleSeed;
@@ -1270,7 +1260,7 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
                       !card.reversed &&
                       !card.suspended &&
                       (widget.deckId == null || card.deckId == widget.deckId) &&
-                      (!widget.studiedOnly || (!card.isNew && card.isDue)) &&
+                      (!widget.studiedOnly || !card.isNew) &&
                       (widget.onlyIds == null || widget.onlyIds!.contains(card.id)),
                 )
                 .toList();
@@ -1281,7 +1271,7 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
               return Center(
                 child: Text(
                   context.tr(widget.studiedOnly
-                      ? 'Nothing to review right now. Great work!'
+                      ? 'You have not learned any words yet. Open a course and learn Part 1.'
                       : 'No flashcards available in this deck.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: palette.text),
@@ -1329,6 +1319,7 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
                     setState(() {
                       _reviewedThisRound.clear();
                       _revealedCardId = null;
+                      _shuffleSeed = math.Random().nextInt(1 << 30);
                     });
                   },
                   icon: const Icon(Icons.replay_rounded),
@@ -1339,7 +1330,7 @@ class _EAReviewScreenState extends State<_EAReviewScreen> {
               );
             }
 
-            // Ready for today: random order. A part: due cards
+            // Learned words: random order. A part: due cards
             // first, followed by practice cards.
             if (widget.studiedOnly) {
               unstudied.sort((a, b) => _shuffleKey(a.id).compareTo(_shuffleKey(b.id)));

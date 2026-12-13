@@ -12,6 +12,9 @@ Future<Uint8List?> pickImage(
   XFile? file =
   await imagePicker.pickImage(
     source: source,
+    // Profile and cover photos: small enough to load fast.
+    maxWidth: 1080,
+    imageQuality: 85,
   );
 
   if (file != null) {

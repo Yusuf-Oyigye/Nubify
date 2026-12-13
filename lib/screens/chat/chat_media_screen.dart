@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -133,10 +134,9 @@ class _ChatMediaScreenState extends State<ChatMediaScreen> {
                         ),
                       ),
                     )
-                  : Image.network(
-                      message.mediaUrl,
+                  : Image(
+                      image: ResizeImage.resizeIfNeeded(360, null, CachedNetworkImageProvider(message.mediaUrl)),
                       fit: BoxFit.cover,
-                      cacheWidth: 360,
                       errorBuilder: (_, _, _) => ColoredBox(
                         color: dark
                             ? const Color(0xFF223042)

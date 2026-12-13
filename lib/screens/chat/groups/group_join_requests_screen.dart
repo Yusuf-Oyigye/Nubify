@@ -1,4 +1,5 @@
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -145,7 +146,7 @@ class _GroupJoinRequestsScreenState
                       backgroundColor:
                       _blue.withValues(alpha: 0.18),
                       backgroundImage: photo.isNotEmpty
-                          ? NetworkImage(photo)
+                          ? CachedNetworkImageProvider(photo)
                           : null,
                       child: photo.isEmpty
                           ? const Icon(

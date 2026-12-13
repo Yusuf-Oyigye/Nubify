@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -153,7 +154,7 @@ class _ChatPostCardState extends State<ChatPostCard> {
                 radius: 13,
                 backgroundColor: Colors.white24,
                 backgroundImage: post.photoUrl.trim().isNotEmpty
-                    ? NetworkImage(post.photoUrl.trim())
+                    ? CachedNetworkImageProvider(post.photoUrl.trim())
                     : null,
                 child: post.photoUrl.trim().isEmpty
                     ? const Icon(Icons.person, size: 15, color: Colors.white)
@@ -248,8 +249,8 @@ class _ChatPostCardState extends State<ChatPostCard> {
               fit: StackFit.expand,
               children: <Widget>[
                 if (image.isNotEmpty)
-                  Image.network(
-                    image,
+                  Image(
+                    image: CachedNetworkImageProvider(image),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black26),
                   )

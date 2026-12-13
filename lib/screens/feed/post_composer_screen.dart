@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -518,7 +519,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
     return CircleAvatar(
       radius: radius,
       backgroundColor: _sky.withValues(alpha: 0.2),
-      backgroundImage: url.isNotEmpty ? NetworkImage(url) : null,
+      backgroundImage: url.isNotEmpty ? CachedNetworkImageProvider(url) : null,
       child: url.isEmpty ? Icon(Icons.person_rounded, size: radius, color: _sky) : null,
     );
   }
@@ -749,8 +750,8 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
         if (media.url.isEmpty)
           fallback
         else
-          Image.network(
-            media.url,
+          Image(
+            image: CachedNetworkImageProvider(media.url),
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => fallback,
           ),

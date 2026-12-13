@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 //===================================================
@@ -254,7 +255,7 @@ class GamesAvatar extends StatelessWidget {
       child: CircleAvatar(
         backgroundColor: GamesColors.surfaceHigh,
         backgroundImage: photoUrl.trim().isNotEmpty
-            ? NetworkImage(photoUrl.trim())
+            ? CachedNetworkImageProvider(photoUrl.trim())
             : null,
         child: photoUrl.trim().isEmpty
             ? Text(

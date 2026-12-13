@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 
@@ -625,7 +626,7 @@ class _MarketplaceListingDetailsScreenState
                               radius: 25,
                               backgroundImage: listing.sellerPhotoUrl.isEmpty
                                   ? null
-                                  : NetworkImage(listing.sellerPhotoUrl),
+                                  : CachedNetworkImageProvider(listing.sellerPhotoUrl),
                               child: listing.sellerPhotoUrl.isEmpty
                                   ? const Icon(Icons.person_rounded)
                                   : null,

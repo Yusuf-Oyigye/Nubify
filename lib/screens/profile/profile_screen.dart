@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -434,7 +435,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (choice == 'adjust' && coverUrl.isNotEmpty) {
       final Alignment? focus = await showCoverPositionEditor(
         context,
-        image: NetworkImage(coverUrl),
+        image: CachedNetworkImageProvider(coverUrl),
         initial: coverFocusFrom(data),
       );
 
@@ -521,7 +522,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       // Load the uploaded picture before swapping it in, so the
       // cover never flashes.
       if (mounted && url.isNotEmpty) {
-        await precacheImage(NetworkImage(url), context);
+        await precacheImage(CachedNetworkImageProvider(url), context);
       }
 
       if (mounted) {
@@ -597,8 +598,8 @@ class _ProfileScreenState extends State<ProfileScreen>
 
                         maxScale: 5,
 
-                        child: avatar ?? Image.network(
-                          photoUrl,
+                        child: avatar ?? Image(
+                          image: CachedNetworkImageProvider(photoUrl),
 
                           width: double.infinity,
 
@@ -1251,7 +1252,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       : hasCover
                       ? () => showProfileCoverViewer(
                           context,
-                          image: NetworkImage(coverUrl),
+                          image: CachedNetworkImageProvider(coverUrl),
                         )
                       : _isOwner
                       ? () => _editCover(data)
@@ -1963,8 +1964,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                 size: inner,
                 square: true,
               )
-            : Image.network(
-                photoUrl,
+            : Image(
+                image: CachedNetworkImageProvider(photoUrl),
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) =>
@@ -2185,14 +2186,18 @@ class _ProfileScreenState extends State<ProfileScreen>
     try {
       final String url = await _profileService.setProfilePhoto(photo);
 
-      // The picture keeps the same address: forget the old copy.
-      if (oldUrl.isNotEmpty) {
-        PaintingBinding.instance.imageCache.evict(NetworkImage(oldUrl));
+      // The picture keeps the same address: forget the old copy,
+      // in memory and in the phone's picture cache.
+      for (final String old in <String>{oldUrl, url}) {
+        if (old.isEmpty) continue;
+        PaintingBinding.instance.imageCache.evict(CachedNetworkImageProvider(old));
+        try {
+          await CachedNetworkImageProvider.defaultCacheManager.removeFile(old);
+        } catch (_) {}
       }
-      PaintingBinding.instance.imageCache.evict(NetworkImage(url));
 
       if (mounted && photo != null) {
-        await precacheImage(NetworkImage(url), context);
+        await precacheImage(CachedNetworkImageProvider(url), context);
       }
 
       if (mounted) {
@@ -3390,8 +3395,8 @@ class _ProfileCommentPost extends StatelessWidget {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(12),
 
-                              child: Image.network(
-                                activity.imageUrl,
+                              child: Image(
+                                image: CachedNetworkImageProvider(activity.imageUrl),
 
                                 width: 150,
 

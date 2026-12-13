@@ -661,6 +661,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
     final XFile? file = await _imagePicker.pickImage(
       source: ImageSource.camera,
+      maxWidth: 1600,
       imageQuality: 90,
     );
 
@@ -682,7 +683,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
     final XFile? file = await _imagePicker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 92,
+      maxWidth: 1600,
+      imageQuality: 90,
     );
 
     if (file == null) {
