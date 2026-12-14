@@ -47,7 +47,7 @@ const DEFAULTS = Object.freeze({
 
 const LIMITS = {
   dailyRoomsPerUser: [1, 50],
-  maxActiveRooms: [1, 200],
+  maxActiveRooms: [2, 100],
   maxSpeakers: [1, 50],
   maxListeners: [1, 5000],
   maxMinutes: [5, 600],
@@ -67,6 +67,20 @@ function configFrom(data) {
   for (const [key, [min, max]] of Object.entries(LIMITS)) {
     const v = Number(d[key]);
     if (Number.isFinite(v) && v >= min && v <= max) config[key] = Math.round(v);
+  }
+  return config;
+}
+
+// What an admin saves from the dashboard: every setting,
+// numbers kept inside their allowed range (a number outside
+// it is moved to the nearest end, not refused), on/off as
+// given. Unknown keys are dropped.
+function configUpdate(input) {
+  const d = input && typeof input === "object" ? input : {};
+  const config = {enabled: d.enabled !== false};
+  for (const [key, [min, max]] of Object.entries(LIMITS)) {
+    const v = Number(d[key]);
+    config[key] = Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : DEFAULTS[key];
   }
   return config;
 }
@@ -131,8 +145,10 @@ function stageHasRoom(fromRole, toRole, stageNow, config) {
 module.exports = {
   MINUTE,
   DEFAULTS,
+  LIMITS,
   STAGE_ROLES,
   configFrom,
+  configUpdate,
   utcDay,
   nextUtcMidnight,
   allowance,

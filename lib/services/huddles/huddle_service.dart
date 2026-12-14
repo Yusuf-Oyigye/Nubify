@@ -51,7 +51,8 @@ class HuddleService {
   Stream<List<Huddle>> watchLive() {
     return _huddles
         .where('status', isEqualTo: 'live')
-        .limit(50)
+        // Up to 100 rooms can be live at once (admin setting).
+        .limit(100)
         .snapshots()
         .map((snapshot) {
       final List<Huddle> list = snapshot.docs.map(Huddle.fromDoc).toList()

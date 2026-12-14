@@ -918,7 +918,7 @@ class AdminSpacesPage extends StatelessWidget {
         ),
         _LiveServerHealth(db: db),
         _LiveSpacesToday(db: db),
-        _LiveSpacesLimits(db: db),
+        _LiveSpacesLimits(db: db, access: access),
         _LiveSpacesEvents(db: db),
         AdminGroup(
           title: 'Rooms',
@@ -1077,35 +1077,203 @@ class _LiveSpacesToday extends StatelessWidget {
   }
 }
 
-class _LiveSpacesLimits extends StatelessWidget {
-  const _LiveSpacesLimits({required this.db});
+// The Live Spaces limits, editable by staff with
+// "Change Live Spaces limits" (spaces.configure; the Super
+// Admin always). Saved on the server (nubifyAdminAction:
+// saveLiveSpacesConfig), which keeps every number in its
+// allowed range and records the change in the audit log.
+// The same ranges and defaults as functions/live_spaces_rules.js.
+class _LimitSpec {
+  const _LimitSpec(this.key, this.label, this.min, this.max, this.fallback, [this.unit = '']);
+
+  final String key;
+  final String label;
+  final int min;
+  final int max;
+  final int fallback;
+  final String unit;
+}
+
+const List<_LimitSpec> _liveLimitSpecs = <_LimitSpec>[
+  _LimitSpec('maxActiveRooms', 'Rooms live at once', 2, 100, 2),
+  _LimitSpec('dailyRoomsPerUser', 'Rooms per person per day (UTC)', 1, 50, 3),
+  _LimitSpec('maxSpeakers', 'Speakers per room', 1, 50, 7),
+  _LimitSpec('maxListeners', 'Listeners per room', 1, 5000, 100),
+  _LimitSpec('maxMinutes', 'Room length', 5, 600, 60, ' min'),
+  _LimitSpec('emptyCloseMinutes', 'Empty room closes after', 1, 60, 5, ' min'),
+  _LimitSpec('warnMinutesBeforeEnd', 'Warning before the end', 1, 30, 5, ' min'),
+  _LimitSpec('maxCpuPercent', 'New rooms wait above CPU (0 = off)', 0, 100, 70, '%'),
+  _LimitSpec('maxRamPercent', 'New rooms wait above RAM (0 = off)', 0, 100, 75, '%'),
+  _LimitSpec('maxNetworkMbps', 'Network limit (0 = off)', 0, 100000, 0, ' Mbps'),
+  _LimitSpec('maxTotalParticipants', 'People on the server at once (0 = off)', 0, 100000, 0),
+];
+
+class _LiveSpacesLimits extends StatefulWidget {
+  const _LiveSpacesLimits({required this.db, required this.access});
 
   final FirebaseFirestore db;
+  final AdminAccess access;
+
+  @override
+  State<_LiveSpacesLimits> createState() => _LiveSpacesLimitsState();
+}
+
+class _LiveSpacesLimitsState extends State<_LiveSpacesLimits> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _stream =
+      widget.db.doc('platformConfig/liveSpaces').snapshots();
+
+  // While editing: the values being changed (null = not editing).
+  Map<String, int>? _draft;
+  bool _enabled = true;
+  bool _saving = false;
+
+  bool get _canEdit => widget.access.can('spaces.configure');
+
+  int _value(Map<String, dynamic> c, _LimitSpec s) {
+    final Object? v = c[s.key];
+    return v is num ? v.round().clamp(s.min, s.max) : s.fallback;
+  }
+
+  void _startEditing(Map<String, dynamic> c) {
+    setState(() {
+      _draft = <String, int>{for (final _LimitSpec s in _liveLimitSpecs) s.key: _value(c, s)};
+      _enabled = c['enabled'] != false;
+    });
+  }
+
+  void _set(_LimitSpec s, int value) {
+    setState(() => _draft![s.key] = value.clamp(s.min, s.max));
+  }
+
+  Future<void> _save() async {
+    final Map<String, int>? draft = _draft;
+    if (draft == null) return;
+    setState(() => _saving = true);
+    try {
+      await AdminService().run('saveLiveSpacesConfig', <String, dynamic>{
+        'config': <String, dynamic>{'enabled': _enabled, ...draft},
+      });
+      if (!mounted) return;
+      setState(() => _draft = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Live Spaces limits saved. New rooms follow them within a minute.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not saved: $error')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _editor(_LimitSpec s) {
+    final int value = _draft![s.key]!;
+    final int step = s.max >= 1000 ? 10 : 1;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(s.label),
+                Text('${s.min} to ${s.max}${s.unit}', style: TextStyle(color: AdminColors.muted(context), fontSize: 11.5)),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Less',
+            onPressed: value <= s.min ? null : () => _set(s, value - step),
+            icon: const Icon(Icons.remove_circle_outline_rounded),
+          ),
+          SizedBox(
+            width: 74,
+            child: TextFormField(
+              key: ValueKey<String>('live-limit-${s.key}-$value'),
+              initialValue: '$value',
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(isDense: true, suffixText: s.unit.trim().isEmpty ? null : s.unit.trim()),
+              onFieldSubmitted: (String text) => _set(s, int.tryParse(text.trim()) ?? value),
+              onChanged: (String text) {
+                final int? n = int.tryParse(text.trim());
+                if (n != null && n >= s.min && n <= s.max) _draft![s.key] = n;
+              },
+            ),
+          ),
+          IconButton(
+            tooltip: 'More',
+            onPressed: value >= s.max ? null : () => _set(s, value + step),
+            icon: const Icon(Icons.add_circle_outline_rounded),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: db.doc('platformConfig/liveSpaces').snapshots(),
+      stream: _stream,
       builder: (BuildContext context, AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>> snap) {
         final Map<String, dynamic> c = snap.data?.data() ?? const <String, dynamic>{};
-        // The same defaults as the server (live_spaces_rules.js).
-        String v(String key, Object fallback, [String unit = '']) => '${c[key] ?? fallback}$unit';
+
+        if (_draft != null) {
+          return AdminPanel(
+            title: 'Limits',
+            subtitle: 'Editing. Rooms already live keep running.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('New rooms allowed'),
+                  subtitle: const Text('Off pauses new rooms; live rooms carry on.'),
+                  value: _enabled,
+                  onChanged: _saving ? null : (bool v) => setState(() => _enabled = v),
+                ),
+                for (final _LimitSpec s in _liveLimitSpecs) _editor(s),
+                const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _saving ? null : () => setState(() => _draft = null),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _saving ? null : _save,
+                        child: Text(_saving ? 'Saving…' : 'Save limits'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+
         return AdminPanel(
           title: 'Limits',
-          subtitle: c.isEmpty ? 'Using the defaults' : 'From platformConfig/liveSpaces',
+          subtitle: c.isEmpty ? 'Using the defaults' : 'Saved settings',
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               _liveRow('New rooms allowed', c['enabled'] == false ? 'Paused' : 'Yes'),
-              _liveRow('Rooms per person per day (UTC)', v('dailyRoomsPerUser', 3)),
-              _liveRow('Rooms live at once', v('maxActiveRooms', 2)),
-              _liveRow('Speakers per room', v('maxSpeakers', 7)),
-              _liveRow('Listeners per room', v('maxListeners', 100)),
-              _liveRow('Room length', v('maxMinutes', 60, ' min')),
-              _liveRow('Empty room closes after', v('emptyCloseMinutes', 5, ' min')),
-              _liveRow('Warning before the end', v('warnMinutesBeforeEnd', 5, ' min')),
-              _liveRow('New rooms wait above CPU', v('maxCpuPercent', 70, '%')),
-              _liveRow('New rooms wait above RAM', v('maxRamPercent', 75, '%')),
-              _liveRow('Network limit (0 = off)', v('maxNetworkMbps', 0, ' Mbps')),
+              for (final _LimitSpec s in _liveLimitSpecs) _liveRow(s.label, '${_value(c, s)}${s.unit}'),
+              if (_canEdit) ...<Widget>[
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: () => _startEditing(c),
+                  icon: const Icon(Icons.tune_rounded),
+                  label: const Text('Change limits'),
+                ),
+              ],
             ],
           ),
         );

@@ -63,3 +63,15 @@ test("7 people on the stage at most; moving within the stage is always fine", ()
   assert.ok(R.stageHasRoom("speaker", "cohost", 7, config), "already on stage");
   assert.ok(R.stageHasRoom("speaker", "listener", 7, config), "stepping down");
 });
+
+test("admin settings: rooms live at once from 2 to 100, numbers kept in range", () => {
+  const c = R.configUpdate({maxActiveRooms: 37, maxSpeakers: 7, enabled: true});
+  assert.equal(c.maxActiveRooms, 37);
+  assert.equal(R.configUpdate({maxActiveRooms: 500}).maxActiveRooms, 100, "above 100 becomes 100");
+  assert.equal(R.configUpdate({maxActiveRooms: 1}).maxActiveRooms, 2, "below 2 becomes 2");
+  assert.equal(R.configUpdate({maxActiveRooms: "abc"}).maxActiveRooms, 2, "not a number keeps the default");
+  assert.equal(R.configUpdate({enabled: false}).enabled, false);
+  assert.equal(R.configUpdate({hacker: 1}).hacker, undefined, "unknown settings are dropped");
+  // What is saved is read back the same way by the server.
+  assert.equal(R.configFrom(R.configUpdate({maxActiveRooms: 100})).maxActiveRooms, 100);
+});

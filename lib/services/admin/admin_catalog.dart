@@ -125,6 +125,11 @@ abstract final class AdminPermissions {
       AdminPermission('explore.edit', 'Rename Explore NUB places'),
       AdminPermission('explore.delete', 'Remove Explore NUB photos'),
     ]),
+    // Live Spaces limits (rooms live at once, speakers,
+    // listeners, room length). No built-in role has it.
+    AdminPermissionGroup('spaces', 'Live Spaces', Icons.graphic_eq_rounded, <AdminPermission>[
+      AdminPermission('spaces.configure', 'Change Live Spaces limits'),
+    ]),
     AdminPermissionGroup('ai', 'NUBi', Icons.auto_awesome_rounded, <AdminPermission>[
       AdminPermission('ai.analytics', 'View aggregated AI analytics'),
       AdminPermission('ai.individual', 'View individual student AI usage'),
@@ -221,7 +226,7 @@ abstract final class AdminSections {
     AdminSectionInfo(AdminSection.marketplace, 'Marketplace', Icons.storefront_rounded, <String>{'market.view'}),
     AdminSectionInfo(AdminSection.ai, 'NUBi', Icons.auto_awesome_rounded, <String>{'ai.analytics'}),
     AdminSectionInfo(AdminSection.arabic, 'Egyptian Arabic Decks', Icons.translate_rounded, <String>{'edu.view'}),
-    AdminSectionInfo(AdminSection.spaces, 'Live Spaces', Icons.graphic_eq_rounded, <String>{'moderation.view'}),
+    AdminSectionInfo(AdminSection.spaces, 'Live Spaces', Icons.graphic_eq_rounded, <String>{'moderation.view', 'spaces.configure'}),
     AdminSectionInfo(AdminSection.messaging, 'Messaging', Icons.forum_rounded, <String>{'dashboard.analytics_detailed'}),
     AdminSectionInfo(AdminSection.map, 'Campus Map', Icons.map_rounded, <String>{'map.view'}),
     AdminSectionInfo(AdminSection.honorary, 'Honorary Recognition', Icons.military_tech_rounded, <String>{'honorary.manage'}),

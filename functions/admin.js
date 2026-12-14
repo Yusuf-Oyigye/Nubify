@@ -24,6 +24,7 @@
 // counting large collections every time they open.
 // ===================================================
 
+const liveSpacesRules = require("./live_spaces_rules");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {logger} = require("firebase-functions");
@@ -1942,6 +1943,33 @@ async function saveAiConfig(db, actor, data) {
 }
 
 // ---------------------------------------------------
+// LIVE SPACES LIMITS (platformConfig/liveSpaces): rooms live
+// at once (2-100), rooms per person per day, speakers,
+// listeners, room length and the "server busy" margins.
+// The Live Spaces functions read it within a minute.
+// ---------------------------------------------------
+
+async function saveLiveSpacesConfig(db, actor, data) {
+  if (!can(actor, "spaces.configure")) deny();
+  const config = liveSpacesRules.configUpdate(data.config);
+  const ref = db.collection("platformConfig").doc("liveSpaces");
+  const old = await ref.get();
+  const auditRef = db.collection("adminAudit").doc();
+  const batch = db.batch();
+  batch.set(ref, {...config, updatedAt: serverNow(), updatedBy: actor.uid});
+  batch.set(auditRef, auditEntry(actor, {
+    action: "config.liveSpaces.update",
+    targetType: "config",
+    targetId: "liveSpaces",
+    targetName: "Live Spaces limits",
+    before: old.exists ? Object.fromEntries(Object.keys(config).map((k) => [k, old.data()[k] === undefined ? null : old.data()[k]])) : null,
+    after: config,
+  }));
+  await batch.commit();
+  return {auditId: auditRef.id, config};
+}
+
+// ---------------------------------------------------
 // EXPLORE NUB (nubify_explore_places): campus photos with
 // their place name. Only the Super Admin and administrators
 // granted the Explore NUB permissions (separate from NUB Map)
@@ -2252,6 +2280,7 @@ for (const [name, fn] of Object.entries({
   officialPost,
   officialPostRemove,
   saveAiConfig,
+  saveLiveSpacesConfig,
 })) {
   OPERATIONS.set(name, fn);
 }

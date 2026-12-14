@@ -13,7 +13,7 @@ const {onCall, onRequest, HttpsError} =
   require("firebase-functions/v2/https");
 const {defineSecret, defineString} = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
-const {getFirestore, FieldValue, Timestamp} = require("firebase-admin/firestore");
+const {getFirestore, FieldValue, Timestamp, AggregateField} = require("firebase-admin/firestore");
 const {
   AccessToken,
   RoomServiceClient,
@@ -157,16 +157,21 @@ async function logEvent(type, fields = {}) {
 
 // What the server looks like right now, for the capacity
 // check before a new room starts.
+// Counted on the server (one small read however many rooms
+// are live), not by reading every room.
 async function capacityNow() {
-  const [live, health] = await Promise.all([
-    db().collection("huddles").where("status", "==", "live").get(),
+  const [totals, health] = await Promise.all([
+    db().collection("huddles").where("status", "==", "live").aggregate({
+      rooms: AggregateField.count(),
+      people: AggregateField.sum("participantCount"),
+    }).get(),
     db().doc("liveSpacesServer/health").get(),
   ]);
   const h = health.exists ? health.data() : null;
+  const t = totals.data();
   return {
-    activeRooms: live.size,
-    totalParticipants: live.docs.reduce(
-        (n, d) => n + (Number(d.data().participantCount) || 0), 0),
+    activeRooms: Number(t.rooms) || 0,
+    totalParticipants: Number(t.people) || 0,
     health: h ? {
       ...h,
       reportedAtMs: h.reportedAt && h.reportedAt.toMillis ? h.reportedAt.toMillis() : NaN,
@@ -1209,40 +1214,52 @@ async function runHuddleMaintenance() {
         await doc.ref.update({emptySince: null});
       }
 
-      const people = await doc.ref.collection("participants").get();
-      const cutoff = Date.now() - 90 * 1000;
+      // Only when LiveKit and Nubify disagree on how many
+      // people are inside is the list read (cheap with many
+      // rooms: usually the counts match and nothing is read).
+      let changed = false;
       let hostGone = false;
+      if (inRoom.size !== (Number(huddle.participantCount) || 0)) {
+        changed = true;
+        const people = await doc.ref.collection("participants").get();
+        const cutoff = Date.now() - 90 * 1000;
 
-      for (const person of people.docs) {
-        const joined = person.data().joinedAt ?
-          person.data().joinedAt.toMillis() :
-          0;
-        if (!inRoom.has(person.id) && joined < cutoff) {
-          await person.ref.delete();
-          if (person.id === huddle.hostId) {
-            hostGone = true;
+        for (const person of people.docs) {
+          const joined = person.data().joinedAt ?
+            person.data().joinedAt.toMillis() :
+            0;
+          if (!inRoom.has(person.id) && joined < cutoff) {
+            await person.ref.delete();
+            if (person.id === huddle.hostId) {
+              hostGone = true;
+            }
           }
         }
       }
 
       if (hostGone && !huddle.hostAwaySince) {
         await doc.ref.update({hostAwaySince: FieldValue.serverTimestamp()});
+        await refreshCounts(huddleId);
         continue;
       }
 
-      huddle = (await doc.ref.get()).data();
-      const away = huddle.hostAwaySince ?
-        Date.now() - huddle.hostAwaySince.toMillis() :
-        0;
-
-      if (away > HOST_GRACE_MS) {
-        const next = await pickNextHost(huddleId);
-        if (next) {
-          await transferHost(huddleId, huddle, next);
+      if (huddle.hostAwaySince) {
+        huddle = (await doc.ref.get()).data();
+        const away = huddle.hostAwaySince ?
+          Date.now() - huddle.hostAwaySince.toMillis() :
+          0;
+        if (away > HOST_GRACE_MS) {
+          const next = await pickNextHost(huddleId);
+          if (next) {
+            await transferHost(huddleId, huddle, next);
+            changed = true;
+          }
         }
       }
 
-      await refreshCounts(huddleId);
+      if (changed) {
+        await refreshCounts(huddleId);
+      }
     } catch (error) {
       logger.warn("huddles: maintenance failed", {huddleId, error: String(error)});
     }
