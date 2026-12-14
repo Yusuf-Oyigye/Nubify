@@ -66,7 +66,7 @@ function page(title, inner) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · Nubify</title>
+<title>${title === 'Nubify' ? 'Nubify' : esc(title) + ' · Nubify'}</title>
 <style>${style}</style>
 </head>
 <body>
